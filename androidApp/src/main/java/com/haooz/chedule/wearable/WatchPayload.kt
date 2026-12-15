@@ -58,6 +58,9 @@ object WatchPayload {
      */
     const val MAX_PAYLOAD_BYTES = 48 * 1024
 
+    /** Default UTF-8 byte budget per chunk data string when splitting oversized payloads. */
+    const val DEFAULT_CHUNK_DATA_BYTES = 8 * 1024
+
     /** `,"overrides":[]` 这层信封本身的字节余量。 */
     private const val OVERRIDES_ENVELOPE_BYTES = 64
 
@@ -87,26 +90,7 @@ object WatchPayload {
         val courseArr = JSONArray()
         for (course in all) {
             if (course.dayOfWeek !in 1..7) continue
-            val rawClassroom = course.classroom ?: ""
-            courseArr.put(
-                JSONObject()
-                    .put("id", course.id)
-                    .put("name", course.name)
-                    .put("shortName", ClassroomLabel.abbreviateForCompact(course.name, maxUnits = 18, forCourse = true, rule = labelRule))
-                    .put("dayOfWeek", course.dayOfWeek)
-                    .put("startSection", course.startSection)
-                    .put("endSection", course.endSection)
-                    .put("startWeek", course.startWeek)
-                    .put("endWeek", course.endWeek)
-                    .put("weekType", course.weekType)
-                    .put("selectedWeeks", JSONArray(course.selectedWeeks))
-                    .put("isCustomTime", course.isCustomTime)
-                    .put("customStartTime", course.customStartTime ?: "")
-                    .put("customEndTime", course.customEndTime ?: "")
-                    .put("location", rawClassroom)
-                    .put("shortLocation", ClassroomLabel.abbreviateForCompact(rawClassroom, maxUnits = 14, forCourse = false, rule = labelRule))
-                    .put("teacher", course.teacher ?: "")
-            )
+            courseArr.put(courseToJson(course, labelRule))
         }
 
         val settings = JSONObject()
@@ -144,7 +128,7 @@ object WatchPayload {
         // 失败就退化成老载荷（手环自己推算），不该拖累主功能。
         val overridesArr = if (sid == repository.getCurrentScheduleId()) {
             runCatching {
-                buildOverridesJson(repository, sid, flatHolidays, windowFirst, windowLast, entriesByYear)
+                buildOverridesJson(repository, sid, flatHolidays, windowFirst, windowLast, entriesByYear, labelRule)
             }.onFailure {
                 NexioLog.w("WatchPayload", "overrides build fail, degrade to plain payload: ${it.message}")
             }.getOrDefault(JSONArray())
@@ -248,6 +232,7 @@ object WatchPayload {
         windowFirst: LocalDate,
         windowLast: LocalDate,
         entriesByYear: Map<Int, List<HolidayEntry>>,
+        labelRule: ClassroomLabelRule,
     ): JSONArray {
         val arr = JSONArray()
         val dates = overrideDates(flatHolidays, windowFirst, windowLast)
@@ -267,7 +252,7 @@ object WatchPayload {
             arr.put(
                 renderOverride(
                     date, resolution,
-                    DayContext(config.effective(date)), pushCtx, entriesByYear
+                    DayContext(config.effective(date)), pushCtx, entriesByYear, labelRule
                 )
             )
         }
@@ -292,10 +277,11 @@ object WatchPayload {
         ctx: DayContext,
         pushCtx: DayContext,
         entriesByYear: Map<Int, List<HolidayEntry>>,
+        labelRule: ClassroomLabelRule,
     ): JSONObject {
         val courses = JSONArray()
         for (course in resolution.courses) {
-            courses.put(renderCourse(course, ctx, pushCtx))
+            courses.put(renderCourse(course, ctx, pushCtx, labelRule))
         }
         return JSONObject()
             .put("date", date.toString())
@@ -324,35 +310,86 @@ object WatchPayload {
         ?: ""
 
     /**
-     * 课程 → 手表字段（与顶层 courses 同构）。
-     *
-     * 唯一差异：该日作息与推送时刻作息解析出的钟点不同时，把墙钟固化为 isCustomTime / customStartTime / customEndTime
-     * （手表端 `fullCourseTimes` 的「自定义时间优先」直接采用）；一致则原样下发，节次号语义保留。
+     * Serializes a [Course] for watch payload, omitting redundant compact/empty fields
+     * that the watch parser defaults automatically.
      */
-    // Course 字段 Gson 泛型丢失后可能为 null，与 buildFullJson 同一处理
     @Suppress("SENSELESS_COMPARISON", "USELESS_ELVIS", "ELVIS_ALWAYS_NULL")
-    private fun renderCourse(course: Course, ctx: DayContext, pushCtx: DayContext): JSONObject {
-        val labelRule = runCatching {
-            ClassroomLabel.read(AppStorage.store("course_reminder_prefs"))
-        }.getOrDefault(ClassroomLabelRule())
+    private fun courseToJson(course: Course, labelRule: ClassroomLabelRule): JSONObject {
+        val rawName = course.name ?: ""
         val rawClassroom = course.classroom ?: ""
+        val shortName = ClassroomLabel.abbreviateForCompact(rawName, maxUnits = 18, forCourse = true, rule = labelRule)
+        val shortLocation = ClassroomLabel.abbreviateForCompact(rawClassroom, maxUnits = 14, forCourse = false, rule = labelRule)
         val obj = JSONObject()
             .put("id", course.id)
-            .put("name", course.name)
-            .put("shortName", ClassroomLabel.abbreviateForCompact(course.name, maxUnits = 18, forCourse = true, rule = labelRule))
+            .put("name", rawName)
             .put("dayOfWeek", course.dayOfWeek)
             .put("startSection", course.startSection)
             .put("endSection", course.endSection)
             .put("startWeek", course.startWeek)
             .put("endWeek", course.endWeek)
             .put("weekType", course.weekType)
-            .put("selectedWeeks", JSONArray(course.selectedWeeks))
-            .put("isCustomTime", course.isCustomTime)
-            .put("customStartTime", course.customStartTime ?: "")
-            .put("customEndTime", course.customEndTime ?: "")
             .put("location", rawClassroom)
-            .put("shortLocation", ClassroomLabel.abbreviateForCompact(rawClassroom, maxUnits = 14, forCourse = false, rule = labelRule))
-            .put("teacher", course.teacher ?: "")
+        if (shortName.isNotEmpty() && shortName != rawName) obj.put("shortName", shortName)
+        if (shortLocation.isNotEmpty() && shortLocation != rawClassroom) obj.put("shortLocation", shortLocation)
+        if (!course.selectedWeeks.isNullOrEmpty()) obj.put("selectedWeeks", JSONArray(course.selectedWeeks))
+        val customStart = course.customStartTime ?: ""
+        val customEnd = course.customEndTime ?: ""
+        if (course.isCustomTime || customStart.isNotEmpty() || customEnd.isNotEmpty()) {
+            obj.put("isCustomTime", course.isCustomTime)
+                .put("customStartTime", customStart)
+                .put("customEndTime", customEnd)
+        }
+        val teacher = course.teacher ?: ""
+        if (teacher.isNotEmpty()) obj.put("teacher", teacher)
+        return obj
+    }
+
+    /**
+     * Splits [text] into UTF-8 byte-bounded substrings without breaking surrogate pairs.
+     */
+    fun splitIntoUtf8Chunks(text: String, maxChunkBytes: Int = DEFAULT_CHUNK_DATA_BYTES): List<String> {
+        if (text.isEmpty()) return listOf("")
+        val limit = maxChunkBytes.coerceAtLeast(512)
+        val chunks = ArrayList<String>()
+        var chunkStart = 0
+        var chunkBytes = 0
+        var i = 0
+        while (i < text.length) {
+            val cp = Character.codePointAt(text, i)
+            val charCount = Character.charCount(cp)
+            val cpBytes = when {
+                cp <= 0x7F -> 1
+                cp <= 0x7FF -> 2
+                cp <= 0xFFFF -> 3
+                else -> 4
+            }
+            if (chunkBytes + cpBytes > limit && i > chunkStart) {
+                chunks.add(text.substring(chunkStart, i))
+                chunkStart = i
+                chunkBytes = 0
+            }
+            chunkBytes += cpBytes
+            i += charCount
+        }
+        if (chunkStart < text.length) {
+            chunks.add(text.substring(chunkStart))
+        }
+        return chunks
+    }
+
+    /**
+     * 课程 → 手表字段（与顶层 courses 同构）。
+     *
+     * 唯一差异：该日作息与推送时刻作息解析出的钟点不同时，把墙钟固化为 isCustomTime / customStartTime / customEndTime
+     * （手表端 `fullCourseTimes` 的「自定义时间优先」直接采用）；一致则原样下发，节次号语义保留。
+     */
+    private fun renderCourse(
+        course: Course,
+        ctx: DayContext,
+        pushCtx: DayContext,
+        labelRule: ClassroomLabelRule,
+    ): JSONObject {
+        val obj = courseToJson(course, labelRule)
         val dayStart = CourseTimeResolver.getStartTime(course, ctx)
         val dayEnd = CourseTimeResolver.getEndTime(course, ctx)
         val pushStart = CourseTimeResolver.getStartTime(course, pushCtx)

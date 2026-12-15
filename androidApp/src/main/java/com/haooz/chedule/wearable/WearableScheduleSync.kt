@@ -47,7 +47,10 @@ object WearableScheduleSync {
     private const val REASON_AFTER_LAUNCH = "after-launch"
 
     /** 唤起手环端后给它建链的时间，到点再补推一包 */
-    private const val LAUNCH_GRACE_MS = 900L
+    private const val LAUNCH_GRACE_MS = 1200L
+
+    /** Send in chunks whenever the payload exceeds 12 KB so Mi Fitness sendMessage never hits size limits. */
+    private const val SINGLE_PACKET_LIMIT_BYTES = 12 * 1024
 
     /** 手环主动来要数据 */
     private const val REASON_WATCH_REQUEST = "watch-request"
@@ -372,13 +375,17 @@ object WearableScheduleSync {
         }
     }
 
-    private fun schedulePush(delayMs: Long, reason: String) {
+    private fun schedulePush(
+        delayMs: Long,
+        reason: String,
+        onResult: ((ok: Boolean, message: String) -> Unit)? = null,
+    ) {
         val exec = scheduler ?: Executors.newSingleThreadScheduledExecutor().also { scheduler = it }
         exec.schedule({
             // 无 pending 的强制原因（手表请求 / 节点就绪 / 上一次推送刚落地）也要推；
             // 其余情况下 pending 已被前面的 compareAndSet 吃掉，就说明没什么要补的。
             if (pendingPush.compareAndSet(true, false) || reason in FORCED_PUSH_REASONS) {
-                ensurePermissionThenPush(reason)
+                ensurePermissionThenPush(reason, pendingScheduleName, onResult)
             }
         }, delayMs, TimeUnit.MILLISECONDS)
     }
@@ -420,8 +427,11 @@ object WearableScheduleSync {
             // 大概率撞上「通道还没连上」。手环端起来后自己会发 action=request，
             // 所以这一包即使丢了也会被补推带回来（见下面的失败分支）。
             if (reason == REASON_MANUAL_EXPORT) launchWatchApp(id)
-            api.sendMessage(id, payload.toByteArray(Charsets.UTF_8))
-                .addOnSuccessListener {
+            sendPayloadWithChunking(
+                api = api,
+                nodeId = id,
+                payload = payload,
+                onSuccess = {
                     NexioLog.i(TAG, "push ok ($reason), node=$id, bytes=$payloadBytes")
                     // 推送槽在 sendMessage 成功落地后释放；放 finally 会在回调前清标记，导致合帧失效、连点多包。
                     releasePushSlot()
@@ -430,8 +440,8 @@ object WearableScheduleSync {
                         true,
                         L("已推送到手环（%d KB）", "Pushed to wearable (%d KB)", "已推送到手環（%d KB）", "已推送到手環（%d KB）", "ウェアラブルに送信しました（%d KB）", th = "ส่งไปยังอุปกรณ์สวมใส่แล้ว (%d KB)")(payloadBytes / 1024)
                     )
-                }
-                .addOnFailureListener { e ->
+                },
+                onFailure = { e ->
                     NexioLog.w(TAG, "push fail ($reason), node=$id, bytes=$payloadBytes: ${e.message}")
                     releasePushSlot()
                     // 失败多半是「手环 App 不在前台，interconnect 没连上」：唤起手环端再补推一包。
@@ -444,11 +454,12 @@ object WearableScheduleSync {
                             false,
                             L("手环端未在前台，已唤起并重推…", "The wearable app isn't in the foreground. Launched it and retrying…", "手環端未在前台，已喚起並重推…", "手環端未在前台，已喚起並重推…", "ウェアラブルアプリが前面にないため、起動して再送します…", th = "แอปบนอุปกรณ์สวมใส่ไม่ได้อยู่เบื้องหน้า เปิดแอปและกำลังลองส่งใหม่…")()
                         )
-                        schedulePush(LAUNCH_GRACE_MS, REASON_AFTER_LAUNCH)
-                        return@addOnFailureListener
+                        schedulePush(LAUNCH_GRACE_MS, REASON_AFTER_LAUNCH, onResult)
+                        return@sendPayloadWithChunking
                     }
                     explainFailure(payloadBytes, e.message ?: "", onResult)
-                }
+                },
+            )
         } catch (e: Exception) {
             NexioLog.w(TAG, "push error ($reason): ${e.message}")
             releasePushSlot()
@@ -517,6 +528,60 @@ object WearableScheduleSync {
                     L("推送失败%s，请在手环上打开 Nexio 后重试", "Push failed%s. Open Nexio on the wearable and try again", "推送失敗%s，請在手環上開啟 Nexio 後重試", "推送失敗%s，請在手環上開啟 Nexio 後重試", "送信に失敗しました%s。ウェアラブルで Nexio を開いてから再試行してください", th = "ส่งไม่สำเร็จ%s โปรดเปิด Nexio บนอุปกรณ์สวมใส่แล้วลองใหม่")(suffix)
                 )
             }
+    }
+
+    /**
+     * Sends [payload] in one packet if within [SINGLE_PACKET_LIMIT_BYTES], or splits into
+     * sequential <= 8 KB `replace_chunk` envelopes so Mi Fitness interconnect never overflows.
+     */
+    private fun sendPayloadWithChunking(
+        api: MessageApi,
+        nodeId: String,
+        payload: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit,
+    ) {
+        val rawBytes = payload.toByteArray(Charsets.UTF_8)
+        if (rawBytes.size <= SINGLE_PACKET_LIMIT_BYTES) {
+            api.sendMessage(nodeId, rawBytes)
+                .addOnSuccessListener { onSuccess() }
+                .addOnFailureListener { e -> onFailure(e) }
+            return
+        }
+        val chunks = WatchPayload.splitIntoUtf8Chunks(payload)
+        val transferId = "t-${System.currentTimeMillis()}"
+        NexioLog.i(TAG, "chunked push bytes=${rawBytes.size} chunks=${chunks.size} id=$transferId")
+        sendNextChunk(api, nodeId, transferId, chunks, 0, onSuccess, onFailure)
+    }
+
+    private fun sendNextChunk(
+        api: MessageApi,
+        nodeId: String,
+        transferId: String,
+        chunks: List<String>,
+        index: Int,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit,
+    ) {
+        val envelope = JSONObject()
+            .put("protocol", PROTOCOL)
+            .put("version", 4.2)
+            .put("action", "replace_chunk")
+            .put("transferId", transferId)
+            .put("index", index)
+            .put("total", chunks.size)
+            .put("data", chunks[index])
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+        api.sendMessage(nodeId, envelope)
+            .addOnSuccessListener {
+                if (index + 1 >= chunks.size) {
+                    onSuccess()
+                } else {
+                    sendNextChunk(api, nodeId, transferId, chunks, index + 1, onSuccess, onFailure)
+                }
+            }
+            .addOnFailureListener { e -> onFailure(e) }
     }
 
     /** 释放推送槽；期间又攒下了变更就立刻补推一次。 */
