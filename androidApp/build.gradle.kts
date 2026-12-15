@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// ── 签名：Gradle property → 环境变量 → keystore.properties ───────────────────
+// ── Signing: Gradle property -> environment variable -> keystore.properties ──
 
 val keystoreProperties = providers.fileContents(
     rootProject.layout.projectDirectory.file("keystore.properties"),
@@ -25,7 +25,7 @@ val hasSigningKey = signingStoreFile != null
 
 android {
     namespace = "com.haooz.chedule"
-    // Compose 1.13 / Material3 1.5 的 AAR 元数据要求 compileSdk ≥ 37.1
+    // Compose 1.13 / Material3 1.5 AAR metadata requires compileSdk >= 37.1
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
@@ -45,7 +45,7 @@ android {
     }
 
     signingConfigs {
-        // 只有钥匙存在时才创建，否则 assembleRelease 会因 storeFile 为空失败。
+        // Created only when keystore file exists so assembleRelease can build unsigned in CI.
         if (hasSigningKey) {
             create("haooz") {
                 storeFile = signingStoreFile
@@ -66,7 +66,7 @@ android {
                 "proguard-rules.pro",
             )
         }
-        // debug 与 release 同签名，才能覆盖安装并保留 data。
+        // Sign debug and release with the same key so installs preserve app data.
         debug {
             if (hasSigningKey) signingConfig = signingConfigs.getByName("haooz")
         }
@@ -100,7 +100,7 @@ composeCompiler {
     stabilityConfigurationFiles.set(listOf(project.layout.projectDirectory.file("compose-stability.conf")))
 }
 
-// miuix 已由 NexioUI 替代；排除传递依赖，避免 R8 重复定义。
+// miuix replaced by NexioUI; exclude transitive deps to avoid R8 duplicates.
 configurations.all {
     exclude(group = "top.yukonga.miuix.kmp", module = "miuix-ui-android")
     exclude(group = "top.yukonga.miuix.kmp", module = "miuix-squircle")
@@ -111,7 +111,7 @@ dependencies {
     implementation(project(":ui-shared"))
     implementation(libs.softglass)
 
-    // 小米穿戴（手表 interconnect）
+    // Xiaomi Wearable (watch interconnect)
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
 
     implementation(platform(libs.androidx.compose.bom))
@@ -123,36 +123,35 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
-    // 桌面版视口必须在页面脚本前注入
+    // Desktop viewport injection before page scripts
     implementation(libs.androidx.webkit)
-    // 返回键事件（NexioUI 的 NavigationBack 依赖）
+    // Back event handling (required by NexioUI NavigationBack)
     implementation(libs.navigationevent.compose)
 
-    // AGSL 注解 / Monet 取色
+    // AGSL annotations / Monet color utilities
     implementation(libs.annotations)
     implementation(libs.materialKolor.utilities)
 
     implementation(libs.gson)
 
-    // 内置 baseline profile，降低首开 JIT 抖动
+    // Built-in baseline profile to reduce cold-start JIT jank
     implementation(libs.androidx.profileinstaller)
 
     implementation(libs.shizuku.api)
     implementation(libs.shizuku.provider)
     implementation(libs.okhttp)
-    // 云端 MCP 客户端单测（OkHttp 拦截器模拟服务器，不发真实请求）
+    // Cloud MCP client unit tests (OkHttp interceptor mock, no real network calls)
     testImplementation("junit:junit:4.13.2")
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
-// ── 教务索引：仅在 release 资产合并前拉取 ────────────────────────────────────
+// ── Edu index sync task (disabled for Thailand & Global build) ───────────────
 
 tasks.register<DefaultTask>("downloadEduIndex") {
     group = "eduimport"
-    description = "拉取最新 school_index.pb 与 school_index_ai.json 到 assets/eduloader"
+    description = "Sync school_index_ai.json into assets/eduloader"
     val assetsDir = layout.projectDirectory.dir("src/main/assets/eduloader").asFile
-    // 在配置阶段取值：任务动作里引用 libs/script receiver 会把 Project 捕获进配置缓存。
     val okhttpUserAgent = "okhttp/${libs.versions.okhttp.get()}"
     outputs.upToDateWhen { false }
     doLast {
@@ -170,36 +169,28 @@ tasks.register<DefaultTask>("downloadEduIndex") {
                         readTimeout = 30_000
                     }
                     if (connection.contentType?.lowercase()?.contains("text/html") == true) {
-                        // 反爬时会返回 HTML 挑战页，不能写进 assets。
-                        throw RuntimeException("返回了 HTML 页面（可能被反爬拦截）")
+                        throw RuntimeException("Received HTML page instead of binary/JSON asset")
                     }
                     connection.inputStream.use { input ->
                         target.outputStream().use { output -> input.copyTo(output) }
                     }
-                    println("[EduIndex] 已拉取 $fileName -> ${target.absolutePath}")
+                    println("[EduIndex] Fetched $fileName -> ${target.absolutePath}")
                     return
                 } catch (e: Exception) {
-                    println("[EduIndex] $fileName 拉取失败（$url）: ${e.message}")
+                    println("[EduIndex] $fileName fetch failed ($url): ${e.message}")
                 }
             }
-            println("[EduIndex] $fileName 全部源失败（保留现有内置索引）")
+            println("[EduIndex] All sources failed for $fileName (keeping bundled index)")
         }
 
         fetch(
-            "school_index.pb",
-            listOf("https://gitee.com/XingHeYuZhuan-gh/shiguang_warehouse/raw/index-pb-release/school_index.pb"),
-        )
-        fetch(
             "school_index_ai.json",
-            listOf(
-                "https://gitee.com/com_haooz_account/edu-ai-dock/raw/main/index/school_index.json",
-                "https://raw.githubusercontent.com/HaoZai000/edu-ai-dock/main/index/school_index.json",
-            ),
+            listOf("https://raw.githubusercontent.com/HaoZai000/edu-ai-dock/main/index/school_index.json"),
         )
     }
 }
 
-// ── Rust JNI 本机库 ──────────────────────────────────────────────────────────
+// ── Rust JNI native library ──────────────────────────────────────────────────
 
 val rustCargoDir = rootProject.layout.projectDirectory.dir("native/nexio-native")
 
@@ -222,7 +213,7 @@ val rustJniLibsDir = layout.buildDirectory.dir("rustJniLibs")
 
 val buildRustJniLibs = tasks.register<Exec>("buildRustJniLibs") {
     group = "rust"
-    description = "用 cargo-ndk 编译 libnexio_native.so（arm64-v8a）"
+    description = "Compile libnexio_native.so (arm64-v8a) via cargo-ndk"
     workingDir = rustCargoDir.asFile
     inputs.dir(rustCargoDir.dir("src"))
     inputs.file(rustCargoDir.file("Cargo.toml"))
@@ -236,16 +227,16 @@ val buildRustJniLibs = tasks.register<Exec>("buildRustJniLibs") {
     )
 }
 
-// Rust 本地库是运行时必需项：缺工具链时在 preBuild 直接失败。
-// 只在配置阶段禁用任务，保证 `gradlew tasks` / IDE 同步不受影响。
+// Rust native library is required at runtime; fail preBuild when toolchain is missing.
+// Disable only at configuration time so `gradlew tasks` / IDE sync stay usable.
 if (rustCargoBinary == null || rustNdkDir == null) {
     buildRustJniLibs.configure { enabled = false }
     tasks.configureEach {
         if (name == "preBuild") {
             doFirst {
                 throw GradleException(
-                    "缺少 cargo 或 Android NDK，无法编译 libnexio_native.so。" +
-                        "请安装 Rust + cargo-ndk + Android NDK 后重试。",
+                    "Missing cargo or Android NDK to build libnexio_native.so. " +
+                        "Install Rust + cargo-ndk + Android NDK and retry.",
                 )
             }
         }
@@ -253,7 +244,7 @@ if (rustCargoBinary == null || rustNdkDir == null) {
 }
 
 android {
-    // 本机库从构建目录并入，不往源码树写 .so。
+    // Include built native library from build directory without writing .so to source tree.
     sourceSets["main"].jniLibs.directories.add(rustJniLibsDir.get().asFile.absolutePath)
 }
 

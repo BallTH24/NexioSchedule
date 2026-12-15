@@ -11,7 +11,7 @@
     android:clipChildren="true"
     android:clipToPadding="true">
 
-    <!-- 壁纸层：垫在所有内容之下，有壁纸时才显示（见 WidgetWallpaperRender） -->
+    <!-- Wallpaper layer: placed beneath all content, shown only when a wallpaper is active (see WidgetWallpaperRender) -->
     <ImageView
         android:id="@+id/widget_wallpaper"
         android:layout_width="match_parent"
@@ -253,7 +253,7 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Course card 3（3 格高起显示） -->
+        <!-- Course card 3 (shown from 3 rows high) -->
         <LinearLayout
             android:id="@+id/widget_course3"
             android:layout_width="match_parent"
@@ -348,7 +348,7 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Course card 4（4 格高起显示） -->
+        <!-- Course card 4 (shown from 4 rows high) -->
         <LinearLayout
             android:id="@+id/widget_course4"
             android:layout_width="match_parent"
@@ -443,7 +443,7 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Course card 5（4 格高起显示） -->
+        <!-- Course card 5 (shown from 4 rows high) -->
         <LinearLayout
             android:id="@+id/widget_course5"
             android:layout_width="match_parent"
@@ -538,7 +538,7 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- Empty state（底部内边距把文案重心往上提，桌面里看起来才居中） -->
+        <!-- Empty state (bottom padding shifts visual center slightly up on launcher) -->
         <LinearLayout
             android:id="@+id/widget_empty"
             android:layout_width="match_parent"

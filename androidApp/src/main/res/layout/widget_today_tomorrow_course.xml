@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 今明课程小组件 4×2：左列=今天（已结束过滤、正在上课变蓝），右列=明天（全天），无倒计时。
-     卡片内部：左侧色条 + 右侧三行（课程名称 / 课程时间 / 教室｜教师）。
-     两列各为 FrameLayout：整列无课时卡片全部隐藏，空态文案在整列内上下居中。 -->
+<!-- Today & Tomorrow widget 4x2: left column = today (active highlighted blue, finished hidden),
+     right column = tomorrow (all day), no countdown.
+     Card layout: left color bar + right three lines (course name / time / room | teacher). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_standard_root"
@@ -14,7 +14,7 @@
     android:clipChildren="true"
     android:clipToPadding="true">
 
-    <!-- 壁纸层：垫在所有内容之下，有壁纸时才显示（见 WidgetWallpaperRender） -->
+    <!-- Wallpaper layer: placed beneath all content, shown only when a wallpaper is active (see WidgetWallpaperRender) -->
     <ImageView
         android:id="@+id/widget_wallpaper"
         android:layout_width="match_parent"
@@ -35,7 +35,7 @@
         android:background="@drawable/widget_background"
         tools:ignore="UselessParent">
 
-        <!-- 列表头行：左=今天，右=明天（不显示周数） -->
+        <!-- Column header row: left = Today, right = Tomorrow (no week number) -->
         <LinearLayout
             android:id="@+id/widget_day_header"
             android:layout_width="match_parent"
@@ -87,7 +87,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 两列并排：左=今天，右=明天；每列内卡片纵向均分，空态文案覆盖整列居中 -->
+        <!-- Two side-by-side columns: left = Today, right = Tomorrow; cards vertically distributed -->
         <LinearLayout
             android:id="@+id/widget_body"
             android:layout_width="match_parent"
@@ -95,7 +95,7 @@
             android:layout_weight="1"
             android:orientation="horizontal">
 
-            <!-- 今天列 -->
+            <!-- Today column -->
             <FrameLayout
                 android:id="@+id/widget_column_today"
                 android:layout_width="0dp"
@@ -469,7 +469,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- 整列无课：覆盖整列、上下居中（与另一列卡片区的垂直中心对齐） -->
+                <!-- Column empty state: vertically centered to align with opposite column -->
                 <TextView
                     android:id="@+id/widget_empty_today"
                     android:layout_width="match_parent"
@@ -484,7 +484,7 @@
                     android:visibility="gone" />
             </FrameLayout>
 
-            <!-- 明天列 -->
+            <!-- Tomorrow column -->
             <FrameLayout
                 android:id="@+id/widget_column_tomorrow"
                 android:layout_width="0dp"
@@ -857,7 +857,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- 整列无课：覆盖整列、上下居中（与另一列卡片区的垂直中心对齐） -->
+                <!-- Column empty state: vertically centered to align with opposite column -->
                 <TextView
                     android:id="@+id/widget_empty_tomorrow"
                     android:layout_width="match_parent"

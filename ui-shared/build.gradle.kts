@@ -1,4 +1,4 @@
-// 共享 UI 模块：commonMain 平台中立，Android / 桌面共用，iOS 走 framework。
+// Shared UI module: commonMain for Android / Desktop, framework for iOS.
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi::class)
 
 plugins {
@@ -9,16 +9,16 @@ plugins {
 }
 
 compose.resources {
-    // 必须显式指定：默认会用 Gradle 项目名拼，本项目名是中文。
+    // Explicitly set package name independently of Gradle rootProject.name.
     packageOfResClass = "com.haooz.chedule.uishared.resources"
-    // :androidApp 直接引用 Res，internal 会报无法访问。
+    // :androidApp accesses Res directly, so publicResClass must be true.
     publicResClass = true
 }
 
-// iOS 默认关闭（-Pnexio.ios=true 开启）。
+// iOS disabled by default (enable with -Pnexio.ios=true).
 val enableIos = (project.findProperty("nexio.ios") as? String)?.toBoolean() ?: false
 
-// ── Rust 像素算子（iOS） ────────────────────────────────────────────────────
+// ── Rust pixel ops (iOS) ────────────────────────────────────────────────────
 
 val rustCrateDir = rootProject.layout.projectDirectory.dir("native/nexio-native")
 val rustCargoBinary: String? = sequenceOf(
@@ -35,13 +35,13 @@ val rustIosTasks = rustIosTargets.mapValues { (_, rustTarget) ->
         "buildRustIos" + rustTarget.split('-').joinToString("") { it.replaceFirstChar(Char::uppercaseChar) },
     ) {
         group = "rust"
-        description = "cargo 编译 libnexio_native.a（$rustTarget）"
+        description = "Compile libnexio_native.a ($rustTarget) via cargo"
         workingDir = rustCrateDir.asFile
         inputs.dir(rustCrateDir.dir("src"))
         inputs.file(rustCrateDir.file("Cargo.toml"))
         outputs.file(rustCrateDir.file("target/$rustTarget/release/libnexio_native.a"))
         commandLine(
-            rustCargoBinary ?: error("缺少 cargo，无法编译 iOS 端 Rust 像素算子"),
+            rustCargoBinary ?: error("Missing cargo; cannot build iOS Rust native library"),
             "build", "--release", "--target", rustTarget,
         )
     }
@@ -53,7 +53,7 @@ if (enableIos) {
 }
 
 kotlin {
-    // 桌面 / iOS / 鸿蒙共用 Skiko 后端；Android 单独使用 androidMain。
+    // Desktop / iOS / Harmony share Skiko backend; Android uses androidMain.
     applyDefaultHierarchyTemplate {
         common {
             group("skiko") {
@@ -65,16 +65,16 @@ kotlin {
 
     android {
         namespace = "com.haooz.chedule.uishared"
-        // Compose 1.13 的 AAR 元数据要求 compileSdk ≥ 37.1
+        // Compose 1.13 AAR metadata requires compileSdk >= 37.1
         compileSdk {
             version = release(37) {
                 minorApiLevel = 1
             }
         }
         minSdk = 26
-        // CMP 1.8+ 的 androidLibrary 必须显式开资源。
+        // CMP 1.8+ androidLibrary requires explicit androidResources.enable = true.
         androidResources.enable = true
-        // commonTest 存在但没开 host test，AGP 会告警；开了才能在 JVM 上跑 common 测试。
+        // Enable host tests so commonTest runs on JVM.
         withHostTest {}
     }
     jvm()
@@ -89,8 +89,7 @@ kotlin {
                 isStatic = true
             }
             target.compilations.getByName("main").cinterops.create("nexio") {
-                // def 与头文件一起放在 crate 目录：core / ui-shared / 鸿蒙三处 cinterop
-                // 引用同一份，`staticLibraries` 里的库名不会各写各的。
+                // def and headers live inside the crate dir so core / ui-shared / Harmony share them.
                 definitionFile = rustCrateDir.file("nexio.def").asFile
                 includeDirs(rustCrateDir.dir("include").asFile)
                 extraOpts(
@@ -102,7 +101,7 @@ kotlin {
     }
 
     sourceSets {
-        // 鸿蒙构建通过 srcDir 编这里，保持同一模块以维持 internal 可见性。
+        // Portable sources shared with HarmonyOS builds while preserving internal visibility.
         commonMain {
             kotlin.srcDir("src/portable/kotlin")
         }
@@ -111,7 +110,7 @@ kotlin {
             implementation(kotlin("test"))
         }
 
-        // shader 冒烟测试需要 Skia 的运行时编译器。
+        // Shader smoke tests need Skia runtime compiler.
         jvmTest.dependencies {
             implementation(libs.compose.ui)
             implementation(libs.compose.foundation)
@@ -121,7 +120,7 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
             implementation(libs.compose.material3)
-            // Res / painterResource 被 :androidApp 直接引用，必须 api。
+            // Res / painterResource used directly by :androidApp; must be api.
             api(libs.compose.components.resources)
             implementation(libs.compottie)
             api(libs.softglass)
@@ -129,8 +128,8 @@ kotlin {
             api(project(":core"))
             implementation(libs.materialKolor.utilities)
 
-            // 仅关于页的纹理模糊使用；排除整套 miuix-ui。
-            // catalog 依赖不可变，需 copy() 后才能追加 exclude。
+            // Texture blur used on About page only; exclude miuix-ui.
+            // Copy catalog provider before excluding.
             implementation(libs.miuix.blur.get().copy()) {
                 exclude(group = "top.yukonga.miuix.kmp", module = "miuix-ui")
             }
@@ -140,7 +139,7 @@ kotlin {
     }
 }
 
-// Android 分享卡片读取 :androidApp 的 assets 版本，composeResources 这份只给 iOS / 鸿蒙。
+// Android share card reads from :androidApp assets; composeResources copy is for iOS / Harmony.
 tasks.configureEach {
     if (name == "copyAndroidMainComposeResourcesToAndroidAssets") {
         doLast {
@@ -153,7 +152,7 @@ tasks.configureEach {
     }
 }
 
-// skiko 用 System.load 加载本地库；JDK 24+ 不带这个开关会打 restricted method 警告。
+// Skiko uses System.load; required on JDK 24+ to avoid restricted method warnings.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }

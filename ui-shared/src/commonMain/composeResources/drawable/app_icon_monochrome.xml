@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 应用图标单色层（adaptive-icon 的 monochrome 前景）：与 androidApp/src/main/res/drawable/nexio_schedule_foreground.xml
-     的 pathData 保持一致，改任一侧必须手工同步另一侧。
-     这里去掉了原文件的 aapt 渐变与 adaptive-icon 安全区缩放，改成纯白单色 path，
-     由调用方垫主题色底（primary 跟随莫奈取色），复现系统「主题图标」的观感。 -->
+<!-- Adaptive-icon monochrome foreground layer: keep pathData in sync with
+     androidApp/src/main/res/drawable/nexio_schedule_foreground.xml.
+     Uses a flat white path so the launcher applies themed primary tinting. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"

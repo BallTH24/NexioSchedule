@@ -1,4 +1,4 @@
-// 桌面客户端（Compose Desktop / JVM），与 :androidApp 共用 :ui-shared / :core。
+// Desktop client (Compose Desktop / JVM), sharing :ui-shared and :core with :androidApp.
 
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// ── Rust 像素算子（桌面） ────────────────────────────────────────────────────
+// ── Rust pixel ops (Desktop) ─────────────────────────────────────────────────
 
 val rustCrateDir = rootProject.layout.projectDirectory.dir("native/nexio-native")
 val rustCargoBinary: String? = sequenceOf(
@@ -34,20 +34,20 @@ val rustHostLibName = when {
 
 val buildRustDesktop = tasks.register<Exec>("buildRustDesktop") {
     group = "rust"
-    description = "cargo 编译桌面本地库（$rustHostTarget）"
+    description = "Compile desktop native library ($rustHostTarget) via cargo"
     workingDir = rustCrateDir.asFile
     inputs.dir(rustCrateDir.dir("src"))
     inputs.file(rustCrateDir.file("Cargo.toml"))
     outputs.file(rustCrateDir.file("target/$rustHostTarget/release/$rustHostLibName"))
     commandLine(
-        rustCargoBinary ?: error("缺少 cargo，无法编译桌面端 Rust 像素算子"),
+        rustCargoBinary ?: error("Missing cargo; cannot build desktop Rust native library"),
         "build", "--release", "--lib", "--target", rustHostTarget,
     )
 }
 
 val copyRustDesktop = tasks.register<Copy>("copyRustDesktop") {
     group = "rust"
-    description = "把桌面本地库放进 resources"
+    description = "Copy desktop native library into resources"
     dependsOn(buildRustDesktop)
     from(rustCrateDir.file("target/$rustHostTarget/release/$rustHostLibName"))
     into(layout.buildDirectory.dir("generated/rust/native"))
@@ -75,10 +75,10 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.jna)
-            // 桌面端没有 ViewModelStoreOwner，由宿主补齐。
+            // Desktop has no ViewModelStoreOwner; provided by the host.
             implementation(libs.jetbrains.lifecycle.viewmodel)
             implementation(libs.jetbrains.lifecycle.viewmodel.compose)
-            // :core 的 api 依赖不会进入桌面运行时 classpath，需显式声明。
+            // :core api dependencies are excluded from desktop runtime classpath; declare explicitly.
             implementation(libs.kotlinx.datetime)
         }
     }
@@ -92,7 +92,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
             packageName = "Nexio Schedule"
             packageVersion = "1.0.0"
-            description = "Nexio 课程表桌面版"
+            description = "Nexio Schedule Desktop"
         }
     }
 }

@@ -27,11 +27,12 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Nexio课程表"
+rootProject.name = "NexioSchedule"
 
 /**
- * 本地有源码时走复合构建，改库即改即测；没有源码时回落到 JitPack 坐标。
- * JitPack 坐标前缀与库自身 group 不同，必须显式 substitution。
+ * Use composite build when local source is available so library edits apply immediately;
+ * otherwise fall back to JitPack coordinates.
+ * JitPack coordinates differ from the library group, so explicit substitution is required.
  */
 fun includeLocalBuild(dir: String, module: String, projectPath: String) {
     val source = file(dir)

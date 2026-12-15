@@ -3,9 +3,9 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
 }
 
-// ── 跨平台源码纯净度 ─────────────────────────────────────────────────────────
+// ── Cross-platform KMP source purity ─────────────────────────────────────────
 
-/** 一条禁用规则；[appliesTo] 用于排除已知误报。 */
+/** Forbidden pattern rule; [appliesTo] filters known safe usages. */
 class ForbiddenPattern(
     val name: String,
     val regex: Regex,
@@ -26,7 +26,7 @@ abstract class CheckKmpPurityTask : DefaultTask() {
         val violations = mutableListOf<String>()
         var scanned = 0
 
-        // asFileTree 才会展开目录；直接取 .files 只会拿到目录对象。
+        // asFileTree expands directory contents; .files alone returns directory entries.
         val ktFiles = sources.asFileTree.matching { include("**/*.kt") }.files
             .sortedBy { it.absolutePath }
 
@@ -43,93 +43,93 @@ abstract class CheckKmpPurityTask : DefaultTask() {
                 }
                 for (f in FORBIDDEN) {
                     if (f.appliesTo(hasKotlinConcurrentVolatile) && f.regex.containsMatchIn(line)) {
-                        violations += "$rel:${index + 1}  [${f.name}]  ${line.trim()}\n        修法：${f.fix}"
+                        violations += "$rel:${index + 1}  [${f.name}]  ${line.trim()}\n        Fix: ${f.fix}"
                     }
                 }
             }
         }
 
         if (violations.isEmpty()) {
-            logger.lifecycle("checkKmpPurity: 扫描 $scanned 个跨平台源文件，未发现 JVM 专有 API ✅")
+            logger.lifecycle("checkKmpPurity: scanned $scanned cross-platform source files, no JVM-only APIs found")
         } else {
             throw GradleException(
-                "commonMain/skikoMain 存在 ${violations.size} 处 JVM 专有 API，" +
-                    "这些代码在 Android/JVM 上能编过但在 iOS(Kotlin/Native) 上会失败：\n" +
+                "commonMain/skikoMain contains ${violations.size} JVM-only API usages " +
+                    "that compile on Android/JVM but fail on iOS (Kotlin/Native):\n" +
                     violations.joinToString("\n"),
             )
         }
     }
 
     companion object {
-        // 伴生对象避免 @TaskAction 捕获脚本实例（配置缓存不可序列化）。
+        // Companion object avoids capturing the build script instance in @TaskAction (config cache).
         val FORBIDDEN = listOf(
             ForbiddenPattern(
-                "@Volatile（无限定）",
+                "@Volatile (unqualified)",
                 Regex("""(?<![\w.])@Volatile\b"""),
-                "改用 import kotlin.concurrent.Volatile（JVM 上是 kotlin.jvm.Volatile 的 typealias，行为不变）",
+                "Use import kotlin.concurrent.Volatile (typealias to kotlin.jvm.Volatile on JVM)",
                 appliesTo = { hasKotlinConcurrentVolatile -> !hasKotlinConcurrentVolatile },
             ),
             ForbiddenPattern(
                 "synchronized",
                 Regex("""(?<![\w.])synchronized\s*[({]"""),
-                "Kotlin/Native 没有 synchronized；读多写少的缓存改用 copy-on-write，或抽 expect/actual",
+                "Kotlin/Native has no synchronized; use copy-on-write or expect/actual",
             ),
             ForbiddenPattern(
                 "Dispatchers.IO",
                 Regex("""Dispatchers\s*\.\s*IO\b"""),
-                "在 Kotlin/Native 上是 internal；抽 expect val ioDispatcher（Native 用 Dispatchers.Default）",
+                "Internal on Kotlin/Native; use expect val ioDispatcher (Dispatchers.Default on Native)",
             ),
             ForbiddenPattern(
-                "java.* 导入",
+                "java.* import",
                 Regex("""(?m)^\s*import\s+java\.""", RegexOption.MULTILINE),
-                "java.* 只存在于 JVM；换 kotlin.* 或抽 expect/actual",
+                "java.* is JVM-only; use kotlin.* or expect/actual",
             ),
             ForbiddenPattern(
-                "kotlin.jvm.* 导入（JvmInline 除外）",
+                "kotlin.jvm.* import (except JvmInline)",
                 Regex("""(?m)^\s*import\s+kotlin\.jvm\.(?!JvmInline\b)\w+""", RegexOption.MULTILINE),
-                "kotlin.jvm.* 只存在于 JVM；@JvmInline 是唯一例外",
+                "kotlin.jvm.* is JVM-only except @JvmInline",
             ),
             ForbiddenPattern(
                 "System.currentTimeMillis / nanoTime / getProperty",
                 Regex("""(?<![\w.])System\s*\.\s*(currentTimeMillis|nanoTime|getProperty|getenv|arraycopy)\b"""),
-                "改 kotlinx-datetime 的 Clock.System.now()，或抽 expect/actual",
+                "Use kotlinx-datetime Clock.System.now() or expect/actual",
             ),
             ForbiddenPattern(
                 "String.format",
                 Regex("""(?<![\w.])String\s*\.\s*format\b"""),
-                "JVM 专有，且会按 Locale 数码字形输出；改 padStart",
+                "JVM-only and locale-digit sensitive; use padStart",
             ),
             ForbiddenPattern(
-                "字符串字面量 .format(...)",
-                // 只匹配字面量；变量形式靠 iOS 编译门禁兜底。
+                "String literal .format(...)",
+                // Literal only; variable usages rely on iOS compilation checks.
                 Regex("\"[^\"]*\"\\s*\\.\\s*format\\("),
-                "String.format 的扩展形式，同样是 JVM 专有；改 padStart 或 :core 的 formatOneDecimal",
+                "String.format extension is JVM-only; use padStart or :core formatOneDecimal",
             ),
             ForbiddenPattern(
                 "java.util.UUID",
                 Regex("""java\s*\.\s*util\s*\.\s*UUID"""),
-                "用 kotlin.random.Random 自建 UUID v4 格式（见 PlatformInfo.kt 的 randomUuidV4）",
+                "Generate UUID v4 with kotlin.random.Random (see randomUuidV4 in PlatformInfo.kt)",
             ),
             ForbiddenPattern(
                 "String.toByteArray()",
-                // 只匹配字面量；Collection<Byte>.toByteArray() 是 common API。
+                // Literal only; Collection<Byte>.toByteArray() is common API.
                 Regex("\"[^\"]*\"\\s*\\.\\s*toByteArray\\(\\)"),
-                "String.toByteArray() 是 JVM 专有；跨平台用 encodeToByteArray()",
+                "String.toByteArray() is JVM-only; use encodeToByteArray()",
             ),
             ForbiddenPattern(
                 "::class.java",
                 Regex("""::\s*class\s*\.\s*java\b"""),
-                "JVM 反射不存在于 Native；测试里尤其常见，需换平台中立写法",
+                "JVM reflection is unavailable on Native; use platform-neutral alternatives",
             ),
             ForbiddenPattern(
                 "java.io.*",
                 Regex("""(?<![\w.])java\s*\.\s*io\s*\.\s*\w+"""),
-                "java.io 不存在于 Native；改用 ByteArray + 下标，或抽 expect/actual 文件接口",
+                "java.io is unavailable on Native; use ByteArray or expect/actual file APIs",
             ),
             ForbiddenPattern(
                 "Thread / ThreadLocal",
                 Regex("""(?<![\w.])(Thread|ThreadLocal)\s*[(<]"""),
-                "Native 不支持 JVM 线程模型；用协程调度器替代",
+                "Native lacks JVM Thread/ThreadLocal; use coroutine dispatchers",
             ),
         )
     }
@@ -137,7 +137,7 @@ abstract class CheckKmpPurityTask : DefaultTask() {
 
 val purityCheck = tasks.register<CheckKmpPurityTask>("checkKmpPurity") {
     group = "verification"
-    description = "检查 commonMain/skikoMain 是否混入 JVM 专有 API"
+    description = "Verify commonMain/skikoMain does not use JVM-only APIs"
     rootPath.set(projectDir.absolutePath)
     val sourceSets = listOf("commonMain", "skikoMain")
     sources.from(
@@ -147,7 +147,7 @@ val purityCheck = tasks.register<CheckKmpPurityTask>("checkKmpPurity") {
     )
 }
 
-// ── 手绘 vector 副本一致性 ───────────────────────────────────────────────────
+// ── Mirrored vector drawable consistency ─────────────────────────────────────
 
 abstract class CheckMirroredDrawablesTask : DefaultTask() {
     @get:InputFiles
@@ -164,34 +164,33 @@ abstract class CheckMirroredDrawablesTask : DefaultTask() {
         for (i in shared.indices) {
             val a = shared[i]
             val b = android[i]
-            // 只比正文：两侧首行注释各自指向对方，文本必然不同。
+            // Compare bodies only: first-line header comments point to the counterpart file.
             fun body(f: File) = f.readLines().filterNot { it.trimStart().startsWith("<!--") }
             when {
                 !a.exists() || !b.exists() ->
-                    mismatches += "${a.name}: 文件缺失（shared=${a.exists()}, android=${b.exists()}）"
+                    mismatches += "${a.name}: missing file (shared=${a.exists()}, android=${b.exists()})"
                 body(a) != body(b) ->
-                    mismatches += "${a.name}: 内容已漂移，修改一侧后请同步另一侧"
+                    mismatches += "${a.name}: content drifted; sync both shared and android copies"
             }
         }
         if (mismatches.isNotEmpty()) {
-            throw GradleException("手绘 vector 副本不一致：\n" + mismatches.joinToString("\n"))
+            throw GradleException("Mirrored vector drawables out of sync:\n" + mismatches.joinToString("\n"))
         }
-        logger.lifecycle("checkMirroredDrawables: ${shared.size} 组 vector 副本一致 ✅")
+        logger.lifecycle("checkMirroredDrawables: ${shared.size} vector drawable pairs match")
     }
 }
 
 val drawableNames = listOf("ic_widget_clock", "ic_widget_location")
 val mirroredDrawables = tasks.register<CheckMirroredDrawablesTask>("checkMirroredDrawables") {
     group = "verification"
-    description = "校验 composeResources ↔ androidApp/res 的 vector 副本未漂移"
+    description = "Verify composeResources and androidApp/res mirrored vector drawables stay in sync"
     sharedFiles.from(drawableNames.map { file("ui-shared/src/commonMain/composeResources/drawable/$it.xml") })
     androidFiles.from(drawableNames.map { file("androidApp/src/main/res/drawable/$it.xml") })
 }
 
-// ── 依赖版本锁定 ─────────────────────────────────────────────────────────────
+// ── Dependency version pinning ───────────────────────────────────────────────
 
-// kotlinx-datetime 全应用只允许一个版本：不同版本的 LocalDate 是不同类，链接期必炸。
-// 鸿蒙独立构建使用自己的定制版本，不走这里。
+// Keep one kotlinx-datetime version across all subprojects to prevent LocalDate mismatch.
 val pinnedDatetime = "org.jetbrains.kotlinx:kotlinx-datetime:${libs.versions.kotlinxDatetime.get()}"
 subprojects {
     configurations.configureEach {
@@ -199,7 +198,7 @@ subprojects {
     }
 }
 
-// ── 子项目 check 挂载 ────────────────────────────────────────────────────────
+// ── Subproject check hooks ───────────────────────────────────────────────────
 
 subprojects {
     tasks.matching { it.name == "check" }.configureEach {
