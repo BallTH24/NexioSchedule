@@ -311,10 +311,13 @@ data class Course(
     // 通知去重 ID、Intent extra、回查比较等数据身份一律用上面不带 Localized 的稳定形态（中文），
     // 否则切换语言后新旧值失配。
 
-    /** 显示用节次文本：中文「第3-4节」，英文「P3-4」。 */
+    /** 显示用节次文本：中文「第3-4节」，英文「P3-4」，泰文「คาบ 3-4」。 */
     fun sectionTextLocalized(): String {
         if (startSection <= 0 && endSection <= 0) return ""
         if (DisplayLang.isZh) return getSectionText()
+        if (DisplayLang.tag == "th") {
+            return if (startSection == endSection) "คาบ $startSection" else "คาบ $startSection-$endSection"
+        }
         return if (startSection == endSection) "P$startSection" else "P$startSection-$endSection"
     }
 
@@ -324,6 +327,7 @@ data class Course(
             val end = when {
                 !crossesMidnightCustomTime() -> customEndTime
                 DisplayLang.isZh -> "次日$customEndTime"
+                DisplayLang.tag == "th" -> "$customEndTime (วันถัดไป)"
                 else -> "$customEndTime (+1d)"
             }
             return "$customStartTime - $end"
@@ -331,9 +335,20 @@ data class Course(
         return sectionTextLocalized()
     }
 
-    /** 显示用周次文本：中文「1-15 (单周)、16周、17周」，英文「1-15 (odd), W16, W17」。 */
+    /** 显示用周次文本：中文「1-15 (单周)、16周、17周」，英文「1-15 (odd), W16, W17」，泰文「1-15 (คี่), สัปดาห์ 16, สัปดาห์ 17」。 */
     fun weekTextLocalized(): String {
         if (DisplayLang.isZh) return getWeekText()
+        if (DisplayLang.tag == "th") {
+            if (selectedWeeks.isNotEmpty()) return formatWeeksTh(selectedWeeks.sorted())
+            if (startWeek <= 0 && endWeek <= 0) return ""
+            val type = when (weekType) {
+                WEEK_TYPE_ODD -> "คี่"
+                WEEK_TYPE_EVEN -> "คู่"
+                else -> ""
+            }
+            val weeks = if (startWeek == endWeek) "สัปดาห์ $startWeek" else "สัปดาห์ $startWeek-$endWeek"
+            return if (type.isNotEmpty()) "$weeks ($type)" else weeks
+        }
         if (selectedWeeks.isNotEmpty()) return formatWeeksEn(selectedWeeks.sorted())
         if (startWeek <= 0 && endWeek <= 0) return ""
         val type = when (weekType) {
@@ -343,6 +358,30 @@ data class Course(
         }
         val weeks = if (startWeek == endWeek) "Week $startWeek" else "Weeks $startWeek-$endWeek"
         return if (type.isNotEmpty()) "$weeks ($type)" else weeks
+    }
+
+    /** [formatWeeks] 的泰文版。 */
+    private fun formatWeeksTh(sorted: List<Int>): String {
+        val groups = mutableListOf<String>()
+        var i = 0
+        while (i < sorted.size) {
+            val step2Run = extractRun(sorted, i, step = 2)
+            if (step2Run.size >= 3) {
+                val parity = if (step2Run.first() % 2 == 1) "คี่" else "คู่"
+                groups.add("${step2Run.first()}-${step2Run.last()} ($parity)")
+                i += step2Run.size
+                continue
+            }
+            val step1Run = extractRun(sorted, i, step = 1)
+            if (step1Run.size >= 3) {
+                groups.add("สัปดาห์ ${step1Run.first()}-${step1Run.last()}")
+                i += step1Run.size
+                continue
+            }
+            groups.add("สัปดาห์ ${sorted[i]}")
+            i++
+        }
+        return groups.joinToString(", ")
     }
 
     /** [formatWeeks] 的英文版，语义与合并规则逐条对应。 */

@@ -505,6 +505,14 @@ fun AboutScreen(
                                                 LanguageStore.save(LanguagePref.EN)
                                             }
                                         ),
+                                        DropdownItem(
+                                            text = CommonStr.thai(),
+                                            selected = languagePref == LanguagePref.TH,
+                                            onClick = {
+                                                AppLanguage.set(LanguagePref.TH)
+                                                LanguageStore.save(LanguagePref.TH)
+                                            }
+                                        ),
                                     )
                                 )
                                 OptionDropdownMenu(

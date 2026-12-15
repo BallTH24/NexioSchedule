@@ -214,6 +214,7 @@ private val Languages = listOf(
     HyperOSLanguage(CommonStr.traditionalChineseHk, LanguagePref.ZH_HK),
     HyperOSLanguage(CommonStr.japanese, LanguagePref.JA),
     HyperOSLanguage(CommonStr.english, LanguagePref.EN),
+    HyperOSLanguage(CommonStr.thai, LanguagePref.TH),
 )
 
 /** 玻璃降级底色与形变起点共用，语言卡片沿用 Provision 浅色材质。 */

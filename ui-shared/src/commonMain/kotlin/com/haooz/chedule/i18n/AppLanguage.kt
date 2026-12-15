@@ -29,19 +29,23 @@ enum class LanguagePref {
 
     /** English。 */
     EN,
+
+    /** ไทย。 */
+    TH,
 }
 
 /** 解析后的应用语言。 */
-enum class AppLang { ZH, ZH_TW, ZH_HK, JA, EN }
+enum class AppLang { ZH, ZH_TW, ZH_HK, JA, EN, TH }
 
-/** 系统区域：用于字标文案与语言页默认选中，区分简中/台/港/日/其它。 */
-enum class SystemRegion { ZH_CN, ZH_TW, ZH_HK, JA, OTHER }
+/** 系统区域：用于字标文案与语言页默认选中，区分简中/台/港/日/泰/其它。 */
+enum class SystemRegion { ZH_CN, ZH_TW, ZH_HK, JA, TH, OTHER }
 
 /** 按系统 locale 判定区域：优先看文字系统，再看地区。 */
 fun systemRegion(): SystemRegion {
     val tag = systemLocaleTag().lowercase().replace('_', '-')
     if (tag.isEmpty()) return SystemRegion.OTHER
     if (tag.startsWith("ja")) return SystemRegion.JA
+    if (tag.startsWith("th")) return SystemRegion.TH
     if (tag.startsWith("zh")) {
         if (tag.contains("hant") || tag.contains("tw") || tag.contains("hk") || tag.contains("mo")) {
             return if (tag.contains("hk") || tag.contains("mo")) SystemRegion.ZH_HK else SystemRegion.ZH_TW
@@ -68,11 +72,13 @@ object AppLanguage {
             LanguagePref.ZH_HK -> AppLang.ZH_HK
             LanguagePref.JA -> AppLang.JA
             LanguagePref.EN -> AppLang.EN
+            LanguagePref.TH -> AppLang.TH
             LanguagePref.SYSTEM -> when (systemRegion()) {
                 SystemRegion.ZH_CN -> AppLang.ZH
                 SystemRegion.ZH_TW -> AppLang.ZH_TW
                 SystemRegion.ZH_HK -> AppLang.ZH_HK
                 SystemRegion.JA -> AppLang.JA
+                SystemRegion.TH -> AppLang.TH
                 SystemRegion.OTHER -> AppLang.EN
             }
         }
@@ -81,7 +87,7 @@ object AppLanguage {
     val isZh: Boolean
         get() = when (resolved) {
             AppLang.ZH, AppLang.ZH_TW, AppLang.ZH_HK -> true
-            AppLang.JA, AppLang.EN -> false
+            AppLang.JA, AppLang.EN, AppLang.TH -> false
         }
 
     /** 字标区域：显式偏好优先，SYSTEM 时按系统区域。 */
@@ -92,6 +98,7 @@ object AppLanguage {
             LanguagePref.ZH_TW, LanguagePref.ZH_HANT -> SystemRegion.ZH_TW
             LanguagePref.ZH_HK -> SystemRegion.ZH_HK
             LanguagePref.JA -> SystemRegion.JA
+            LanguagePref.TH -> SystemRegion.TH
             LanguagePref.EN -> SystemRegion.OTHER
         }
 
@@ -102,6 +109,7 @@ object AppLanguage {
             SystemRegion.ZH_TW -> LanguagePref.ZH_TW
             SystemRegion.ZH_HK -> LanguagePref.ZH_HK
             SystemRegion.JA -> LanguagePref.JA
+            SystemRegion.TH -> LanguagePref.TH
             SystemRegion.OTHER -> LanguagePref.EN
         }
 
@@ -125,6 +133,7 @@ object AppLanguage {
             AppLang.ZH_HK -> "zh-HK"
             AppLang.JA -> "ja"
             AppLang.EN -> "en"
+            AppLang.TH -> "th"
         }
         DisplayLang.isZh = isZh
         refreshNativeWidgetsAfterLanguageChange()

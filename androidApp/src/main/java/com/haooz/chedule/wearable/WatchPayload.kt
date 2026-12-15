@@ -5,6 +5,8 @@ import com.haooz.chedule.data.holiday.HolidayEntries
 import com.haooz.chedule.data.holiday.HolidayEntry
 import com.haooz.chedule.data.holiday.HolidayManager
 import com.haooz.chedule.data.holiday.toJson
+import com.haooz.chedule.data.model.ClassroomLabel
+import com.haooz.chedule.data.model.ClassroomLabelRule
 import com.haooz.chedule.data.model.Course
 import com.haooz.chedule.data.model.CourseTimeResolver
 import com.haooz.chedule.data.model.PeriodTimeSource
@@ -12,6 +14,7 @@ import com.haooz.chedule.data.model.TimeConfig
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.repo.CourseRepository
 import com.haooz.chedule.data.repo.DayScheduleResolver
+import com.haooz.chedule.data.storage.AppStorage
 import com.haooz.chedule.data.util.minusDays
 import com.haooz.chedule.data.util.plusDays
 import com.haooz.chedule.data.util.plusWeeks
@@ -30,10 +33,10 @@ object WatchPayload {
     private const val PROTOCOL = "nexio.schedule"
 
     /**
-     * 协议版本 4.1 = 4 + [buildOverridesJson] 的逐日裁决覆盖。
-     * 顶层结构、courses/settings/times/holidays 的语义与 4.0 完全一致。
+     * 协议版本 4.2 = 4.1 + shortName/shortLocation（Thai cluster-safe compact labels）+ two-way quick actions。
+     * 顶层结构、courses/settings/times/holidays 的语义与 4.0/4.1 完全一致。
      */
-    private const val VERSION = 4.1
+    private const val VERSION = 4.2
 
     /**
      * 假期下发窗口在学期首尾 / 今天之外的额外余量（天）。
@@ -77,13 +80,19 @@ object WatchPayload {
             repository.getCoursesForSchedule(sid)
         }
 
+        val labelRule = runCatching {
+            ClassroomLabel.read(AppStorage.store("course_reminder_prefs"))
+        }.getOrDefault(ClassroomLabelRule())
+
         val courseArr = JSONArray()
         for (course in all) {
             if (course.dayOfWeek !in 1..7) continue
+            val rawClassroom = course.classroom ?: ""
             courseArr.put(
                 JSONObject()
                     .put("id", course.id)
                     .put("name", course.name)
+                    .put("shortName", ClassroomLabel.abbreviateForCompact(course.name, maxUnits = 18, forCourse = true, rule = labelRule))
                     .put("dayOfWeek", course.dayOfWeek)
                     .put("startSection", course.startSection)
                     .put("endSection", course.endSection)
@@ -94,7 +103,8 @@ object WatchPayload {
                     .put("isCustomTime", course.isCustomTime)
                     .put("customStartTime", course.customStartTime ?: "")
                     .put("customEndTime", course.customEndTime ?: "")
-                    .put("location", course.classroom ?: "")
+                    .put("location", rawClassroom)
+                    .put("shortLocation", ClassroomLabel.abbreviateForCompact(rawClassroom, maxUnits = 14, forCourse = false, rule = labelRule))
                     .put("teacher", course.teacher ?: "")
             )
         }
@@ -322,9 +332,14 @@ object WatchPayload {
     // Course 字段 Gson 泛型丢失后可能为 null，与 buildFullJson 同一处理
     @Suppress("SENSELESS_COMPARISON", "USELESS_ELVIS", "ELVIS_ALWAYS_NULL")
     private fun renderCourse(course: Course, ctx: DayContext, pushCtx: DayContext): JSONObject {
+        val labelRule = runCatching {
+            ClassroomLabel.read(AppStorage.store("course_reminder_prefs"))
+        }.getOrDefault(ClassroomLabelRule())
+        val rawClassroom = course.classroom ?: ""
         val obj = JSONObject()
             .put("id", course.id)
             .put("name", course.name)
+            .put("shortName", ClassroomLabel.abbreviateForCompact(course.name, maxUnits = 18, forCourse = true, rule = labelRule))
             .put("dayOfWeek", course.dayOfWeek)
             .put("startSection", course.startSection)
             .put("endSection", course.endSection)
@@ -335,7 +350,8 @@ object WatchPayload {
             .put("isCustomTime", course.isCustomTime)
             .put("customStartTime", course.customStartTime ?: "")
             .put("customEndTime", course.customEndTime ?: "")
-            .put("location", course.classroom ?: "")
+            .put("location", rawClassroom)
+            .put("shortLocation", ClassroomLabel.abbreviateForCompact(rawClassroom, maxUnits = 14, forCourse = false, rule = labelRule))
             .put("teacher", course.teacher ?: "")
         val dayStart = CourseTimeResolver.getStartTime(course, ctx)
         val dayEnd = CourseTimeResolver.getEndTime(course, ctx)

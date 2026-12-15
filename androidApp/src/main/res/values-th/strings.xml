@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">ตารางเรียน Nexio</string>
+    <string name="import_schedule">นำเข้าตารางเรียน</string>
+    <string name="widget_course_reminder">แจ้งเตือนคาบเรียน</string>
+    <string name="widget_today_tomorrow">วันนี้และพรุ่งนี้</string>
+    <string name="widget_today_course">ตารางเรียนวันนี้</string>
+    <string name="widget_course_reminder_pad">แจ้งเตือนคาบเรียน (Pad)</string>
+    <string name="widget_today_course_pad">ตารางเรียนวันนี้ (Pad)</string>
+    <string name="widget_course_reminder_small">แจ้งเตือนคาบเรียน</string>
+    <string name="widget_no_classes_today">วันนี้ไม่มีเรียน</string>
+    <string name="mcp_notification_channel">บริการ MCP</string>
+    <string name="mcp_notification_title">บริการ MCP กำลังทำงาน</string>
+    <string name="mcp_notification_text">ช่วยให้ผู้ช่วย AI อ่านตารางเรียนได้</string>
+</resources>

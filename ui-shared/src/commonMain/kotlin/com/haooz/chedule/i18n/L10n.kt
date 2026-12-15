@@ -12,11 +12,12 @@ class L10n(
     private val zhHk: String = zh,
     private val ja: String = en,
     private val enSingular: String? = null,
+    private val th: String = en,
 ) {
 
     /** 值是否为本条目的某一语言原文（默认名匹配等基础设施用）。 */
     internal fun matchesRaw(text: String): Boolean =
-        text == zh || text == en || text == zhTw || text == zhHk || text == ja ||
+        text == zh || text == en || text == zhTw || text == zhHk || text == ja || text == th ||
             (enSingular != null && text == enSingular)
 
     /** 指定语言取原文：轮播/预览需要在同一屏同时展示中英文时用。 */
@@ -65,6 +66,7 @@ class L10n(
         AppLang.ZH_TW -> zhTw
         AppLang.ZH_HK -> zhHk
         AppLang.JA -> ja
+        AppLang.TH -> th
         AppLang.EN -> {
             if (enSingular != null) {
                 val count = args.firstOrNull { it is Number } as? Number
@@ -82,7 +84,8 @@ fun L(
     zhTw: String = zh,
     zhHk: String = zh,
     ja: String = en,
-): L10n = L10n(zh, en, zhTw, zhHk, ja)
+    th: String = en,
+): L10n = L10n(zh, en, zhTw, zhHk, ja, th = th)
 
 /** 英文按数量取单/复数：[enOne] 用于 1，[enOther] 用于其余（含 0）。 */
 fun Lp(
@@ -92,7 +95,8 @@ fun Lp(
     zhTw: String = zh,
     zhHk: String = zh,
     ja: String = enOther,
-): L10n = L10n(zh, enOther, zhTw, zhHk, ja, enOne)
+    th: String = enOther,
+): L10n = L10n(zh, enOther, zhTw, zhHk, ja, enOne, th = th)
 
 /**
  * 存储的默认名称 → 显示文本：值与 [defaults] 中任一默认名的原文/译文一致

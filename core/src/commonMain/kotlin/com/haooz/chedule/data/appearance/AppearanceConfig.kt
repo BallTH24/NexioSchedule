@@ -171,10 +171,10 @@ enum class ThemeMode(val prefsValue: String) {
 
     val label: String
         get() = when (this) {
-            FOLLOW_WALLPAPER -> displayText("跟随壁纸", "Follow Wallpaper", "跟隨桌布", "跟隨桌布", "壁紙に合わせる")
-            FOLLOW_APP -> displayText("跟随应用", "Follow App", "跟隨應用程式", "跟隨應用程式", "アプリに合わせる")
-            LIGHT -> displayText("浅色模式", "Light Mode", "淺色模式", "淺色模式", "ライトモード")
-            DARK -> displayText("深色模式", "Dark Mode", "深色模式", "深色模式", "ダークモード")
+            FOLLOW_WALLPAPER -> displayText("跟随壁纸", "Follow Wallpaper", "跟隨桌布", "跟隨桌布", "壁紙に合わせる", th = "ตามภาพพื้นหลัง")
+            FOLLOW_APP -> displayText("跟随应用", "Follow App", "跟隨應用程式", "跟隨應用程式", "アプリに合わせる", th = "ตามแอป")
+            LIGHT -> displayText("浅色模式", "Light Mode", "淺色模式", "淺色模式", "ライトモード", th = "โหมดสว่าง")
+            DARK -> displayText("深色模式", "Dark Mode", "深色模式", "深色模式", "ダークモード", th = "โหมดมืด")
         }
 
     companion object {
@@ -197,10 +197,10 @@ enum class CardContentAlignment {
 
     val label: String
         get() = when (this) {
-            TOP_START -> displayText("顶部居左", "Top left", "頂部靠左", "頂部靠左", "上部左揃え")
-            TOP_CENTER -> displayText("顶部居中", "Top center", "頂部置中", "頂部置中", "上部中央")
-            CENTER_START -> displayText("中间居左", "Middle left", "中間靠左", "中間靠左", "中央左揃え")
-            CENTER_CENTER -> displayText("中间居中", "Middle center", "中間置中", "中間置中", "中央")
+            TOP_START -> displayText("顶部居左", "Top left", "頂部靠左", "頂部靠左", "上部左揃え", th = "ซ้ายบน")
+            TOP_CENTER -> displayText("顶部居中", "Top center", "頂部置中", "頂部置中", "上部中央", th = "กลางบน")
+            CENTER_START -> displayText("中间居左", "Middle left", "中間靠左", "中間靠左", "中央左揃え", th = "ซ้ายกลาง")
+            CENTER_CENTER -> displayText("中间居中", "Middle center", "中間置中", "中間置中", "中央", th = "กึ่งกลาง")
         }
 
     companion object {
@@ -216,8 +216,8 @@ enum class CardTextColor {
 
     val label: String
         get() = when (this) {
-            COLORFUL -> displayText("彩色", "Colorful", "彩色", "彩色", "カラー")
-            SOLID -> displayText("纯色", "Solid", "純色", "純色", "単色")
+            COLORFUL -> displayText("彩色", "Colorful", "彩色", "彩色", "カラー", th = "หลากสี")
+            SOLID -> displayText("纯色", "Solid", "純色", "純色", "単色", th = "สีล้วน")
         }
 
     companion object {
@@ -242,11 +242,11 @@ enum class CardRefractionLevel(
 
     val label: String
         get() = when (this) {
-            OFF -> displayText("关闭", "Off", "關閉", "關閉", "オフ")
-            WEAK -> displayText("较弱", "Weak", "較弱", "較弱", "弱")
-            DEFAULT -> displayText("默认", "Default", "預設", "預設", "デフォルト")
-            STRONG -> displayText("较强", "Strong", "較強", "較強", "強")
-            EXTREME -> displayText("最强", "Strongest", "最強", "最強", "最強")
+            OFF -> displayText("关闭", "Off", "關閉", "關閉", "オフ", th = "ปิด")
+            WEAK -> displayText("较弱", "Weak", "較弱", "較弱", "弱", th = "อ่อน")
+            DEFAULT -> displayText("默认", "Default", "預設", "預設", "デフォルト", th = "ค่าเริ่มต้น")
+            STRONG -> displayText("较强", "Strong", "較強", "較強", "強", th = "เข้ม")
+            EXTREME -> displayText("最强", "Strongest", "最強", "最強", "最強", th = "เข้มที่สุด")
         }
 
     companion object {
@@ -264,10 +264,10 @@ enum class CardEdgeThickness(val scale: Float) {
 
     val label: String
         get() = when (this) {
-            SMALLER -> displayText("较小", "Smaller", "較小", "較小", "小さめ")
-            DEFAULT -> displayText("默认", "Default", "預設", "預設", "デフォルト")
-            LARGER -> displayText("较大", "Larger", "較大", "較大", "大きめ")
-            LARGEST -> displayText("最大", "Largest", "最大", "最大", "最大")
+            SMALLER -> displayText("较小", "Smaller", "較小", "較小", "小さめ", th = "เล็กลง")
+            DEFAULT -> displayText("默认", "Default", "預設", "預設", "デフォルト", th = "ค่าเริ่มต้น")
+            LARGER -> displayText("较大", "Larger", "較大", "較大", "大きめ", th = "ใหญ่ขึ้น")
+            LARGEST -> displayText("最大", "Largest", "最大", "最大", "最大", th = "ใหญ่ที่สุด")
         }
 
     companion object {

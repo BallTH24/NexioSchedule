@@ -6,7 +6,13 @@ import android.os.Looper
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.platform.showToast
 import com.haooz.chedule.data.repo.CourseRepository
+import com.haooz.chedule.data.util.todayLocalDate
 import com.haooz.chedule.i18n.L
+import com.haooz.chedule.reminder.CourseReminderHelper
+import com.haooz.chedule.reminder.IslandNotificationHelper
+import com.haooz.chedule.widget.WidgetUpdateCache
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import com.xiaomi.xms.wearable.Wearable
 import com.xiaomi.xms.wearable.auth.AuthApi
 import com.xiaomi.xms.wearable.auth.Permission
@@ -104,19 +110,109 @@ object WearableScheduleSync {
         }
     }
 
-    private val messageListener = OnMessageReceivedListener { _, message ->
+    private val messageListener = OnMessageReceivedListener { peerNodeId, message ->
         try {
             val text = String(message, Charsets.UTF_8)
             val json = JSONObject(text)
             val protocol = json.optString("protocol")
             if (protocol.isNotEmpty() && protocol != PROTOCOL) return@OnMessageReceivedListener
             val action = json.optString("action")
-            if (action == "request" || action.isEmpty()) {
-                pushSchedule(REASON_WATCH_REQUEST)
+            when (action) {
+                "", "request" -> pushSchedule(REASON_WATCH_REQUEST)
+                "cancel_class_today" -> handleWatchCancelClassToday(peerNodeId, json)
+                "snooze_reminder" -> handleWatchSnoozeReminder(peerNodeId, json)
             }
         } catch (e: Exception) {
             NexioLog.w(TAG, "handle message fail: ${e.message}")
         }
+    }
+
+    private fun handleWatchCancelClassToday(peerNodeId: String, json: JSONObject) {
+        val exec = scheduler ?: Executors.newSingleThreadScheduledExecutor().also { scheduler = it }
+        exec.execute {
+            val reqId = json.optString("reqId")
+            val courseId = json.optString("courseId").trim()
+            val courseName = json.optString("courseName").trim()
+            val dateStr = json.optString("date").trim()
+            val targetDate = runCatching { LocalDate.parse(dateStr) }.getOrNull() ?: todayLocalDate()
+            try {
+                val repo = CourseRepository.getInstance()
+                val week = repo.getLiveTeachingWeek(targetDate)
+                val totalWeeks = repo.getTotalWeeks()
+                if (week !in 1..totalWeeks) {
+                    sendActionAck(peerNodeId, "cancel_class_today", reqId, false, "Out of semester weeks")
+                    return@execute
+                }
+                val dayOfWeek = targetDate.dayOfWeek.isoDayNumber
+                val all = repo.getAllCourses()
+                val target = all.firstOrNull {
+                    courseId.isNotEmpty() && it.id == courseId && it.dayOfWeek == dayOfWeek && it.isActiveInWeek(week)
+                } ?: all.firstOrNull {
+                    courseName.isNotEmpty() && it.name == courseName && it.dayOfWeek == dayOfWeek && it.isActiveInWeek(week)
+                }
+                if (target == null) {
+                    sendActionAck(peerNodeId, "cancel_class_today", reqId, false, "Course not found on $targetDate")
+                    return@execute
+                }
+                repo.deleteCourseForWeek(target.id, week)
+                CourseReminderHelper.startReminderService(appContext)
+                IslandNotificationHelper.cancelIslandNotifications(appContext)
+                WidgetUpdateCache.updateInstalledWidgets(appContext)
+                NexioLog.i(TAG, "watch cancel_class_today: id=${target.id} name=${target.name} week=$week date=$targetDate")
+                sendActionAck(peerNodeId, "cancel_class_today", reqId, true, target.name)
+                ensurePermissionThenPush("watch-cancel-today")
+            } catch (e: Exception) {
+                NexioLog.w(TAG, "watch cancel_class_today fail: ${e.message}")
+                sendActionAck(peerNodeId, "cancel_class_today", reqId, false, e.message ?: "error")
+            }
+        }
+    }
+
+    private fun handleWatchSnoozeReminder(peerNodeId: String, json: JSONObject) {
+        val exec = scheduler ?: Executors.newSingleThreadScheduledExecutor().also { scheduler = it }
+        exec.execute {
+            val reqId = json.optString("reqId")
+            val courseId = json.optString("courseId").trim()
+            val courseName = json.optString("courseName").trim()
+            val minutes = json.optInt("minutes", 10).coerceIn(1, 60)
+            try {
+                val (ok, detail) = CourseReminderHelper.snoozePreClassReminder(
+                    context = appContext,
+                    courseId = courseId,
+                    courseName = courseName,
+                    minutes = minutes,
+                )
+                sendActionAck(peerNodeId, "snooze_reminder", reqId, ok, detail, minutes)
+            } catch (e: Exception) {
+                NexioLog.w(TAG, "watch snooze_reminder fail: ${e.message}")
+                sendActionAck(peerNodeId, "snooze_reminder", reqId, false, e.message ?: "error", minutes)
+            }
+        }
+    }
+
+    private fun sendActionAck(
+        peerNodeId: String,
+        targetAction: String,
+        reqId: String,
+        ok: Boolean,
+        detail: String,
+        snoozedMinutes: Int = 0,
+    ) {
+        val api = messageApi ?: return
+        val targetNode = peerNodeId.ifBlank { nodeId } ?: return
+        val ack = JSONObject()
+            .put("protocol", PROTOCOL)
+            .put("version", 4.2)
+            .put("action", "action_ack")
+            .put("targetAction", targetAction)
+            .put("reqId", reqId)
+            .put("ok", ok)
+            .put("detail", detail)
+        if (snoozedMinutes > 0) ack.put("snoozedMinutes", snoozedMinutes)
+        api.sendMessage(targetNode, ack.toString().toByteArray(Charsets.UTF_8))
+            .addOnFailureListener { e ->
+                NexioLog.w(TAG, "send action_ack fail: ${e.message}")
+            }
     }
 
     /** 应用启动时调用一次 */
@@ -171,12 +267,12 @@ object WearableScheduleSync {
                 onDone?.invoke(ok, message)
                 showToast(message, longDuration = !ok)
             }
-            report(false, L("已生成课表，正在推送到手环…", "Schedule created; pushing to the wearable…", "已產生課程表，正在推送到手環…", "已產生課程表，正在推送到手環…", "時間割を作成しました。ウェアラブルに送信中…")())
+            report(false, L("已生成课表，正在推送到手环…", "Schedule created; pushing to the wearable…", "已產生課程表，正在推送到手環…", "已產生課程表，正在推送到手環…", "時間割を作成しました。ウェアラブルに送信中…", th = "สร้างตารางเรียนแล้ว กำลังส่งไปยังอุปกรณ์สวมใส่…")())
             ensurePermissionThenPush(REASON_MANUAL_EXPORT, scheduleName, report)
             file.absolutePath
         } catch (e: Exception) {
             NexioLog.w(TAG, "export build fail: ${e.message}")
-            val message = L("导出失败：%s", "Export failed: %s", "匯出失敗：%s", "導出失敗：%s", "書き出しに失敗しました: %s")(e.message ?: L("未知错误", "Unknown error", "未知錯誤", "未知錯誤", "不明なエラー")())
+            val message = L("导出失败：%s", "Export failed: %s", "匯出失敗：%s", "導出失敗：%s", "書き出しに失敗しました: %s", th = "ส่งออกไม่สำเร็จ: %s")(e.message ?: L("未知错误", "Unknown error", "未知錯誤", "未知錯誤", "不明なエラー", th = "ข้อผิดพลาดที่ไม่ทราบสาเหตุ")())
             onDone?.invoke(false, message)
             showToast(message, longDuration = true)
             null
@@ -208,7 +304,7 @@ object WearableScheduleSync {
                 deliver(
                     onResult,
                     false,
-                    L("手环未连接，已排队等待重连后补推", "Wearable not connected. Queued for a retry once reconnected", "手環未連線，已排隊等待重新連線後補推", "手環未連接，已排隊等待重新連接後補推", "ウェアラブルが接続されていません。再接続後に再送のためキューに追加しました")()
+                    L("手环未连接，已排队等待重连后补推", "Wearable not connected. Queued for a retry once reconnected", "手環未連線，已排隊等待重新連線後補推", "手環未連接，已排隊等待重新連接後補推", "ウェアラブルが接続されていません。再接続後に再送のためキューに追加しました", th = "อุปกรณ์สวมใส่ไม่ได้เชื่อมต่อ จัดคิวไว้ส่งซ้ำเมื่อเชื่อมต่อใหม่แล้ว")()
                 )
                 return@execute
             }
@@ -221,7 +317,7 @@ object WearableScheduleSync {
                 deliver(
                     onResult,
                     false,
-                    L("手环服务不可用，请确认已安装小米运动健康", "Wearable service unavailable. Please make sure the 小米运动健康 app is installed", "手環服務不可用，請確認已安裝小米運動健康", "手環服務不可用，請確認已安裝小米運動健康", "ウェアラブルサービスを利用できません。小米運動健康がインストールされているか確認してください")()
+                    L("手环服务不可用，请确认已安装小米运动健康", "Wearable service unavailable. Please make sure the 小米运动健康 app is installed", "手環服務不可用，請確認已安裝小米運動健康", "手環服務不可用，請確認已安裝小米運動健康", "ウェアラブルサービスを利用できません。小米運動健康がインストールされているか確認してください", th = "บริการอุปกรณ์สวมใส่ไม่พร้อมใช้งาน โปรดตรวจสอบว่าได้ติดตั้งแอป Mi Fitness แล้ว")()
                 )
                 return@execute
             }
@@ -251,7 +347,7 @@ object WearableScheduleSync {
                                     deliver(
                                         onResult,
                                         false,
-                                        L("未获得手环授权，无法推送", "Wearable permission not granted; cannot push", "未取得手環授權，無法推送", "未取得手環授權，無法推送", "ウェアラブルの権限が付与されていないため、送信できません")()
+                                        L("未获得手环授权，无法推送", "Wearable permission not granted; cannot push", "未取得手環授權，無法推送", "未取得手環授權，無法推送", "ウェアラブルの権限が付与されていないため、送信できません", th = "ไม่ได้รับอนุญาตจากอุปกรณ์สวมใส่ ไม่สามารถส่งได้")()
                                     )
                                 }
                             }
@@ -260,7 +356,7 @@ object WearableScheduleSync {
                                 deliver(
                                     onResult,
                                     false,
-                                    L("申请手环授权失败：%s", "Failed to request wearable permission: %s", "申請手環授權失敗：%s", "申請手環授權失敗：%s", "ウェアラブルの権限申請に失敗しました：%s")(e.message)
+                                    L("申请手环授权失败：%s", "Failed to request wearable permission: %s", "申請手環授權失敗：%s", "申請手環授權失敗：%s", "ウェアラブルの権限申請に失敗しました：%s", th = "ขออนุญาตอุปกรณ์สวมใส่ไม่สำเร็จ: %s")(e.message)
                                 )
                             }
                     }
@@ -270,7 +366,7 @@ object WearableScheduleSync {
                     deliver(
                         onResult,
                         false,
-                        L("查询手环授权失败：%s", "Failed to check wearable permission: %s", "查詢手環授權失敗：%s", "查詢手環授權失敗：%s", "ウェアラブルの権限確認に失敗しました：%s")(e.message)
+                        L("查询手环授权失败：%s", "Failed to check wearable permission: %s", "查詢手環授權失敗：%s", "查詢手環授權失敗：%s", "ウェアラブルの権限確認に失敗しました：%s", th = "ตรวจสอบสิทธิ์อุปกรณ์สวมใส่ไม่สำเร็จ: %s")(e.message)
                     )
                 }
         }
@@ -300,7 +396,7 @@ object WearableScheduleSync {
             deliver(
                 onResult,
                 false,
-                L("上一次推送还在进行，已排队，稍后自动补推", "The previous push is still in progress. Queued; it will be sent automatically later", "上一次推送還在進行，已排隊，稍後自動補推", "上一次推送還在進行，已排隊，稍後自動補推", "前回の送信がまだ進行中です。キューに追加し、後で自動的に再送します")()
+                L("上一次推送还在进行，已排队，稍后自动补推", "The previous push is still in progress. Queued; it will be sent automatically later", "上一次推送還在進行，已排隊，稍後自動補推", "上一次推送還在進行，已排隊，稍後自動補推", "前回の送信がまだ進行中です。キューに追加し、後で自動的に再送します", th = "การส่งครั้งก่อนหน้ายังไม่เสร็จ จัดคิวไว้แล้วและจะส่งให้อัตโนมัติในภายหลัง")()
             )
             return
         }
@@ -316,7 +412,7 @@ object WearableScheduleSync {
                 deliver(
                     onResult,
                     false,
-                    L("手环消息通道不可用", "Wearable message channel unavailable", "手環訊息通道不可用", "手環訊息通道不可用", "ウェアラブルのメッセージチャネルが利用できません")()
+                    L("手环消息通道不可用", "Wearable message channel unavailable", "手環訊息通道不可用", "手環訊息通道不可用", "ウェアラブルのメッセージチャネルが利用できません", th = "ช่องทางส่งข้อความไปยังอุปกรณ์สวมใส่ไม่พร้อมใช้งาน")()
                 )
                 return
             }
@@ -332,7 +428,7 @@ object WearableScheduleSync {
                     deliver(
                         onResult,
                         true,
-                        L("已推送到手环（%d KB）", "Pushed to wearable (%d KB)", "已推送到手環（%d KB）", "已推送到手環（%d KB）", "ウェアラブルに送信しました（%d KB）")(payloadBytes / 1024)
+                        L("已推送到手环（%d KB）", "Pushed to wearable (%d KB)", "已推送到手環（%d KB）", "已推送到手環（%d KB）", "ウェアラブルに送信しました（%d KB）", th = "ส่งไปยังอุปกรณ์สวมใส่แล้ว (%d KB)")(payloadBytes / 1024)
                     )
                 }
                 .addOnFailureListener { e ->
@@ -346,7 +442,7 @@ object WearableScheduleSync {
                         deliver(
                             onResult,
                             false,
-                            L("手环端未在前台，已唤起并重推…", "The wearable app isn't in the foreground. Launched it and retrying…", "手環端未在前台，已喚起並重推…", "手環端未在前台，已喚起並重推…", "ウェアラブルアプリが前面にないため、起動して再送します…")()
+                            L("手环端未在前台，已唤起并重推…", "The wearable app isn't in the foreground. Launched it and retrying…", "手環端未在前台，已喚起並重推…", "手環端未在前台，已喚起並重推…", "ウェアラブルアプリが前面にないため、起動して再送します…", th = "แอปบนอุปกรณ์สวมใส่ไม่ได้อยู่เบื้องหน้า เปิดแอปและกำลังลองส่งใหม่…")()
                         )
                         schedulePush(LAUNCH_GRACE_MS, REASON_AFTER_LAUNCH)
                         return@addOnFailureListener
@@ -356,7 +452,7 @@ object WearableScheduleSync {
         } catch (e: Exception) {
             NexioLog.w(TAG, "push error ($reason): ${e.message}")
             releasePushSlot()
-            deliver(onResult, false, L("推送异常：%s", "Push error: %s", "推送異常：%s", "推送異常：%s", "プッシュエラー：%s")(e.message))
+            deliver(onResult, false, L("推送异常：%s", "Push error: %s", "推送異常：%s", "推送異常：%s", "プッシュエラー：%s", th = "เกิดข้อผิดพลาดในการส่ง: %s")(e.message))
         }
     }
 
@@ -375,13 +471,13 @@ object WearableScheduleSync {
     ) {
         val pkg = appContext.packageName
         val node = nodeApi
-        val suffix = if (detail.isBlank()) "" else L("（%s）", " (%s)", "（%s）", "（%s）", "（%s）")(detail)
+        val suffix = if (detail.isBlank()) "" else L("（%s）", " (%s)", "（%s）", "（%s）", "（%s）", th = " (%s)")(detail)
         // 先看是不是体积问题：这一条最确定（自己算出来的字节数），不用问系统
         if (bytes > WatchPayload.MAX_PAYLOAD_BYTES) {
             deliver(
                 onResult,
                 false,
-                L("课表数据 %d KB 超过单包上限 %d KB，请精简课程或调休后再推", "Schedule data %d KB exceeds the %d KB single-packet limit. Simplify courses or adjust the schedule, then try again", "課表資料 %d KB 超過單一封包上限 %d KB，請精簡課程或調整課表後再推送", "課表數據 %d KB 超過單一包裝上限 %d KB，請精簡課程或調整課表後再推送", "時間割データ %d KB が単一パケット上限 %d KB を超えています。授業を減らすか時間割を調整してから再送してください")(bytes / 1024, WatchPayload.MAX_PAYLOAD_BYTES / 1024),
+                L("课表数据 %d KB 超过单包上限 %d KB，请精简课程或调休后再推", "Schedule data %d KB exceeds the %d KB single-packet limit. Simplify courses or adjust the schedule, then try again", "課表資料 %d KB 超過單一封包上限 %d KB，請精簡課程或調整課表後再推送", "課表數據 %d KB 超過單一包裝上限 %d KB，請精簡課程或調整課表後再推送", "時間割データ %d KB が単一パケット上限 %d KB を超えています。授業を減らすか時間割を調整してから再送してください", th = "ข้อมูลตารางเรียน %d KB เกินขีดจำกัด %d KB ต่อแพ็กเก็ต โปรดลดรายวิชาหรือการปรับตารางแล้วลองใหม่")(bytes / 1024, WatchPayload.MAX_PAYLOAD_BYTES / 1024),
             )
             return
         }
@@ -389,7 +485,7 @@ object WearableScheduleSync {
             deliver(
                 onResult,
                 false,
-                L("推送失败%s，请在手环上打开 Nexio 后重试", "Push failed%s. Open Nexio on the wearable and try again", "推送失敗%s，請在手環上開啟 Nexio 後重試", "推送失敗%s，請在手環上開啟 Nexio 後重試", "送信に失敗しました%s。ウェアラブルで Nexio を開いてから再試行してください")(suffix)
+                L("推送失败%s，请在手环上打开 Nexio 后重试", "Push failed%s. Open Nexio on the wearable and try again", "推送失敗%s，請在手環上開啟 Nexio 後重試", "推送失敗%s，請在手環上開啟 Nexio 後重試", "送信に失敗しました%s。ウェアラブルで Nexio を開いてから再試行してください", th = "ส่งไม่สำเร็จ%s โปรดเปิด Nexio บนอุปกรณ์สวมใส่แล้วลองใหม่")(suffix)
             )
             return
         }
@@ -400,7 +496,7 @@ object WearableScheduleSync {
                     deliver(
                         onResult,
                         false,
-                        L("手环上未安装 Nexio 手环版，请先用小米运动健康安装", "The Nexio wearable app is not installed. Install it with the 小米运动健康 app first", "手環上未安裝 Nexio 手環版，請先用小米運動健康安裝", "手環上未安裝 Nexio 手環版，請先用小米運動健康安裝", "ウェアラブルに Nexio ウェアラブル版がインストールされていません。先に小米運動健康でインストールしてください")()
+                        L("手环上未安装 Nexio 手环版，请先用小米运动健康安装", "The Nexio wearable app is not installed. Install it with the 小米运动健康 app first", "手環上未安裝 Nexio 手環版，請先用小米運動健康安裝", "手環上未安裝 Nexio 手環版，請先用小米運動健康安裝", "ウェアラブルに Nexio ウェアラブル版がインストールされていません。先に小米運動健康でインストールしてください", th = "ยังไม่ได้ติดตั้งแอป Nexio บนอุปกรณ์สวมใส่ โปรดติดตั้งผ่านแอป Mi Fitness ก่อน")()
                     )
                     return@addOnSuccessListener
                 }
@@ -409,8 +505,8 @@ object WearableScheduleSync {
                 deliver(
                     onResult,
                     false,
-                    if (launched) L("推送失败，已尝试唤起手环端，请稍候再看手环", "Push failed. Tried to launch the wearable app; check the wearable in a moment", "推送失敗，已嘗試喚起手環端，請稍候再看手環", "推送失敗，已嘗試喚起手環端，請稍候再看手環", "送信に失敗しました。ウェアラブル側の起動を試みました。しばらくしてからご確認ください")()
-                    else L("推送失败%s，请在手环上打开 Nexio 后重试", "Push failed%s. Open Nexio on the wearable and try again", "推送失敗%s，請在手環上開啟 Nexio 後重試", "推送失敗%s，請在手環上開啟 Nexio 後重試", "送信に失敗しました%s。ウェアラブルで Nexio を開いてから再試行してください")(suffix),
+                    if (launched) L("推送失败，已尝试唤起手环端，请稍候再看手环", "Push failed. Tried to launch the wearable app; check the wearable in a moment", "推送失敗，已嘗試喚起手環端，請稍候再看手環", "推送失敗，已嘗試喚起手環端，請稍候再看手環", "送信に失敗しました。ウェアラブル側の起動を試みました。しばらくしてからご確認ください", th = "ส่งไม่สำเร็จ ได้ลองเปิดแอปบนอุปกรณ์สวมใส่แล้ว โปรดตรวจสอบที่อุปกรณ์สวมใส่สักครู่")()
+                    else L("推送失败%s，请在手环上打开 Nexio 后重试", "Push failed%s. Open Nexio on the wearable and try again", "推送失敗%s，請在手環上開啟 Nexio 後重試", "推送失敗%s，請在手環上開啟 Nexio 後重試", "送信に失敗しました%s。ウェアラブルで Nexio を開いてから再試行してください", th = "ส่งไม่สำเร็จ%s โปรดเปิด Nexio บนอุปกรณ์สวมใส่แล้วลองใหม่")(suffix),
                 )
             }
             .addOnFailureListener {
@@ -418,7 +514,7 @@ object WearableScheduleSync {
                 deliver(
                     onResult,
                     false,
-                    L("推送失败%s，请在手环上打开 Nexio 后重试", "Push failed%s. Open Nexio on the wearable and try again", "推送失敗%s，請在手環上開啟 Nexio 後重試", "推送失敗%s，請在手環上開啟 Nexio 後重試", "送信に失敗しました%s。ウェアラブルで Nexio を開いてから再試行してください")(suffix)
+                    L("推送失败%s，请在手环上打开 Nexio 后重试", "Push failed%s. Open Nexio on the wearable and try again", "推送失敗%s，請在手環上開啟 Nexio 後重試", "推送失敗%s，請在手環上開啟 Nexio 後重試", "送信に失敗しました%s。ウェアラブルで Nexio を開いてから再試行してください", th = "ส่งไม่สำเร็จ%s โปรดเปิด Nexio บนอุปกรณ์สวมใส่แล้วลองใหม่")(suffix)
                 )
             }
     }

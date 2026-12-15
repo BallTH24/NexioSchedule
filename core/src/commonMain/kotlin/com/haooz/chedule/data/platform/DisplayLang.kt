@@ -8,14 +8,14 @@ object DisplayLang {
     @Volatile
     var isZh: Boolean = true
 
-    /** BCP-47 风格标签：zh-CN / zh-TW / zh-HK / ja / en。 */
+    /** BCP-47 风格标签：zh-CN / zh-TW / zh-HK / ja / en / th。 */
     @Volatile
     var tag: String = "zh-CN"
 }
 
 /**
  * core 层的最小取词，语义等同 `:ui-shared` 的 `L(zh, en)`。
- * 新增语言可在调用点补 [zhTw]/[zhHk]/[ja]；未提供时繁体回退简体、日文回退英文。
+ * 新增语言可在调用点补 [zhTw]/[zhHk]/[ja]/[th]；未提供时繁体回退简体、日文/泰文回退英文。
  * 供无法依赖 UI 模块、但错误信息会直接展示给用户的数据层使用。
  */
 fun displayText(
@@ -23,11 +23,13 @@ fun displayText(
     en: String,
     zhTw: String = zh,
     zhHk: String = zh,
-    ja: String = en
+    ja: String = en,
+    th: String = en,
 ): String = when (DisplayLang.tag) {
     "zh-TW" -> zhTw
     "zh-HK" -> zhHk
     "ja" -> ja
+    "th" -> th
     "en" -> en
     else -> zh
 }

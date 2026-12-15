@@ -17,3 +17,10 @@ internal fun KeyValueStore.shortClassroom(classroom: String): String =
 /** 缩略态用的课程名文案。与地点共用同一套规则与对照表。 */
 internal fun KeyValueStore.shortCourse(course: String): String =
     ClassroomLabel.applyCourse(course, classroomLabelRule())
+
+/** Super Island / Watch capsule compact labels with Thai cluster-safe abbreviation. */
+internal fun KeyValueStore.shortClassroomCompact(classroom: String, maxUnits: Int = 14): String =
+    ClassroomLabel.abbreviateForCompact(classroom, maxUnits = maxUnits, forCourse = false, rule = classroomLabelRule())
+
+internal fun KeyValueStore.shortCourseCompact(course: String, maxUnits: Int = 18): String =
+    ClassroomLabel.abbreviateForCompact(course, maxUnits = maxUnits, forCourse = true, rule = classroomLabelRule())

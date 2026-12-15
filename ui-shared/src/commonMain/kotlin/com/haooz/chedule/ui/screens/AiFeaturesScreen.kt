@@ -151,7 +151,7 @@ fun AiFeaturesScreen(
         scope.launch {
             testState = if (isFreeProvider) {
                 val outcome = runCatching { AiClient(http).capabilities() }
-                    .getOrElse { AiResult.Error(it.message ?: it::class.simpleName ?: L("未知错误", "Unknown error", "未知錯誤", "未知錯誤", "不明なエラー")()) }
+                    .getOrElse { AiResult.Error(it.message ?: it::class.simpleName ?: L("未知错误", "Unknown error", "未知錯誤", "未知錯誤", "不明なエラー", th = "ข้อผิดพลาดที่ไม่ทราบสาเหตุ")()) }
                 when (outcome) {
                     is AiResult.Ok -> if (outcome.value.enabled) {
                         AiTestState.Ok(elapsedMs = null)
@@ -162,7 +162,7 @@ fun AiFeaturesScreen(
                 }
             } else {
                 val outcome = runCatching { AiClient(http).testByokConnection() }
-                    .getOrElse { AiResult.Error(it.message ?: it::class.simpleName ?: L("未知错误", "Unknown error", "未知錯誤", "未知錯誤", "不明なエラー")()) }
+                    .getOrElse { AiResult.Error(it.message ?: it::class.simpleName ?: L("未知错误", "Unknown error", "未知錯誤", "未知錯誤", "不明なエラー", th = "ข้อผิดพลาดที่ไม่ทราบสาเหตุ")()) }
                 when (outcome) {
                     is AiResult.Ok -> AiTestState.Ok(elapsedMs = outcome.value)
                     is AiResult.Error -> AiTestState.Failed(outcome.message)

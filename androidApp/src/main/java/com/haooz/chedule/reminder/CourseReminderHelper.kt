@@ -85,6 +85,7 @@ object CourseReminderHelper {
     const val EXTRA_OPEN_REMINDER_SETTINGS = "open_reminder_settings"
     // 闹钟触发时回查课表，校验课程仍存在且时间未变
     const val EXTRA_COURSE_ID = "course_id"
+    const val EXTRA_SNOOZE_FORCE = "snooze_force"
 
     const val TYPE_PRE_CLASS = 1
     const val TYPE_NEXT_DAY = 2
@@ -304,6 +305,56 @@ object CourseReminderHelper {
     fun rescheduleNow(context: Context): Boolean {
         synchronized(coalesceLock) { coalescePending = false }
         return doStartReminderService(context, CourseRepository())
+    }
+
+    /**
+     * Two-way Watch Quick Action: snooze current/next pre-class notification by [minutes] (1..60),
+     * clearing any active countdown/Island banner and scheduling an exact snooze alarm.
+     */
+    fun snoozePreClassReminder(
+        context: Context,
+        courseId: String?,
+        courseName: String?,
+        minutes: Int = 10,
+    ): Pair<Boolean, String> {
+        val mins = minutes.coerceIn(1, 60)
+        val repository = CourseRepository()
+        val courses = getTodayCourses()
+        val now = System.currentTimeMillis()
+        val target = courses.firstOrNull { !courseId.isNullOrBlank() && it.id == courseId }
+            ?: courses.firstOrNull { !courseName.isNullOrBlank() && it.name == courseName }
+            ?: courses.firstOrNull { c ->
+                val endMs = courseEndMillis(getCourseStartTime(c, repository), getCourseEndTime(c, repository))
+                endMs > now
+            }
+            ?: return false to "No upcoming class today"
+
+        val startTime = getCourseStartTime(target, repository) ?: target.customStartTime
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(LIVE_COUNTDOWN_ID)
+        manager.cancel(LIVE_STARTED_ID)
+        IslandNotificationHelper.cancelIslandNotifications(context)
+
+        val triggerAt = now + mins * 60_000L
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra(EXTRA_REMINDER_TYPE, TYPE_PRE_CLASS)
+            putExtra(EXTRA_COURSE_NAME, target.name)
+            putExtra(EXTRA_COURSE_SECTION, target.getTimeDisplayText())
+            putExtra(EXTRA_COURSE_START_TIME, startTime)
+            putExtra(EXTRA_COURSE_ID, target.id)
+            putExtra(EXTRA_SNOOZE_FORCE, true)
+        }
+        val rc = ("snooze|" + target.id).hashCode()
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            rc,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        setCourseBoundaryAlarm(alarmManager, triggerAt, pendingIntent)
+        NexioLog.i(TAG, "snoozePreClassReminder: course=${target.name} (+${mins}m @ $triggerAt)")
+        return true to target.name
     }
 
     private fun getTodayDateString(): String {
@@ -1543,10 +1594,10 @@ object CourseReminderHelper {
         val collapsedMode = reminderPrefs.getInt("live_right_mode", 0)
         val shortCriticalText = when (collapsedMode) {
             // 缩略态宽度有限，课程名与地点先按用户规则精简
-            0 -> reminderPrefs.shortCourse(courseName).ifEmpty { courseName }
-            1 -> reminderPrefs.shortClassroom(classroom).ifEmpty { courseName }
+            0 -> reminderPrefs.shortCourseCompact(courseName).ifEmpty { courseName }
+            1 -> reminderPrefs.shortClassroomCompact(classroom).ifEmpty { courseName }
             2 -> AndroidNotifStr.minutesShort(minutesUntilStart)
-            else -> reminderPrefs.shortCourse(courseName).ifEmpty { courseName }
+            else -> reminderPrefs.shortCourseCompact(courseName).ifEmpty { courseName }
         }
 
         val bigText = buildPreClassBigText(
@@ -1554,7 +1605,7 @@ object CourseReminderHelper {
             startTime = startTime,
             endTime = formatClock(endMillis),
             // 展开态地点跟随「通知精简」
-            classroom = reminderPrefs.shortClassroom(classroom)
+            classroom = reminderPrefs.shortClassroomCompact(classroom)
         )
 
         val contentIntent = PendingIntent.getActivity(
@@ -1840,13 +1891,16 @@ object CourseReminderHelper {
         startTime: String,
         useIsland: Boolean,
         courseStartMillis: Long,
-        courseEndMillis: Long = 0L
+        courseEndMillis: Long = 0L,
+        force: Boolean = false,
     ) {
         // 校验通过后再记录去重，避免无效时间污染 60 分钟窗口
         if (courseStartMillis <= 0L) return
         val dedupId = "${course.name}|${course.getTimeDisplayText()}|$startTime"
         // 查重与记录需原子化：「查」与「记」之间的窗口会让闹钟与补跑线程同时命中而双发
-        if (!claimPreClassSend(dedupId, useIsland)) {
+        if (force) {
+            recordPreClassSent(dedupId)
+        } else if (!claimPreClassSend(dedupId, useIsland)) {
             logD(context, "sendPreClass: ${course.name} already sent, skip")
             return
         }

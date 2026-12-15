@@ -157,7 +157,7 @@ internal class EduAgentSession {
             it.copy(
                 running = false,
                 elapsedMs = now() - it.startedAtMs,
-                items = it.items.sealRunningItems(L("已停止", "Stopped", "已停止", "已停止", "停止しました")()),
+                items = it.items.sealRunningItems(L("已停止", "Stopped", "已停止", "已停止", "停止しました", th = "หยุดแล้ว")()),
             )
         }
     }
@@ -327,7 +327,7 @@ internal class EduAgentSession {
 
             if (reply == null) {
                 endThinking(thinkingIndex, reasoning.toString(), turnSeconds, failed = true)
-                fail(streamError ?: L("这一轮没有结果", "No result this round", "這一輪沒有結果", "這一輪沒有結果", "今回は結果がありません")())
+                fail(streamError ?: L("这一轮没有结果", "No result this round", "這一輪沒有結果", "這一輪沒有結果", "今回は結果がありません", th = "รอบนี้ไม่มีผลลัพธ์")())
                 return
             }
             if (reply.remaining != null) _state.update { it.copy(remaining = reply.remaining) }
@@ -396,12 +396,12 @@ internal class EduAgentSession {
                 return
             }
             if (scriptRuns >= EduAgentPrompts.MAX_SCRIPT_RUNS) {
-                fail(L("脚本已经跑了 %s 次还没拿到可用课程，先停在这里。你可以补充信息后再试。", "The script has run %s times without getting usable courses. Stopping here. You can add more information and try again.", "腳本已經跑了 %s 次還沒拿到可用課程，先停在這裡。你可以補充資訊後再試。", "腳本已經跑了 %s 次還沒拿到可用課程，先停在這裡。你可以補充資料後再試。", "スクリプトは %s 回実行しましたが、まだ利用可能な授業が取得できません。ここで停止します。情報を追加してから再度お試しください。")(scriptRuns))
+                fail(L("脚本已经跑了 %s 次还没拿到可用课程，先停在这里。你可以补充信息后再试。", "The script has run %s times without getting usable courses. Stopping here. You can add more information and try again.", "腳本已經跑了 %s 次還沒拿到可用課程，先停在這裡。你可以補充資訊後再試。", "腳本已經跑了 %s 次還沒拿到可用課程，先停在這裡。你可以補充資料後再試。", "スクリプトは %s 回実行しましたが、まだ利用可能な授業が取得できません。ここで停止します。情報を追加してから再度お試しください。", th = "สคริปต์รันไปแล้ว %s ครั้งแต่ยังไม่ได้รายวิชาที่ใช้ได้ ขอหยุดแค่นี้ก่อน คุณสามารถเพิ่มข้อมูลแล้วลองใหม่อีกครั้ง")(scriptRuns))
                 return
             }
         }
 
-        fail(L("这一次分析了 %s 轮还没拿到课程，先停在这里。你可以补充信息后再试。", "Analyzed for %s turns without getting courses. Stopping here. You can add more information and try again.", "這一次分析了 %s 輪還沒取得課程，先停在這裡。你可以補充資訊後再試。", "這一次分析了 %s 輪還沒取得課程，先停在這裡。你可以補充資料後再試。", "%s回分析しましたが授業が見つからなかったため、ここで停止します。情報を追加してからもう一度お試しください。")(usedTurns))
+        fail(L("这一次分析了 %s 轮还没拿到课程，先停在这里。你可以补充信息后再试。", "Analyzed for %s turns without getting courses. Stopping here. You can add more information and try again.", "這一次分析了 %s 輪還沒取得課程，先停在這裡。你可以補充資訊後再試。", "這一次分析了 %s 輪還沒取得課程，先停在這裡。你可以補充資料後再試。", "%s回分析しましたが授業が見つからなかったため、ここで停止します。情報を追加してからもう一度お試しください。", th = "วิเคราะห์ไปแล้ว %s รอบแต่ยังไม่ได้รายวิชา ขอหยุดแค่นี้ก่อน คุณสามารถเพิ่มข้อมูลแล้วลองใหม่อีกครั้ง")(usedTurns))
     }
 
     /** 把排队的话插进对话，并在聊天流里标出来（用户此刻才看到自己那句话生效） */
@@ -431,7 +431,7 @@ internal class EduAgentSession {
 
         return when (call.name) {
             EduAgentPrompts.TOOL_READ_PAGE -> {
-                val index = beginStep(L("读取页面", "Reading page", "讀取頁面", "讀取頁面", "ページを読み取っています")())
+                val index = beginStep(L("读取页面", "Reading page", "讀取頁面", "讀取頁面", "ページを読み取っています", th = "กำลังอ่านหน้าเว็บ")())
                 val text = tools.readPage(
                     AiEduAgentClient.argString(args, "maxChars").toIntOrNull() ?: 6000
                 )
@@ -442,7 +442,7 @@ internal class EduAgentSession {
             EduAgentPrompts.TOOL_REQUEST -> {
                 val path = AiEduAgentClient.argString(args, "path")
                 val method = AiEduAgentClient.argString(args, "method").ifBlank { "GET" }
-                val index = beginStep(L("查询接口 %s", "Querying API %s", "查詢 API %s", "查詢 API %s", "API %s を照会中")(path))
+                val index = beginStep(L("查询接口 %s", "Querying API %s", "查詢 API %s", "查詢 API %s", "API %s を照会中", th = "กำลังสอบถาม API %s")(path))
                 val text = tools.request(path, method, AiEduAgentClient.argString(args, "body"))
                 endStep(index, summarizeRequest(text), failed = text.contains("\"error\""))
                 text to null
@@ -456,12 +456,12 @@ internal class EduAgentSession {
                     (timeSlots == "unknown" && (!askedTimeSlots || userTurns == 0))
                 if (blocked) {
                     timeSlotGateBlocked = true
-                    val index = beginStep(L("执行适配脚本（先确认作息）", "Running adapter script (confirm schedule first)", "執行適配腳本（先確認作息）", "執行適配腳本（先確認作息）", "アダプタースクリプトを実行中（まず時間設定を確認）")())
-                    endStep(index, L("还没确认作息，先问用户", "Schedule not confirmed yet; ask the user first", "還沒確認作息，先問使用者", "還沒確認作息，先問用戶", "まだ時間設定が確認されていません。先にユーザーに確認してください。")(), failed = true)
+                    val index = beginStep(L("执行适配脚本（先确认作息）", "Running adapter script (confirm schedule first)", "執行適配腳本（先確認作息）", "執行適配腳本（先確認作息）", "アダプタースクリプトを実行中（まず時間設定を確認）", th = "กำลังรันสคริปต์ตัวปรับแต่ง (ยืนยันตารางเวลาก่อน)")())
+                    endStep(index, L("还没确认作息，先问用户", "Schedule not confirmed yet; ask the user first", "還沒確認作息，先問使用者", "還沒確認作息，先問用戶", "まだ時間設定が確認されていません。先にユーザーに確認してください。", th = "ยังไม่ยืนยันตารางเวลา ถามผู้ใช้ก่อน")(), failed = true)
                     return "脚本没有执行：先确认作息。timeSlots 必填（api/user/custom/unknown）；" +
                         "要用 unknown，必须先在对话里问过用户作息并拿到回答。" to null
                 }
-                val index = beginStep(L("执行适配脚本（第 %s 次）", "Running adapter script (attempt %s)", "執行適配腳本（第 %s 次）", "執行適配腳本（第 %s 次）", "アダプタースクリプトを実行中（%s 回目）")(runIndex))
+                val index = beginStep(L("执行适配脚本（第 %s 次）", "Running adapter script (attempt %s)", "執行適配腳本（第 %s 次）", "執行適配腳本（第 %s 次）", "アダプタースクリプトを実行中（%s 回目）", th = "กำลังรันสคริปต์ตัวปรับแต่ง (ครั้งที่ %s)")(runIndex))
                 val run = tools.runScript(script)
                 // 每写一版都留档：失败的那几版同样是「这个教务系统长什么样」的证据
                 AiEduScriptStore.append(
@@ -476,16 +476,16 @@ internal class EduAgentSession {
                 )
                 val detail = when {
                     run.usableCount > 0 -> buildString {
-                        append(L("拿到 %s 门课", "Got %s courses", "取得 %s 門課", "取得 %s 門課", "%s 科目を取得しました")(run.usableCount))
+                        append(L("拿到 %s 门课", "Got %s courses", "取得 %s 門課", "取得 %s 門課", "%s 科目を取得しました", th = "ได้รับ %s รายวิชา")(run.usableCount))
                         if (run.courseCount > run.usableCount) {
-                            append(L("（%s 条缺字段已跳过）", " (%s entries with missing fields skipped)", "（%s 條缺欄位已略過）", "（%s 條缺欄位已略過）", "（フィールド不足の %s 件をスキップしました）")(run.courseCount - run.usableCount))
+                            append(L("（%s 条缺字段已跳过）", " (%s entries with missing fields skipped)", "（%s 條缺欄位已略過）", "（%s 條缺欄位已略過）", "（フィールド不足の %s 件をスキップしました）", th = " (ข้าม %s รายการที่ข้อมูลไม่ครบ)")(run.courseCount - run.usableCount))
                         }
                     }
                     !run.error.isNullOrBlank() -> run.error.orEmpty()
-                    run.courseCount > 0 -> L("解析到 %s 条，但没有一门有效", "Parsed %s entries but none is valid", "解析到 %s 筆，但沒有一筆有效", "解析到 %s 條，但沒有一條有效", "%s 件を解析しましたが、有効なものがありません")(run.courseCount)
+                    run.courseCount > 0 -> L("解析到 %s 条，但没有一门有效", "Parsed %s entries but none is valid", "解析到 %s 筆，但沒有一筆有效", "解析到 %s 條，但沒有一條有效", "%s 件を解析しましたが、有効なものがありません", th = "แยกข้อมูลได้ %s รายการ แต่ไม่มีรายวิชาที่ใช้ได้")(run.courseCount)
                     run.toasts.isNotEmpty() -> run.toasts.last()
-                    run.calls.isEmpty() -> L("脚本没有调用桥（提前结束）", "The script did not call the bridge (stopped early)", "腳本沒有呼叫橋接（提前結束）", "腳本沒有呼叫橋接（提前結束）", "スクリプトがブリッジを呼び出していません（早期終了）")()
-                    else -> L("没有拿到课程", "No courses found", "沒有取得課程", "沒有取得課程", "授業が見つかりませんでした")()
+                    run.calls.isEmpty() -> L("脚本没有调用桥（提前结束）", "The script did not call the bridge (stopped early)", "腳本沒有呼叫橋接（提前結束）", "腳本沒有呼叫橋接（提前結束）", "スクリプトがブリッジを呼び出していません（早期終了）", th = "สคริปต์ไม่ได้เรียกใช้ Bridge (หยุดก่อนกำหนด)")()
+                    else -> L("没有拿到课程", "No courses found", "沒有取得課程", "沒有取得課程", "授業が見つかりませんでした", th = "ไม่พบรายวิชา")()
                 }
                 endStep(index, detail, failed = !run.ok || run.usableCount == 0)
                 val payload = buildJsonObject {
@@ -559,9 +559,9 @@ internal class EduAgentSession {
                 val maxChars = AiEduAgentClient.argString(args, "maxChars").toIntOrNull() ?: 12_000
                 val index = beginStep(
                     when (action) {
-                        "read" -> L("读取接口 %s", "Reading API %s", "讀取介面 %s", "讀取介面 %s", "API %s を読み取り中")(id.ifBlank { "?" })
-                        "clear" -> L("清空网络记录", "Clearing network log", "清空網路記錄", "清空網絡記錄", "ネットワークログをクリアしています")()
-                        else -> L("查看网络请求", "Viewing network requests", "檢視網路請求", "查看網絡請求", "ネットワークリクエストを確認中")()
+                        "read" -> L("读取接口 %s", "Reading API %s", "讀取介面 %s", "讀取介面 %s", "API %s を読み取り中", th = "กำลังอ่าน API %s")(id.ifBlank { "?" })
+                        "clear" -> L("清空网络记录", "Clearing network log", "清空網路記錄", "清空網絡記錄", "ネットワークログをクリアしています", th = "กำลังล้างบันทึกเครือข่าย")()
+                        else -> L("查看网络请求", "Viewing network requests", "檢視網路請求", "查看網絡請求", "ネットワークリクエストを確認中", th = "กำลังดูคำขอเครือข่าย")()
                     }
                 )
                 val text = tools.netLog(action, id, maxChars)
@@ -577,7 +577,7 @@ internal class EduAgentSession {
             EduAgentPrompts.TOOL_RELOAD_PAGE -> {
                 val waitSeconds = AiEduAgentClient.argString(args, "waitSeconds")
                     .toLongOrNull()?.coerceIn(10L, 60L) ?: 25L
-                val index = beginStep(L("刷新页面并等待加载", "Reloading page and waiting", "重新整理頁面並等待載入", "重新載入頁面並等待載入", "ページを再読み込みして読み込みを待っています")())
+                val index = beginStep(L("刷新页面并等待加载", "Reloading page and waiting", "重新整理頁面並等待載入", "重新載入頁面並等待載入", "ページを再読み込みして読み込みを待っています", th = "กำลังโหลดหน้าเว็บใหม่และรอ")())
                 val result = tools.reloadAndWait(waitSeconds * 1000)
                 endStep(
                     index = index,
@@ -588,8 +588,8 @@ internal class EduAgentSession {
             }
 
             else -> {
-                val index = beginStep(L("未知工具 %s", "Unknown tool %s", "未知工具 %s", "未知工具 %s", "不明なツール %s")(call.name))
-                endStep(index, L("不在允许的工具表里", "Not in the allowed tool list", "不在允許的工具表中", "不在允許的工具表中", "許可されているツール一覧にありません")(), failed = true)
+                val index = beginStep(L("未知工具 %s", "Unknown tool %s", "未知工具 %s", "未知工具 %s", "不明なツール %s", th = "เครื่องมือไม่รู้จัก %s")(call.name))
+                endStep(index, L("不在允许的工具表里", "Not in the allowed tool list", "不在允許的工具表中", "不在允許的工具表中", "許可されているツール一覧にありません", th = "ไม่อยู่ในรายการเครื่องมือที่อนุญาต")(), failed = true)
                 "未知工具：${call.name}。可用工具只有 NET_LOG / RELOAD_PAGE / READ_PAGE / REQUEST / RUN_SCRIPT。" to null
             }
         }
@@ -720,7 +720,7 @@ internal class EduAgentSession {
                 running = false,
                 error = message,
                 elapsedMs = if (it.startedAtMs > 0) now() - it.startedAtMs else 0L,
-                items = it.items.sealRunningItems(L("未完成", "Incomplete", "未完成", "未完成", "未完了")()),
+                items = it.items.sealRunningItems(L("未完成", "Incomplete", "未完成", "未完成", "未完了", th = "ไม่สมบูรณ์")()),
             )
         }
     }
@@ -771,25 +771,25 @@ internal class EduAgentSession {
         val title = obj.get("title")?.jsonPrimitive?.contentOrNull ?: ""
         val links = (obj.get("links") as? JsonArray)?.size ?: 0
         val resources = (obj.get("resources") as? JsonArray)?.size ?: 0
-        return L("%s · %s 个链接 · %s 个同源资源", "%s · %s links · %s same-origin resources", "%s · %s 個連結 · %s 個同源資源", "%s · %s 個連結 · %s 個同源資源", "%s · %s件のリンク · %s件の同一オリジンリソース")(title, links, resources)
+        return L("%s · %s 个链接 · %s 个同源资源", "%s · %s links · %s same-origin resources", "%s · %s 個連結 · %s 個同源資源", "%s · %s 個連結 · %s 個同源資源", "%s · %s件のリンク · %s件の同一オリジンリソース", th = "%s · %s ลิงก์ · %s ทรัพยากรต้นทางเดียวกัน")(title, links, resources)
     }
 
     private fun summarizeNetLog(action: String, text: String): String = when (action) {
-        "list" -> text.lineSequence().firstOrNull()?.take(60) ?: L("无记录", "No records", "無紀錄", "無紀錄", "記録がありません")()
-        "clear" -> L("已清空", "Cleared", "已清空", "已清空", "クリアしました")()
+        "list" -> text.lineSequence().firstOrNull()?.take(60) ?: L("无记录", "No records", "無紀錄", "無紀錄", "記録がありません", th = "ไม่มีบันทึก")()
+        "clear" -> L("已清空", "Cleared", "已清空", "已清空", "クリアしました", th = "ล้างแล้ว")()
         else -> {
             val status = Regex("""(?m)^status: (\d+)""").find(text)?.groupValues?.get(1)
             val size = Regex("""(?m)^size: (\d+)""").find(text)?.groupValues?.get(1)
-            if (status == null) L("读取完成", "Read complete", "讀取完成", "讀取完成", "読み取り完了")() else L("HTTP %s · %s 字", "HTTP %s · %s chars", "HTTP %s · %s 字", "HTTP %s · %s 字", "HTTP %s · %s 文字")(status, size ?: "?")
+            if (status == null) L("读取完成", "Read complete", "讀取完成", "讀取完成", "読み取り完了", th = "อ่านเสร็จสิ้น")() else L("HTTP %s · %s 字", "HTTP %s · %s chars", "HTTP %s · %s 字", "HTTP %s · %s 字", "HTTP %s · %s 文字", th = "HTTP %s · %s อักขระ")(status, size ?: "?")
         }
     }
 
     private fun summarizeRequest(text: String): String {
-        val obj = runCatching { text.toJsonObjectOrEmpty() }.getOrNull() ?: return L("返回 %s 字", "Returned %s chars", "回傳 %s 字", "返回 %s 字", "%s文字を返しました")(text.length)
+        val obj = runCatching { text.toJsonObjectOrEmpty() }.getOrNull() ?: return L("返回 %s 字", "Returned %s chars", "回傳 %s 字", "返回 %s 字", "%s文字を返しました", th = "ส่งกลับ %s อักขระ")(text.length)
         obj.get("error")?.jsonPrimitive?.contentOrNull?.let { return it }
         val status = obj.get("status")?.jsonPrimitive?.contentOrNull ?: "?"
         val body = obj.get("text")?.jsonPrimitive?.contentOrNull.orEmpty()
-        return L("HTTP %s · %s 字", "HTTP %s · %s chars", "HTTP %s · %s 字", "HTTP %s · %s 字", "HTTP %s · %s 文字")(status, body.length)
+        return L("HTTP %s · %s 字", "HTTP %s · %s chars", "HTTP %s · %s 字", "HTTP %s · %s 字", "HTTP %s · %s 文字", th = "HTTP %s · %s อักขระ")(status, body.length)
     }
 }
 

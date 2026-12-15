@@ -54,7 +54,7 @@ object ShareCodeImport {
         withContext(ioDispatcher) {
             runCatching {
                 val trimmed = rawCode.trim()
-                if (trimmed.isBlank()) throw IllegalArgumentException(L("请输入口令", "Please enter a share code", "請輸入口令", "請輸入口令", "共有コードを入力してください")())
+                if (trimmed.isBlank()) throw IllegalArgumentException(L("请输入口令", "Please enter a share code", "請輸入口令", "請輸入口令", "共有コードを入力してください", th = "กรุณากรอกรหัสแชร์")())
                 val url = "$SHARE_BASE_URL?code=${encodeQuery(trimmed)}"
                 val resp = http.get(url)
                 val text = resp.text
@@ -63,21 +63,21 @@ object ShareCodeImport {
                     val err = json?.optString("error").orEmpty()
                     throw IllegalStateException(
                         err.ifBlank {
-                            if (resp.code == 404) L("口令不存在或已过期", "Share code not found or expired", "口令不存在或已過期", "口令不存在或已過期", "共有コードが存在しない、または期限が切れています")() else L("服务器错误 HTTP %s", "Server error HTTP %s", "伺服器錯誤 HTTP %s", "伺服器錯誤 HTTP %s", "サーバーエラー HTTP %s")(resp.code)
+                            if (resp.code == 404) L("口令不存在或已过期", "Share code not found or expired", "口令不存在或已過期", "口令不存在或已過期", "共有コードが存在しない、または期限が切れています", th = "ไม่พบรหัสแชร์หรือหมดอายุแล้ว")() else L("服务器错误 HTTP %s", "Server error HTTP %s", "伺服器錯誤 HTTP %s", "伺服器錯誤 HTTP %s", "サーバーエラー HTTP %s", th = "ข้อผิดพลาดเซิร์ฟเวอร์ HTTP %s")(resp.code)
                         }
                     )
                 }
                 if (json == null || !json.optBoolean("ok", false)) {
-                    throw IllegalStateException(L("口令不存在或已过期", "Share code not found or expired", "口令不存在或已過期", "口令不存在或已過期", "共有コードが存在しない、または期限が切れています")())
+                    throw IllegalStateException(L("口令不存在或已过期", "Share code not found or expired", "口令不存在或已過期", "口令不存在或已過期", "共有コードが存在しない、または期限が切れています", th = "ไม่พบรหัสแชร์หรือหมดอายุแล้ว")())
                 }
                 val dataObj = json.optJsonObject("schedule_data")
-                    ?: throw IllegalStateException(L("课表数据无效", "Invalid schedule data", "課表資料無效", "課表數據無效", "時間割データが無効です")())
+                    ?: throw IllegalStateException(L("课表数据无效", "Invalid schedule data", "課表資料無效", "課表數據無效", "時間割データが無効です", th = "ข้อมูลตารางเรียนไม่ถูกต้อง")())
                 @Suppress("UNCHECKED_CAST")
                 val data = jsonToPlainValue(dataObj) as? Map<String, Any>
-                    ?: throw IllegalStateException(L("课表数据无效", "Invalid schedule data", "課表資料無效", "課表數據無效", "時間割データが無効です")())
+                    ?: throw IllegalStateException(L("课表数据无效", "Invalid schedule data", "課表資料無效", "課表數據無效", "時間割データが無効です", th = "ข้อมูลตารางเรียนไม่ถูกต้อง")())
                 ShareCodeFetchResult(
                     code = json.optString("code").ifBlank { trimmed },
-                    scheduleName = json.optString("schedule_name").ifBlank { L("分享的课表", "Shared Schedule", "分享的課表", "分享的課表", "共有された時間割")() },
+                    scheduleName = json.optString("schedule_name").ifBlank { L("分享的课表", "Shared Schedule", "分享的課表", "分享的課表", "共有された時間割", th = "ตารางเรียนที่แชร์")() },
                     scheduleData = data,
                 )
             }
@@ -97,7 +97,7 @@ object ShareCodeImport {
         runCatching {
             withTimeout(45_000L) {
                 val code = extractShareKey(source, rawInput)
-                if (code.isBlank()) throw IllegalArgumentException(L("请输入%s", "Please enter %s", "請輸入%s", "請輸入%s", "%s を入力してください")(source.inputLabel))
+                if (code.isBlank()) throw IllegalArgumentException(L("请输入%s", "Please enter %s", "請輸入%s", "請輸入%s", "%s を入力してください", th = "กรุณากรอก%s")(source.inputLabel))
                 when (source) {
                     ThirdPartyShareSource.WakeUp -> importWakeUp(code)
                     ThirdPartyShareSource.StarLink -> importStarLink(code)
@@ -113,29 +113,29 @@ object ShareCodeImport {
             val resp = http.get(STARLINK_BASE_URL + encodePath(shareCode))
             val text = resp.text
             if (!resp.isSuccessful) {
-                throw IllegalStateException(L("分享码已失效或网络异常（HTTP %s）", "Share code is invalid or the network failed (HTTP %s)", "分享碼已失效或網路異常（HTTP %s）", "分享碼已失效或網絡異常（HTTP %s）", "共有コードの有効期限が切れたか、ネットワーク異常です（HTTP %s）")(resp.code))
+                throw IllegalStateException(L("分享码已失效或网络异常（HTTP %s）", "Share code is invalid or the network failed (HTTP %s)", "分享碼已失效或網路異常（HTTP %s）", "分享碼已失效或網絡異常（HTTP %s）", "共有コードの有効期限が切れたか、ネットワーク異常です（HTTP %s）", th = "รหัสแชร์ไม่ถูกต้องหรือเครือข่ายขัดข้อง (HTTP %s)")(resp.code))
             }
-            if (text.isBlank()) throw IllegalStateException(L("未获取到课程数据", "No course data received", "未獲取到課程資料", "未獲取到課程數據", "授業データを取得できませんでした")())
+            if (text.isBlank()) throw IllegalStateException(L("未获取到课程数据", "No course data received", "未獲取到課程資料", "未獲取到課程數據", "授業データを取得できませんでした", th = "ไม่ได้รับข้อมูลรายวิชา")())
             val envelope = runCatching { parseJsonObject(text) }.getOrNull()
-                ?: throw IllegalStateException(L("星链课表响应格式无效", "Invalid StarLink response format", "星鏈課表響應格式無效", "星鏈課表響應格式無效", "StarLink 時間割のレスポンス形式が無効です")())
+                ?: throw IllegalStateException(L("星链课表响应格式无效", "Invalid StarLink response format", "星鏈課表響應格式無效", "星鏈課表響應格式無效", "StarLink 時間割のレスポンス形式が無効です", th = "รูปแบบการตอบกลับของ StarLink ไม่ถูกต้อง")())
             val data = envelope.optJsonObject("data")
-                ?: throw IllegalStateException(L("未获取到课程数据", "No course data received", "未獲取到課程資料", "未獲取到課程數據", "授業データを取得できませんでした")())
+                ?: throw IllegalStateException(L("未获取到课程数据", "No course data received", "未獲取到課程資料", "未獲取到課程數據", "授業データを取得できませんでした", th = "ไม่ได้รับข้อมูลรายวิชา")())
             val rawCourses = data.optJsonArray("courses").orEmpty().mapCourses()
                 .map { c ->
                     ThirdPartyCourse(
-                        name = c.name.takeIf { it.isNotBlank() } ?: L("未命名课程", "Unnamed course", "未命名課程", "未命名課程", "名称未設定の授業")(),
-                        teacher = c.teacher.takeIf { it.isNotBlank() && it != "无" } ?: L("未知教师", "Unknown teacher", "未知教師", "未知教師", "担当教員不明")(),
+                        name = c.name.takeIf { it.isNotBlank() } ?: L("未命名课程", "Unnamed course", "未命名課程", "未命名課程", "名称未設定の授業", th = "วิชาไม่มีชื่อ")(),
+                        teacher = c.teacher.takeIf { it.isNotBlank() && it != "无" } ?: L("未知教师", "Unknown teacher", "未知教師", "未知教師", "担当教員不明", th = "ไม่ทราบอาจารย์")(),
                         position = c.location
                             .removePrefix("@")
                             .trim()
-                            .takeIf { it.isNotEmpty() } ?: L("未排地点", "No location", "未排地點", "未排地點", "場所未設定")(),
+                            .takeIf { it.isNotEmpty() } ?: L("未排地点", "No location", "未排地點", "未排地點", "場所未設定", th = "ไม่ระบุสถานที่")(),
                         day = c.weekday,
                         startSection = c.startSection,
                         endSection = c.endSection,
                         weeks = c.weeks,
                     )
                 }
-            if (rawCourses.isEmpty()) throw IllegalStateException(L("未获取到课程数据", "No course data received", "未獲取到課程資料", "未獲取到課程數據", "授業データを取得できませんでした")())
+            if (rawCourses.isEmpty()) throw IllegalStateException(L("未获取到课程数据", "No course data received", "未獲取到課程資料", "未獲取到課程數據", "授業データを取得できませんでした", th = "ไม่ได้รับข้อมูลรายวิชา")())
 
             val timeSlots = data.optJsonObject("sectionMinutes")?.entries.orEmpty()
                 .mapNotNull { (key, value) ->
@@ -172,11 +172,11 @@ object ShareCodeImport {
     private suspend fun importWakeUp(code: String): ThirdPartySharePayload {
         val scriptFile = ScriptRepository(ScriptRepository.getRepoUrl())
             .ensureScript(ExtractedShareTools.GLOBAL_TOOLS_RESOURCE, ExtractedShareTools.WAKEUP_JS)
-            ?: throw IllegalStateException(L("WakeUp 适配脚本下载失败，请检查网络后重试", "Failed to download the WakeUp adapter script. Check your network and try again.", "WakeUp 適配腳本下載失敗，請檢查網路後重試", "WakeUp 適配腳本下載失敗，請檢查網絡後重試", "WakeUp 対応スクリプトのダウンロードに失敗しました。ネットワークを確認して再試行してください")())
+            ?: throw IllegalStateException(L("WakeUp 适配脚本下载失败，请检查网络后重试", "Failed to download the WakeUp adapter script. Check your network and try again.", "WakeUp 適配腳本下載失敗，請檢查網路後重試", "WakeUp 適配腳本下載失敗，請檢查網絡後重試", "WakeUp 対応スクリプトのダウンロードに失敗しました。ネットワークを確認して再試行してください", th = "ดาวน์โหลดสคริปต์อะแดปเตอร์ WakeUp ไม่สำเร็จ กรุณาตรวจสอบเครือข่ายแล้วลองใหม่")())
         val script = scriptFile.readText()
-        if (script.isBlank()) throw IllegalStateException(L("WakeUp 适配脚本为空", "The WakeUp adapter script is empty.", "WakeUp 適配腳本為空", "WakeUp 適配腳本為空", "WakeUp 対応スクリプトが空です")())
+        if (script.isBlank()) throw IllegalStateException(L("WakeUp 适配脚本为空", "The WakeUp adapter script is empty.", "WakeUp 適配腳本為空", "WakeUp 適配腳本為空", "WakeUp 対応スクリプトが空です", th = "สคริปต์อะแดปเตอร์ WakeUp ว่างเปล่า")())
         val runner = wakeUpRunner
-            ?: throw IllegalStateException(L("当前平台不支持 WakeUp 导入", "WakeUp import is not supported on this platform", "當前平台不支援 WakeUp 匯入", "當前平台不支持 WakeUp 導入", "このプラットフォームでは WakeUp インポートに対応していません")())
+            ?: throw IllegalStateException(L("当前平台不支持 WakeUp 导入", "WakeUp import is not supported on this platform", "當前平台不支援 WakeUp 匯入", "當前平台不支持 WakeUp 導入", "このプラットフォームでは WakeUp インポートに対応していません", th = "แพลตฟอร์มปัจจุบันไม่รองรับการนำเข้าจาก WakeUp")())
         return runner(code, script)
     }
 

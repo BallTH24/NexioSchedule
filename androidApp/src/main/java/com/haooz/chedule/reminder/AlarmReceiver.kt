@@ -86,6 +86,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val section = intent.getStringExtra(CourseReminderHelper.EXTRA_COURSE_SECTION) ?: ""
                 val startTime = intent.getStringExtra(CourseReminderHelper.EXTRA_COURSE_START_TIME) ?: ""
                 val courseId = intent.getStringExtra(CourseReminderHelper.EXTRA_COURSE_ID) ?: ""
+                val snoozeForce = intent.getBooleanExtra(CourseReminderHelper.EXTRA_SNOOZE_FORCE, false)
 
                 // 去重 ID 以当前课表为准：回查匹配课程重取节次/时间，避免改时间后旧闹钟与 checkPending 算出不同 dedupId 双发；回查失败退化用快照的 name+section+time。
                 val matchedEarly = CourseReminderHelper.getTodayCourses()
@@ -101,7 +102,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 }
 
                 // 去重检查：如果该课程最近已发送过，跳过本次（避免闹钟触发后重新调度导致双发）
-                if (CourseReminderHelper.isPreClassSentRecently(dedupId)) {
+                if (!snoozeForce && CourseReminderHelper.isPreClassSentRecently(dedupId)) {
                     NexioLog.d("AlarmReceiver", "Pre-class notification already sent recently for $courseName, skipping")
                     CourseReminderHelper.onAlarmProcessed(context)
                     return
@@ -147,7 +148,8 @@ class AlarmReceiver : BroadcastReceiver() {
                     startTime = freshStartTime,
                     useIsland = useIsland,
                     courseStartMillis = startMillis,
-                    courseEndMillis = endMillis
+                    courseEndMillis = endMillis,
+                    force = snoozeForce,
                 )
 
                 // 记录已发送，防止后续 startReminderService 重调度时重复发送

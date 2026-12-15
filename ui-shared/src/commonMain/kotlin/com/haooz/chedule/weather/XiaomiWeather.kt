@@ -52,7 +52,7 @@ internal object XiaomiWeather {
             WeatherNow(
                 tempC = unitValue(it.optJsonObject("temperature")),
                 feelsLikeC = unitValue(it.optJsonObject("feelsLike")),
-                text = chinaWeatherText(code).ifBlank { if (code.isBlank()) "" else L("未知", "Unknown", "未知", "未知", "不明")() },
+                text = chinaWeatherText(code).ifBlank { if (code.isBlank()) "" else L("未知", "Unknown", "未知", "未知", "不明", th = "ไม่ทราบ")() },
                 humidity = unitValue(it.optJsonObject("humidity"))?.toInt(),
                 pressureHpa = unitValue(it.optJsonObject("pressure"))?.toInt(),
                 windDir = windDirFromDeg(windDeg),

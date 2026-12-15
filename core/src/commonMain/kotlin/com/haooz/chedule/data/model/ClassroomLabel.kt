@@ -40,26 +40,26 @@ object ClassroomLabel {
 
     /** 内置楼名缩写表（长的在前，否则「第五教学楼」先被压成「第五教」）；只在前一字非汉字时替换。 */
     val BUILDING_ABBREVIATIONS = listOf(
-        "第一教学楼" to displayText("一教", "Bldg 1", "一教", "一教", "1号館"),
-        "第二教学楼" to displayText("二教", "Bldg 2", "二教", "二教", "2号館"),
-        "第三教学楼" to displayText("三教", "Bldg 3", "三教", "三教", "3号館"),
-        "第四教学楼" to displayText("四教", "Bldg 4", "四教", "四教", "4号館"),
-        "第五教学楼" to displayText("五教", "Bldg 5", "五教", "五教", "5号館"),
-        "第六教学楼" to displayText("六教", "Bldg 6", "六教", "六教", "6号館"),
-        "第七教学楼" to displayText("七教", "Bldg 7", "七教", "七教", "7号館"),
-        "第八教学楼" to displayText("八教", "Bldg 8", "八教", "八教", "8号館"),
-        "第九教学楼" to displayText("九教", "Bldg 9", "九教", "九教", "9号館"),
-        "第十教学楼" to displayText("十教", "Bldg 10", "十教", "十教", "10号館"),
-        "教学楼" to displayText("教", "Bldg", "教", "教", "号館"),
-        "综合楼" to displayText("综", "Complex", "綜", "綜", "総合"),
-        "实验楼" to displayText("实", "Lab", "實", "實", "実験"),
-        "图书馆" to displayText("图", "Lib", "圖", "圖", "図書館"),
-        "体育馆" to displayText("体", "Gym", "體", "體", "体育館"),
-        "办公楼" to displayText("办", "Office", "辦", "辦", "事務所"),
-        "宿舍楼" to displayText("宿", "Dorm", "宿", "宿", "寮"),
-        "食堂" to displayText("食", "Cafeteria", "食", "食", "食堂"),
-        "阶梯教室" to displayText("阶", "Lecture Hall", "階", "階", "大講義室"),
-        "报告厅" to displayText("报", "Auditorium", "報", "報", "講堂"),
+        "第一教学楼" to displayText("一教", "Bldg 1", "一教", "一教", "1号館", th = "อาคาร 1"),
+        "第二教学楼" to displayText("二教", "Bldg 2", "二教", "二教", "2号館", th = "อาคาร 2"),
+        "第三教学楼" to displayText("三教", "Bldg 3", "三教", "三教", "3号館", th = "อาคาร 3"),
+        "第四教学楼" to displayText("四教", "Bldg 4", "四教", "四教", "4号館", th = "อาคาร 4"),
+        "第五教学楼" to displayText("五教", "Bldg 5", "五教", "五教", "5号館", th = "อาคาร 5"),
+        "第六教学楼" to displayText("六教", "Bldg 6", "六教", "六教", "6号館", th = "อาคาร 6"),
+        "第七教学楼" to displayText("七教", "Bldg 7", "七教", "七教", "7号館", th = "อาคาร 7"),
+        "第八教学楼" to displayText("八教", "Bldg 8", "八教", "八教", "8号館", th = "อาคาร 8"),
+        "第九教学楼" to displayText("九教", "Bldg 9", "九教", "九教", "9号館", th = "อาคาร 9"),
+        "第十教学楼" to displayText("十教", "Bldg 10", "十教", "十教", "10号館", th = "อาคาร 10"),
+        "教学楼" to displayText("教", "Bldg", "教", "教", "号館", th = "อาคาร"),
+        "综合楼" to displayText("综", "Complex", "綜", "綜", "総合", th = "อาคารรวม"),
+        "实验楼" to displayText("实", "Lab", "實", "實", "実験", th = "ห้องแล็บ"),
+        "图书馆" to displayText("图", "Lib", "圖", "圖", "図書館", th = "ห้องสมุด"),
+        "体育馆" to displayText("体", "Gym", "體", "體", "体育館", th = "โรงยิม"),
+        "办公楼" to displayText("办", "Office", "辦", "辦", "事務所", th = "สำนักงาน"),
+        "宿舍楼" to displayText("宿", "Dorm", "宿", "宿", "寮", th = "หอพัก"),
+        "食堂" to displayText("食", "Cafeteria", "食", "食", "食堂", th = "โรงอาหาร"),
+        "阶梯教室" to displayText("阶", "Lecture Hall", "階", "階", "大講義室", th = "ห้องบรรยาย"),
+        "报告厅" to displayText("报", "Auditorium", "報", "報", "講堂", th = "หอประชุม"),
     )
 
     /**
@@ -170,6 +170,75 @@ object ClassroomLabel {
     /** 缩写「原名」长度上限：挡住误粘的提示词说明句，取 40 以免丢掉合法长课名。 */
     const val MAX_ABBREV_ORIGIN = 40
 
+    /** 泰语课程名缩写词典（按长词优先，保留核心学科词，精简冗余前缀与修饰）。 */
+    private val THAI_COURSE_TERMS = listOf(
+        "ความรู้เบื้องต้นเกี่ยวกับ" to "เบื้องต้น",
+        "หลักการเบื้องต้นเกี่ยวกับ" to "หลักการ",
+        "เทคโนโลยีสารสนเทศ" to "ไอที",
+        "วิศวกรรมซอฟต์แวร์" to "วิศวฯ ซอฟต์แวร์",
+        "วิศวกรรมคอมพิวเตอร์" to "วิศวฯ คอมฯ",
+        "วิทยาการคอมพิวเตอร์" to "วิทย์คอมฯ",
+        "การเขียนโปรแกรมเชิงวัตถุ" to "เขียนโปรแกรม OOP",
+        "การวิเคราะห์และออกแบบ" to "วิเคราะห์ออกแบบ",
+        "ระบบจัดการฐานข้อมูล" to "ระบบ DB",
+        "ปัญญาประดิษฐ์" to " AI",
+        "วิศวกรรมศาสตร์" to "วิศวฯ",
+        "วิศวกรรม" to "วิศวฯ",
+        "วิทยาศาสตร์" to "วิทย์",
+        "คณิตศาสตร์" to "คณิตฯ",
+        "คอมพิวเตอร์" to "คอมฯ",
+        "เทคโนโลยี" to "เทคโนฯ",
+        "สารสนเทศ" to "สารสนเทศ",
+        "การเขียนโปรแกรม" to "เขียนโปรแกรม",
+        "การพัฒนาโปรแกรม" to "พัฒนาโปรแกรม",
+        "การจัดการ" to "จัดการ",
+        "บริหารธุรกิจ" to "บริหารฯ",
+        "สถิติศาสตร์" to "สถิติ",
+        "ภาษาอังกฤษ" to "อังกฤษ",
+        "ภาษาไทย" to "ไทย",
+        "และการประยุกต์ใช้" to "",
+        "และการประยุกต์" to "",
+        "เพื่อการสื่อสาร" to "สื่อสาร",
+        "ทางธุรกิจ" to "ธุรกิจ",
+        "เชิงวัตถุ" to " OOP",
+        "ปฏิบัติการ" to "แล็บ",
+        "เบื้องต้น" to "",
+    )
+
+    private val THAI_COURSE_TRIM = listOf(
+        "สำหรับวิศวกร" to "",
+        "สำหรับวิทยาศาสตร์" to "",
+        "สำหรับการทำงาน" to "",
+        "ระบบฐานข้อมูล" to " DB",
+        "ฐานข้อมูล" to " DB",
+        "พื้นฐาน" to "",
+        "ขั้นสูง" to "",
+        "สำหรับ" to "",
+        "และ" to "&",
+    )
+
+    private val THAI_CLASSROOM_TERMS = listOf(
+        "อาคารเรียนรวมและปฏิบัติการ" to "รวมแล็บ",
+        "อาคารเรียนรวม" to "อาคารรวม",
+        "อาคารปฏิบัติการ" to "แล็บ",
+        "ห้องปฏิบัติการ" to "แล็บ",
+        "ห้องบรรยาย" to "บรรยาย",
+        "ห้องประชุม" to "ประชุม",
+        "ห้องเรียน" to "",
+        "อาคาร" to "อ.",
+        "ตึก" to "ต.",
+        "ห้อง" to "",
+    )
+
+    private val THAI_NOTE_KEYWORDS = listOf(
+        "กลุ่ม", "หมู่เรียน", "หมู่", "sec", "section", "lab", "lecture",
+        "บรรยาย", "ปฏิบัติ", "ออนไลน์", "online", "ภาคปกติ", "ภาคพิเศษ",
+        "หน่วยกิต", "ตึกใหม่", "อาคารใหม่", "ชั้น",
+    )
+
+    private const val THAI_COURSE_TARGET_WIDTH = 18
+    private const val THAI_CLASSROOM_TARGET_WIDTH = 14
+
     /** 从偏好文件读规则。所有键都不存在时得到「关闭」，与升级前的显示完全一致。 */
     fun read(store: KeyValueStore): ClassroomLabelRule {
         val scope = store.getInt(KEY_SCOPE, SCOPE_OFF)
@@ -195,7 +264,7 @@ object ClassroomLabel {
         if (!rule.shrinksClassroom) return raw
         return when (rule.method) {
             METHOD_AI -> postClean(replaceByTable(raw, rule.abbreviations), forCourse = false)
-            else -> abbreviatize(cleanUp(raw))
+            else -> if (containsThai(raw)) abbreviateThaiClassroom(raw, THAI_CLASSROOM_TARGET_WIDTH) else abbreviatize(cleanUp(raw))
         }
     }
 
@@ -213,9 +282,42 @@ object ClassroomLabel {
         if (!rule.shrinksCourse) return raw
         return when (rule.method) {
             METHOD_AI -> postClean(replaceByTable(raw, rule.abbreviations), forCourse = true)
-            else -> abbreviatizeCourse(cleanUpCourse(raw))
+            else -> if (containsThai(raw)) abbreviateThaiCourse(raw, THAI_COURSE_TARGET_WIDTH) else abbreviatizeCourse(cleanUpCourse(raw))
         }
     }
+
+    /**
+     * Compact label helper for Watch S4 and Xiaomi Super Island capsules.
+     * Respects manual overrides; abbreviates Thai course/classroom names safely at
+     * Thai grapheme/word boundaries even when regex classroom shortening is off.
+     */
+    fun abbreviateForCompact(
+        raw: String,
+        maxUnits: Int = THAI_COURSE_TARGET_WIDTH,
+        forCourse: Boolean = true,
+        rule: ClassroomLabelRule? = null,
+    ): String {
+        if (raw.isBlank()) return raw
+        rule?.overrideMap?.get(raw)?.let { return it }
+        if (containsThai(raw)) {
+            val base = if (rule != null && rule.enabled && rule.method == METHOD_AI) {
+                postClean(replaceByTable(raw, rule.abbreviations), forCourse = forCourse)
+            } else if (forCourse) {
+                abbreviateThaiCourse(raw, maxUnits)
+            } else {
+                abbreviateThaiClassroom(raw, maxUnits)
+            }
+            return truncateThaiClusterSafe(base, maxUnits)
+        }
+        val configured = if (rule != null && rule.enabled) {
+            if (forCourse) applyCourse(raw, rule) else apply(raw, rule)
+        } else {
+            raw.trim()
+        }
+        return truncateAsciiOrCjkSafe(configured, maxUnits)
+    }
+
+    fun containsThai(text: String): Boolean = text.any { it in '\u0E00'..'\u0E7F' }
 
     /** 解析用户缩写文本。格式：每行 `原名=缩写`。空行、`#` 注释与不带分隔符的行忽略。 */
     fun parseAbbreviations(text: String): List<Pair<String, String>> {
@@ -506,9 +608,10 @@ object ClassroomLabel {
 
     private fun Char.isCjk(): Boolean = this in '\u4E00'..'\u9FA5'
 
-    /** 缩略态按像素排，中文占两个半角宽。 */
+    /** 缩略态按像素排，中文占两个半角宽，泰文上下标（สระ/วรรณยุกต์）不占水平宽度。 */
     private fun displayWidth(text: String): Int = text.sumOf { c ->
         when {
+            isThaiCombiningMark(c) -> 0
             c.code >= 0x1100 && (
                 c.code <= 0x115F ||
                     c.code in 0x2E80..0xA4CF ||
@@ -520,6 +623,118 @@ object ClassroomLabel {
                 ) -> 2
             else -> 1
         }
+    }
+
+    private fun isThaiCombiningMark(c: Char): Boolean =
+        c == '\u0E31' || c in '\u0E34'..'\u0E3A' || c in '\u0E47'..'\u0E4E'
+
+    private fun cleanUpThaiBrackets(text: String): String {
+        if (text.none { it == '（' || it == '(' || it == '[' || it == '【' }) return text
+        return BRACKET_NOTE.replace(text) { match ->
+            val inner = match.groupValues[1].trim().lowercase()
+            if (THAI_NOTE_KEYWORDS.any { inner.contains(it) }) "" else match.value
+        }
+    }
+
+    private fun collapseSpaces(text: String): String =
+        text.trim().replace(Regex("\\s+"), " ")
+
+    private fun abbreviateThaiCourse(raw: String, targetWidth: Int): String {
+        var out = collapseSpaces(dropQuoteMarks(cleanUpThaiBrackets(raw)))
+        if (out.isEmpty()) return raw.trim()
+        if (displayWidth(out) <= targetWidth) return out
+        for ((from, to) in THAI_COURSE_TERMS) {
+            if (out.contains(from)) {
+                out = collapseSpaces(out.replace(from, to))
+                if (displayWidth(out) <= targetWidth) return out
+            }
+        }
+        for ((from, to) in THAI_COURSE_TRIM) {
+            if (out.contains(from)) {
+                out = collapseSpaces(out.replace(from, to))
+                if (displayWidth(out) <= targetWidth) return out
+            }
+        }
+        return truncateThaiClusterSafe(out, targetWidth).ifEmpty { raw.trim() }
+    }
+
+    private fun abbreviateThaiClassroom(raw: String, targetWidth: Int): String {
+        var out = collapseSpaces(cleanUpThaiBrackets(raw))
+        if (out.isEmpty()) return raw.trim()
+        if (displayWidth(out) <= targetWidth) return out
+        for ((from, to) in THAI_CLASSROOM_TERMS) {
+            if (out.contains(from)) {
+                out = collapseSpaces(out.replace(from, to))
+            }
+        }
+        out = out.replace(Regex("([อต]\\.)\\s+([0-9A-Za-zก-ฮ]+)"), "$1$2")
+        if (displayWidth(out) <= targetWidth) return out
+        return truncateThaiClusterSafe(out, targetWidth).ifEmpty { raw.trim() }
+    }
+
+    /**
+     * Split into Thai grapheme clusters (base char + trailing combining vowels/tone marks)
+     * and cut cleanly at word/syllable boundaries without ever leaving orphaned diacritics.
+     */
+    private fun truncateThaiClusterSafe(text: String, maxUnits: Int): String {
+        val clean = collapseSpaces(text)
+        if (displayWidth(clean) <= maxUnits) return clean
+        val clusters = mutableListOf<String>()
+        var i = 0
+        while (i < clean.length) {
+            var end = i + 1
+            while (end < clean.length && isThaiCombiningMark(clean[end])) {
+                end++
+            }
+            clusters += clean.substring(i, end)
+            i = end
+        }
+        val budget = (maxUnits - 1).coerceAtLeast(2)
+        var width = 0
+        var cutIdx = 0
+        for (idx in clusters.indices) {
+            val w = displayWidth(clusters[idx])
+            if (width + w > budget) break
+            width += w
+            cutIdx = idx + 1
+        }
+        if (cutIdx <= 0) return clusters.firstOrNull().orEmpty()
+        // Prefer breaking at space/separator or right before a Thai leading vowel (เ แ โ ใ ไ)
+        // when at least 60% of the budget is used, avoiding mid-word slicing.
+        val minKeep = (cutIdx * 3) / 5
+        var boundaryCut = cutIdx
+        for (idx in cutIdx downTo minKeep) {
+            val prev = clusters.getOrNull(idx - 1)?.firstOrNull()
+            val cur = clusters.getOrNull(idx)?.firstOrNull()
+            if (prev == ' ' || prev == '-' || prev == '/' || prev == 'ฯ') {
+                boundaryCut = idx
+                break
+            }
+            if (cur != null && cur in "\u0E40\u0E41\u0E42\u0E43\u0E44") {
+                boundaryCut = idx
+                break
+            }
+        }
+        val prefix = clusters.subList(0, boundaryCut).joinToString("").trimEnd(' ', '-', '/', '&')
+        return if (prefix.isEmpty()) clean else "$prefix…"
+    }
+
+    private fun truncateAsciiOrCjkSafe(text: String, maxUnits: Int): String {
+        val clean = collapseSpaces(text)
+        if (displayWidth(clean) <= maxUnits) return clean
+        val budget = (maxUnits - 1).coerceAtLeast(2)
+        var width = 0
+        var end = 0
+        for (i in clean.indices) {
+            val w = displayWidth(clean[i].toString())
+            if (width + w > budget) break
+            width += w
+            end = i + 1
+        }
+        if (end <= 0) return clean.take(1)
+        val spaceCut = clean.lastIndexOf(' ', end - 1)
+        val cut = if (spaceCut >= end / 2) spaceCut else end
+        return clean.substring(0, cut).trimEnd(' ', '-', '/') + "…"
     }
 
     private const val TRAILING_PUNCT = "、，,。：:；;·-—"

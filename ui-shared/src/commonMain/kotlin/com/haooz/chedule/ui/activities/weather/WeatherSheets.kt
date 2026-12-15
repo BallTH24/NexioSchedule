@@ -495,7 +495,7 @@ private fun DayBlock(day: WeatherDay, index: Int, minTemp: Double, maxTemp: Doub
                 text = listOf(weatherTextDisplay(day.dayText), weatherTextDisplay(day.nightText))
                     .filter { it.isNotBlank() }
                     .distinct()
-                    .joinToString(L(" 转 ", " to ", " 轉 ", " 轉 ", " から ")())
+                    .joinToString(L(" 转 ", " to ", " 轉 ", " 轉 ", " から ", th = " เป็น ")())
                     .ifBlank { WeatherStr.noDataField() },
                 fontSize = 15.sp,
                 color = NexioTheme.colorScheme.onSurface,

@@ -72,8 +72,21 @@ class L10nPluralTest {
     @Test
     fun japaneseUsesItsOwnText() {
         AppLanguage.init(LanguagePref.JA)
-        assertEquals("時間割", L("课程表", "Schedule", "課程表", "課程表", "時間割")())
-        assertEquals("キャンセル", L("取消", "Cancel", "取消", "取消", "キャンセル")())
+        assertEquals("時間割", L("课程表", "Schedule", "課程表", "課程表", "時間割", th = "ตารางเรียน")())
+        assertEquals("キャンセル", L("取消", "Cancel", "取消", "取消", "キャンセル", th = "ยกเลิก")())
+    }
+
+    @Test
+    fun thaiUsesItsOwnText() {
+        AppLanguage.init(LanguagePref.TH)
+        assertEquals(AppLang.TH, AppLanguage.resolved)
+        assertEquals("ตารางเรียน", L("课程表", "Schedule", "課程表", "課程表", "時間割", th = "ตารางเรียน")())
+        assertEquals("ยกเลิก", L("取消", "Cancel", "取消", "取消", "キャンセル", th = "ยกเลิก")())
+        val thPlural = Lp("就 %d 节", "Only %d class", "Only %d classes", th = "แค่ %d คาบ")
+        assertEquals("แค่ 1 คาบ", thPlural(1))
+        assertEquals("แค่ 3 คาบ", thPlural(3))
+        val thPos = L("回 %s 吧，%s 等开场了", "%2\$s starts soon in %1\$s", th = "%2\$s ใกล้เริ่มแล้วที่ %1\$s")
+        assertEquals("Math ใกล้เริ่มแล้วที่ 302", thPos("302", "Math"))
     }
 
     @Test
