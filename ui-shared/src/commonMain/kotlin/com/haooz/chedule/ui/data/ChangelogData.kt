@@ -11,6 +11,16 @@ data class ChangelogEntry(
 )
 val changelogData = listOf(
     ChangelogEntry(
+        version = "v2.1.0-th",
+        date = "2026-12-15",
+        changes = listOf(
+            L("全面切换为泰国与全球版：移除中国节假日、中国高校、国内天气/云盘/AI 与社区入口，默认启用泰国公共假期与 Global Open-Meteo 天气", "Thailand & Global Edition: removed mainland China holidays, universities, weather, WebDAV, AI servers, and QQ/Gitee links; defaults to Thai Holidays and Global Open-Meteo weather", "全面切換為泰國與全球版：移除中國節假日、中國大專院校、國內天氣／雲端／AI 與社群入口，預設啟用泰國公定假日與 Global Open-Meteo 天氣", "全面切換為泰國與全球版：移除中國節假日、中國大專院校、國內天氣／雲端／AI 與社群入口，預設啟用泰國公眾假期與 Global Open-Meteo 天氣", "タイ・グローバル版へ刷新：中国向け祝日・大学・天気・WebDAV・AIサーバー・QQ/Gitee導線を削除し、タイ祝日と Global Open-Meteo 天気を標準搭載", th = "ปรับสู่เวอร์ชันไทยและสากลเต็มรูปแบบ: นำวันหยุดจีน มหาวิทยาลัยจีน สภาพอากาศ/WebDAV/เซิร์ฟเวอร์ AI และลิงก์ QQ/Gitee ออกทั้งหมด พร้อมใช้ปฏิทินวันหยุดไทยและ Open-Meteo เป็นค่าเริ่มต้น"),
+            L("完整支持泰语（TH）与英语（EN）双语界面，包含泰国节假日、考试周与泰文智能课名缩写", "Full Thai (TH) and English (EN) localization, including Thai public holidays, exam periods, and cluster-safe Thai course/location abbreviations", "完整支援泰語（TH）與英語（EN）雙語介面，包含泰國節假日、考試週與泰文智慧課名縮寫", "完整支援泰語（TH）與英語（EN）雙語介面，包含泰國節假日、考試週與泰文智能課名縮寫", "タイ語（TH）と英語（EN）のバイリンガル UI に完全対応し、タイの祝日・試験期間・タイ語向けのスマート科目名略称を搭載", th = "รองรับภาษาไทย (TH) และอังกฤษ (EN) เต็มระบบ พร้อมวันหยุดไทย ช่วงสอบ และตัวย่อชื่อวิชา/สถานที่ภาษาไทยแบบไม่ตัดสระ"),
+            L("新增图片与 PDF 课表多模态 AI 导入及泰国院校（SGS / Reg）导入预设", "Added multimodal photo/PDF timetable OCR import (Global BYOK) and Thai SGS / university Reg import presets", "新增圖片與 PDF 課表多模態 AI 匯入及泰國院校（SGS / Reg）匯入預設", "新增圖片與 PDF 課表多模態 AI 匯入及泰國院校（SGS / Reg）匯入預設", "画像・PDF 時間割のマルチモーダル AI インポート（Global BYOK）とタイ学校・大学（SGS / Reg）プリセットを追加", th = "เพิ่มการนำเข้าตารางเรียนจากรูปภาพ/PDF ด้วย AI (Global BYOK) และพรีเซ็ตนำเข้าสำหรับโรงเรียนและมหาวิทยาลัยไทย (SGS / Reg)"),
+            L("升级手表端 v4.2 协议与大包分片同步（replace_chunk）：支持实时 mm:ss 倒计时、课间进度与手表快捷操作", "Upgraded wearable sync to v4.2 with automatic replace_chunk splitting for large schedules, live mm:ss countdowns, break progress, and two-way quick actions", "升級手錶端 v4.2 協定與大封包分片同步（replace_chunk）：支援即時 mm:ss 倒數、課間進度與手錶快捷操作", "升級手錶端 v4.2 協定與大封包分片同步（replace_chunk）：支援即時 mm:ss 倒數、課間進度與手錶快捷操作", "ウォッチ向け v4.2 プロトコルと大容量分割送信（replace_chunk）に対応し、リアルタイム mm:ss カウントダウン・休憩進捗・双方向クイック操作を追加", th = "อัปเกรดการซิงก์นาฬิกาเป็นโปรโตคอล v4.2 พร้อมระบบแบ่งส่งอัตโนมัติ (replace_chunk) นับถอยหลังแบบเรียลไทม์ ความคืบหน้าช่วงพัก และปุ่มสั่งการด่วน 2 ทาง"),
+        )
+    ),
+    ChangelogEntry(
         version = "v2.0.3-1212",
         date = "2026-12-12",
         changes = listOf(
