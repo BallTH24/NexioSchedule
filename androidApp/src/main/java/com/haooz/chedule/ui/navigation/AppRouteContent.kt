@@ -148,6 +148,7 @@ fun AppRouteContent(
 
         AppRoute.AiImport -> {
             val context = LocalContext.current
+            val pickOcrMedia = com.haooz.chedule.ui.utils.rememberScheduleOcrPicker()
             AiImportRoute(
                 router = router,
                 onCopyToClipboard = { text ->
@@ -156,6 +157,7 @@ fun AppRouteContent(
                     val clip = ClipData.newPlainText(AndroidMiscStr.aiImportClipLabel(), text)
                     clipboard.setPrimaryClip(clip)
                 },
+                onPickOcrMedia = pickOcrMedia,
             )
         }
 

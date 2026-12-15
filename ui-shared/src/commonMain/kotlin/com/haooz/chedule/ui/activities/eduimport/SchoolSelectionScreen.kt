@@ -89,7 +89,7 @@ fun SchoolSelectionScreen(
 
     var selectedSchool by remember { mutableStateOf<SchoolData?>(null) }
 
-    val allSchools = remember(dataVersion) { schoolRepository.getSchools() }
+    val allSchools = remember(dataVersion) { schoolRepository.getSchoolsWithThaiPresets() }
 
     val filteredSchools = remember(allSchools, selectedTab, searchQuery) {
         val query = searchQuery.trim()

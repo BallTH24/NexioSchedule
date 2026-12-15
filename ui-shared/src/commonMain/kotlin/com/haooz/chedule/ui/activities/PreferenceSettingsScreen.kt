@@ -39,6 +39,7 @@ import com.haooz.chedule.data.school.ScriptRepository
 import com.haooz.chedule.data.storage.AppStorage
 import com.haooz.chedule.data.storage.getStringOrNull
 import com.haooz.chedule.i18n.CommonStr
+import com.haooz.chedule.i18n.L
 import com.haooz.chedule.i18n.PreferenceStr
 import com.haooz.chedule.i18n.WeatherStr
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
@@ -627,6 +628,14 @@ fun PreferenceSettingsScreen(
                                         selected = holidaySource == HolidayManager.SOURCE_APIHUBS,
                                         onClick = {
                                             holidaySource = HolidayManager.SOURCE_APIHUBS
+                                            HolidayManager.setHolidaySource(holidaySource)
+                                        }
+                                    ),
+                                    DropdownItem(
+                                        text = L("泰国节假日 (Thai)", "Thai Holidays", th = "วันหยุดไทย (Thai)")(),
+                                        selected = holidaySource == HolidayManager.SOURCE_THAI_CALENDAR,
+                                        onClick = {
+                                            holidaySource = HolidayManager.SOURCE_THAI_CALENDAR
                                             HolidayManager.setHolidaySource(holidaySource)
                                         }
                                     ),

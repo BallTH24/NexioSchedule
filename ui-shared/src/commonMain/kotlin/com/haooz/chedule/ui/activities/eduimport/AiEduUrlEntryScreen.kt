@@ -67,7 +67,7 @@ fun AiEduUrlEntryScreen(
     var urlInput by remember {
         mutableStateOf(AppStorage.store(PREFS_AI_EDU).getStringOrNull(KEY_LAST_URL).orEmpty())
     }
-    val localSchools = remember { SchoolRepository().getSchools() }
+    val localSchools = remember { SchoolRepository().getSchoolsWithThaiPresets() }
     var matchedSchool by remember { mutableStateOf<SchoolData?>(null) }
     var pendingUrl by remember { mutableStateOf<String?>(null) }
 

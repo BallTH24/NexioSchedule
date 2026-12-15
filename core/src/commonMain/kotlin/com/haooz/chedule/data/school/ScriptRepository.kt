@@ -180,6 +180,12 @@ class ScriptRepository(
         assetJsPath: String,
         source: Int = AdapterData.SOURCE_SHUIGUANG,
     ): AppFile? {
+        if (source == AdapterData.SOURCE_THAI_PRESET) {
+            val script = ThaiEduPresets.scriptFor(assetJsPath) ?: return null
+            val target = resourcesDir.resolve("$resourceFolder/$assetJsPath")
+            target.writeBytes(script.encodeToByteArray())
+            return target
+        }
         if (source == AdapterData.SOURCE_AI_DOCK) {
             return AiDockRepository.shared.ensureScript(assetJsPath)
         }

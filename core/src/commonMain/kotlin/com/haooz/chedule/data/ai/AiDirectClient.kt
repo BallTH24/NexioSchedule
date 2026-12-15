@@ -284,7 +284,7 @@ internal class AiDirectClient(private val http: HttpService) {
 
     // ── 通用请求 ────────────────────────────────────────────────
 
-    private suspend fun complete(
+    internal suspend fun complete(
         cfg: AiByokConfig,
         messages: JsonArray,
         temperature: Double,

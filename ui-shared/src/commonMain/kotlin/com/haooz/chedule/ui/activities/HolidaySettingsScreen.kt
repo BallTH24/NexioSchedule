@@ -54,9 +54,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.haooz.chedule.data.holiday.ExamPeriodKind
 import com.haooz.chedule.data.holiday.HolidayEntry
 import com.haooz.chedule.data.holiday.HolidayManager
 import com.haooz.chedule.data.holiday.TeachingWeekReorganizationRule
+import com.haooz.chedule.data.holiday.ThaiHolidayProvider
 import com.haooz.chedule.data.model.TeachingWeekReorganization
 import com.haooz.chedule.data.platform.showToast
 import com.haooz.chedule.data.repo.CourseRepository
@@ -64,8 +66,11 @@ import com.haooz.chedule.data.util.lengthOfMonth
 import com.haooz.chedule.data.util.minusDays
 import com.haooz.chedule.data.util.plusDays
 import com.haooz.chedule.data.util.todayLocalDate
+import com.haooz.chedule.i18n.AppLang
+import com.haooz.chedule.i18n.AppLanguage
 import com.haooz.chedule.i18n.CommonStr
 import com.haooz.chedule.i18n.HolidayStr
+import com.haooz.chedule.i18n.L
 import com.haooz.chedule.i18n.orDefaultName
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
 import com.haooz.chedule.ui.components.PageEmptyState
@@ -333,6 +338,35 @@ fun HolidaySettingsScreen(
         showDialog = true
     }
 
+    fun startAddingExam(kind: ExamPeriodKind = ExamPeriodKind.MIDTERM) {
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val baseDate = if (today.year == year) {
+            today
+        } else {
+            val day = today.day.coerceAtMost(LocalDate(year, today.month.number, 1).lengthOfMonth())
+            LocalDate(year, today.month.number, day)
+        }
+        val preset = ThaiHolidayProvider.createExamPeriodEntry(
+            startDate = baseDate,
+            daysCount = 5,
+            kind = kind,
+            isThai = AppLanguage.resolved == AppLang.TH,
+        )
+        val end = runCatching { LocalDate.parse(preset.endDate) }.getOrNull() ?: baseDate
+        dialogType = HolidayManager.TYPE_HOLIDAY
+        editingEntry = null
+        editingEntryStorageYear = year
+        name = preset.name
+        startYear = baseDate.year
+        startMonth = baseDate.month.number
+        startDay = baseDate.day
+        endYear = end.year
+        endMonth = end.month.number
+        endDay = end.day
+        followDateValue = null
+        showDialog = true
+    }
+
     fun startEditing(entry: HolidayEntry) {
         val start = runCatching { LocalDate.parse(entry.date) }.getOrNull()
             ?: LocalDate(year, 1, 1)
@@ -560,6 +594,7 @@ fun HolidaySettingsScreen(
                         AnnualAddCard(
                             onAddHoliday = { startAdding(HolidayManager.TYPE_HOLIDAY) },
                             onAddWorkswap = { startAdding(HolidayManager.TYPE_WORKSWAP) },
+                            onAddExamPeriod = { startAddingExam(ExamPeriodKind.MIDTERM) },
                         )
                     }
                 }
@@ -1877,6 +1912,7 @@ private fun entrySummary(entry: HolidayEntry): String {
 private fun AnnualAddCard(
     onAddHoliday: () -> Unit,
     onAddWorkswap: () -> Unit,
+    onAddExamPeriod: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1889,6 +1925,11 @@ private fun AnnualAddCard(
         ArrowPreference(
             title = HolidayStr.addWorkswap(),
             onClick = onAddWorkswap,
+        )
+        ArrowPreference(
+            title = L("添加考试周（暂停常规提醒）", "Add Exam Period (Pause Class Alerts)", th = "เพิ่มช่วงสอบ (กลางภาค / ปลายภาค)")(),
+            summary = L("快速预设 5 天考试周，期间自动暂停常规上课提醒", "Preset a 5-day block that pauses regular class alerts", th = "ตั้งค่าช่วงสอบ 5 วัน เพื่อระงับการแจ้งเตือนคาบเรียนปกติอัตโนมัติ")(),
+            onClick = onAddExamPeriod,
         )
     }
 }

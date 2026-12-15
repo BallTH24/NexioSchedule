@@ -1249,6 +1249,7 @@ fun BackupCenterRoute(
 fun AiImportRoute(
     router: AppRouter,
     onCopyToClipboard: (String) -> Unit = {},
+    onPickOcrMedia: ((onPicked: (List<com.haooz.chedule.data.ai.OcrMediaPage>) -> Unit) -> Unit)? = null,
 ) {
     DocumentPageScaffold(
         title = ChromeStr.aiImport(),
@@ -1259,6 +1260,8 @@ fun AiImportRoute(
             scrollBehavior = scrollBehavior,
             liquidGlassBackdrop = backdrop,
             onCopyToClipboard = onCopyToClipboard,
+            onPickOcrMedia = onPickOcrMedia,
+            onOpenAiSettings = { router.navigate(AppRoute.AiFeatures) },
         )
     }
 }
@@ -1303,12 +1306,30 @@ fun HolidaySettingsRoute(
                     withContext(ioDispatcher) {
                         val response = http.get(HolidayManager.sourceUrlFor(targetYear))
                         check(response.isSuccessful) { "HTTP ${response.code}" }
-                        HolidayManager.parseSourceResponseOrThrow(response.text)
+                        if (HolidayManager.holidaySource() == HolidayManager.SOURCE_THAI_CALENDAR) {
+                            com.haooz.chedule.data.holiday.ThaiHolidayProvider.parseNagerDateResponseOrThrow(
+                                response.text,
+                                targetYear,
+                            )
+                        } else {
+                            HolidayManager.parseSourceResponseOrThrow(response.text)
+                        }
                     }
-                }.getOrElse {
-                    NexioLog.w("HolidaySettingsRoute", "获取 $targetYear 年节假日失败", it)
-                    showToast(HolidayStr.fetchFailed())
-                    return@launch
+                }.getOrElse { err ->
+                    if (HolidayManager.holidaySource() == HolidayManager.SOURCE_THAI_CALENDAR) {
+                        val fallback = com.haooz.chedule.data.holiday.ThaiHolidayProvider.builtInForYear(targetYear)
+                        if (fallback.isNotEmpty()) {
+                            fallback
+                        } else {
+                            NexioLog.w("HolidaySettingsRoute", "获取 $targetYear 年节假日失败", err)
+                            showToast(HolidayStr.fetchFailed())
+                            return@launch
+                        }
+                    } else {
+                        NexioLog.w("HolidaySettingsRoute", "获取 $targetYear 年节假日失败", err)
+                        showToast(HolidayStr.fetchFailed())
+                        return@launch
+                    }
                 }
                 val merged = HolidayManager.mergeApiEntries(targetYear, result)
                 if (targetYear == year) reload()

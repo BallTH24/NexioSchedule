@@ -940,6 +940,7 @@ object HolidayManager {
 
     const val SOURCE_APIHUBS = "apihubs"
     const val SOURCE_HOLIDAY_CALENDAR = "holiday_calendar"
+    const val SOURCE_THAI_CALENDAR = "th_calendar"
     /** 默认数据源：稳定优先 */
     const val DEFAULT_SOURCE = SOURCE_HOLIDAY_CALENDAR
     private const val KEY_HOLIDAY_SOURCE = "holiday_data_source"
@@ -960,20 +961,26 @@ object HolidayManager {
         // 用 semver 范围 @1（最新 1.x）而非写死版本：作者补新年份数据 App 无需改代码；
         // 不用 @latest —— 2.0 若改 JSON 结构会打挂所有用户的导入。
         SOURCE_HOLIDAY_CALENDAR -> "https://unpkg.com/holiday-calendar@1/data/CN/$year.json"
+        SOURCE_THAI_CALENDAR -> "https://date.nager.at/api/v3/PublicHolidays/$year/TH"
         else -> "https://api.apihubs.cn/holiday/get" +
             "?field=date,holiday_recess,holiday_overtime,holiday_cn,holiday_overtime_cn" +
             "&year=$year&size=366"
     }
 
     /** 按当前数据源解析响应；与 [sourceUrlFor] 同源，避免 URL 与解析器错配 */
-    fun parseSourceResponse(json: String): List<HolidayEntry> =
-        if (holidaySource() == SOURCE_HOLIDAY_CALENDAR) parseApiResponse(json)
-        else parseApiHubsResponse(json)
+    fun parseSourceResponse(json: String): List<HolidayEntry> = when (holidaySource()) {
+        SOURCE_HOLIDAY_CALENDAR -> parseApiResponse(json)
+        SOURCE_THAI_CALENDAR -> runCatching { ThaiHolidayProvider.parseNagerDateResponseOrThrow(json) }
+            .getOrDefault(emptyList())
+        else -> parseApiHubsResponse(json)
+    }
 
     /** 同 [parseSourceResponse]，但解析失败抛异常，供拉取路径区分「没有节假日」与「响应是坏的」。 */
-    fun parseSourceResponseOrThrow(json: String): List<HolidayEntry> =
-        if (holidaySource() == SOURCE_HOLIDAY_CALENDAR) parseApiResponseOrThrow(json)
-        else parseApiHubsResponseOrThrow(json)
+    fun parseSourceResponseOrThrow(json: String): List<HolidayEntry> = when (holidaySource()) {
+        SOURCE_HOLIDAY_CALENDAR -> parseApiResponseOrThrow(json)
+        SOURCE_THAI_CALENDAR -> ThaiHolidayProvider.parseNagerDateResponseOrThrow(json)
+        else -> parseApiHubsResponseOrThrow(json)
+    }
 
     /** APIHubs 全年响应 → 条目；只用 holiday_recess/overtime 判定，按名字会导入假假期。 */
     fun parseApiHubsResponse(json: String): List<HolidayEntry> =

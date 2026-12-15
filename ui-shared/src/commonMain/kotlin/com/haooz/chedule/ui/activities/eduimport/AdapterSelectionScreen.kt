@@ -91,7 +91,7 @@ fun AdapterSelectionBottomSheet(
 
     val adapters = remember(currentSchool?.id) {
         val s = currentSchool ?: return@remember emptyList()
-        val raw = schoolRepository.getSchoolById(s.id)?.adapters ?: s.adapters
+        val raw = schoolRepository.getSchoolByIdWithThaiPresets(s.id)?.adapters ?: s.adapters
         // WakeUp / 星链已提取到课表导入页，教务导入通用工具不再展示
         raw.filter { it.adapterId !in ExtractedShareTools.ADAPTER_IDS }
     }
@@ -283,8 +283,9 @@ private fun AdapterRow(
     onClick: () -> Unit
 ) {
     val dark = isAppDarkTheme()
-    // AI 仓库生成的适配器叠一层主题蓝淡底，和拾光的人工适配区分开；深浅色与动态取色都跟随主题
-    val fromAiDock = adapter.source == AdapterData.SOURCE_AI_DOCK
+    // AI 仓库或泰语内置适配器叠一层主题蓝淡底，和拾光的人工适配区分开；深浅色与动态取色都跟随主题
+    val fromAiDock = adapter.source == AdapterData.SOURCE_AI_DOCK ||
+        adapter.source == AdapterData.SOURCE_THAI_PRESET
     Surface(
         color = when {
             fromAiDock -> NexioTheme.colorScheme.primary.copy(alpha = if (NexioTheme.isDark) 0.16f else 0.12f)

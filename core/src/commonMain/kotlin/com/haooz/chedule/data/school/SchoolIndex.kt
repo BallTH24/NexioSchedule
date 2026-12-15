@@ -45,6 +45,7 @@ data class AdapterData(
 
         const val SOURCE_SHUIGUANG = 0
         const val SOURCE_AI_DOCK = 1
+        const val SOURCE_THAI_PRESET = 2
     }
 }
 

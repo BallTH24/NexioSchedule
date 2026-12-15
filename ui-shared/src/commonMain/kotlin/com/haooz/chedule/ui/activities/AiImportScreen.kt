@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,12 +38,19 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.haooz.chedule.data.ai.AiByokStore
+import com.haooz.chedule.data.ai.AiResult
+import com.haooz.chedule.data.ai.OcrMediaPage
+import com.haooz.chedule.data.ai.ScheduleOcrClient
 import com.haooz.chedule.data.model.Course
+import com.haooz.chedule.data.platform.HttpTimeouts
+import com.haooz.chedule.data.platform.createHttpService
 import com.haooz.chedule.data.platform.randomUuidV4
 import com.haooz.chedule.data.platform.showToast
 import com.haooz.chedule.i18n.AppLanguage
 import com.haooz.chedule.i18n.CommonStr
 import com.haooz.chedule.i18n.ImportStr
+import com.haooz.chedule.i18n.L
 import com.haooz.nexioui.cardexpand.CardExpand
 import com.haooz.chedule.ui.components.pageTopExtra
 import com.haooz.chedule.ui.components.text.material.Text as Text
@@ -55,6 +63,7 @@ import com.haooz.softglass.shape.ContinuousCapsule
 import com.haooz.softglass.shape.continuousBackground
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.divider.HorizontalDivider
@@ -84,7 +93,10 @@ fun AiImportScreen(
     settingsViewModel: SettingsViewModel = settingsViewModel(),
     liquidGlassBackdrop: com.haooz.softglass.backdrop.GlassBackdrop? = null,
     // 平台宿主注入：复制提示词到系统剪切板（由宿主实现，桌面/iOS 默认空实现）
-    onCopyToClipboard: (String) -> Unit = {}
+    onCopyToClipboard: (String) -> Unit = {},
+    // 平台宿主注入：选择课表图片或 PDF 页做 Vision OCR 识别
+    onPickOcrMedia: ((onPicked: (List<OcrMediaPage>) -> Unit) -> Unit)? = null,
+    onOpenAiSettings: (() -> Unit)? = null,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
 
@@ -162,6 +174,11 @@ fun AiImportScreen(
 
     val isTablet = isTabletWidth()
     val tabletHorizontalPadding = if (isTablet) 20.dp else 16.dp
+    val ocrScope = rememberCoroutineScope()
+    val ocrHttp = remember { createHttpService(HttpTimeouts(connectSeconds = 15, readSeconds = 60)) }
+    var ocrLoading by remember { mutableStateOf(false) }
+    var ocrError by remember { mutableStateOf<String?>(null) }
+    val byokConfig = remember(ocrLoading) { AiByokStore.load() }
 
     Scaffold(
         topBar = {}
@@ -184,6 +201,108 @@ fun AiImportScreen(
                     bottom = 120.dp
                 )
         ) {
+            if (onPickOcrMedia != null) {
+                SmallTitle(
+                    text = L("图片 / PDF 识图导入（AI OCR）", "Photo / PDF Schedule OCR", th = "นำเข้าจากรูปภาพ / PDF ด้วย AI OCR")(),
+                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(16.dp),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = if (byokConfig.isUsable) {
+                                L(
+                                    "当前视觉模型：%s（%s）",
+                                    "Active model: %s (%s)",
+                                    th = "โมเดล AI ที่ใช้งานอยู่: %s (%s)",
+                                )(byokConfig.provider, byokConfig.model.ifBlank { "default" })
+                            } else {
+                                L(
+                                    "需先在「AI 功能」配置支持识图的模型服务商与 API Key（如 Gemini / GPT / Qwen）",
+                                    "Configure a Vision-capable AI provider & API key in AI Features first (e.g. Gemini / GPT)",
+                                    th = "โปรดตั้งค่าผู้ให้บริการ AI ที่รองรับรูปภาพและ API Key ในเมนู ฟีเจอร์ AI ก่อนใช้งาน (เช่น Gemini / GPT)",
+                                )()
+                            },
+                            style = NexioTheme.textStyles.body2,
+                            color = NexioTheme.colorScheme.onSurfaceVariantActions,
+                        )
+                        ocrError?.let { err ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = err,
+                                style = NexioTheme.textStyles.body2,
+                                color = Color(0xFFF44336),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            FlatTextButton(
+                                text = if (ocrLoading) {
+                                    L("正在识别课表…", "Scanning timetable…", th = "กำลังสแกนตารางเรียน…")()
+                                } else {
+                                    L("选择图片或 PDF", "Pick Image / PDF", th = "เลือกรูปภาพ / PDF")()
+                                },
+                                enabled = !ocrLoading,
+                                onClick = {
+                                    if (!byokConfig.isUsable) {
+                                        onOpenAiSettings?.invoke()
+                                        return@FlatTextButton
+                                    }
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    ocrError = null
+                                    onPickOcrMedia { pages ->
+                                        if (pages.isEmpty()) return@onPickOcrMedia
+                                        ocrLoading = true
+                                        ocrScope.launch {
+                                            try {
+                                                when (
+                                                    val res = ScheduleOcrClient.extractScheduleFromMedia(
+                                                        http = ocrHttp,
+                                                        pages = pages,
+                                                        defaultTotalWeeks = totalWeeks,
+                                                        morningCount = morningSections,
+                                                        afternoonCount = afternoonSections,
+                                                        eveningCount = eveningSections,
+                                                    )
+                                                ) {
+                                                    is AiResult.Ok -> {
+                                                        inputText = res.value
+                                                        showToast(
+                                                            L(
+                                                                "已识别课表内容，请在下方预览确认",
+                                                                "Timetable extracted, review below",
+                                                                th = "อ่านข้อมูลตารางเรียนสำเร็จ กรุณาตรวจสอบด้านล่าง",
+                                                            )()
+                                                        )
+                                                    }
+                                                    is AiResult.Error -> ocrError = res.message
+                                                }
+                                            } finally {
+                                                ocrLoading = false
+                                            }
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (onOpenAiSettings != null) {
+                                FlatTextButton(
+                                    text = L("AI 设置", "AI Setup", th = "ตั้งค่า AI")(),
+                                    enabled = !ocrLoading,
+                                    onClick = onOpenAiSettings,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             SmallTitle(
                 text = ImportStr.scheduleData(),
             )
@@ -558,7 +677,8 @@ private val SECTION_CONFIG_PREFIXES = listOf(
     "上午節數", "下午節數", "晚上節數", "上午時間", "下午時間", "晚上時間",
     "Morning sections", "Afternoon sections", "Evening sections",
     "Morning times", "Afternoon times", "Evening times",
-    "午前の時限数", "午後の時限数", "夜の時限数", "午前時刻", "午後時刻", "夜時刻"
+    "午前の時限数", "午後の時限数", "夜の時限数", "午前時刻", "午後時刻", "夜時刻",
+    "คาบเช้า", "คาบบ่าย", "คาบค่ำ", "เวลาเช้า", "เวลาบ่าย", "เวลาค่ำ",
 )
 
 /** 判断某行是否为节次配置行 */
@@ -588,12 +708,12 @@ internal fun parseSectionConfig(text: String): SectionConfig? {
         val key = trimmed.substring(0, eqIdx).trim()
         val value = trimmed.substring(eqIdx + 1).trim()
         when (key) {
-            "上午节数", "上午節數", "Morning sections", "午前の時限数" -> morningCount = value.toIntOrNull()
-            "下午节数", "下午節數", "Afternoon sections", "午後の時限数" -> afternoonCount = value.toIntOrNull()
-            "晚上节数", "晚上節數", "Evening sections", "夜の時限数" -> eveningCount = value.toIntOrNull()
-            "上午时间", "上午時間", "Morning times", "午前時刻" -> morningTimes = parseTimeMap(value)
-            "下午时间", "下午時間", "Afternoon times", "午後時刻" -> afternoonTimes = parseTimeMap(value)
-            "晚上时间", "晚上時間", "Evening times", "夜時刻" -> eveningTimes = parseTimeMap(value)
+            "上午节数", "上午節數", "Morning sections", "午前の時限数", "คาบเช้า" -> morningCount = value.toIntOrNull()
+            "下午节数", "下午節數", "Afternoon sections", "午後の時限数", "คาบบ่าย" -> afternoonCount = value.toIntOrNull()
+            "晚上节数", "晚上節數", "Evening sections", "夜の時限数", "คาบค่ำ" -> eveningCount = value.toIntOrNull()
+            "上午时间", "上午時間", "Morning times", "午前時刻", "เวลาเช้า" -> morningTimes = parseTimeMap(value)
+            "下午时间", "下午時間", "Afternoon times", "午後時刻", "เวลาบ่าย" -> afternoonTimes = parseTimeMap(value)
+            "晚上时间", "晚上時間", "Evening times", "夜時刻", "เวลาค่ำ" -> eveningTimes = parseTimeMap(value)
         }
     }
 
