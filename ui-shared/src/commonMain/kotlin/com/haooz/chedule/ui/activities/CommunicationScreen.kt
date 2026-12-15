@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.haooz.chedule.i18n.AboutStr
+import com.haooz.chedule.i18n.L
 import com.haooz.chedule.ui.components.pageTopExtra
 import com.haooz.chedule.ui.utils.screenWidthDp
 import com.haooz.nexioui.card.Card
@@ -89,6 +90,14 @@ fun CommunicationScreen(
                                 onClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                                     uriHandler.openUri(feedbackUrl)
+                                }
+                            )
+                            ArrowPreference(
+                                title = L("开发者 Instagram", "Developer Instagram", "開發者 Instagram", "開發者 Instagram", "開発者 Instagram", th = "Instagram ผู้พัฒนา")(),
+                                summary = "@ball_dev_ · instagram.com/ball_dev_",
+                                onClick = {
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                    uriHandler.openUri("https://www.instagram.com/ball_dev_/")
                                 }
                             )
                         }

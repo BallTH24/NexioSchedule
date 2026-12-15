@@ -513,6 +513,22 @@ fun AboutScreen(
                                     }
                                 )
                                 ArrowPreference(
+                                    title = L("开发者 Instagram", "Developer Instagram", "開發者 Instagram", "開發者 Instagram", "開発者 Instagram", th = "Instagram ผู้พัฒนา")(),
+                                    summary = "@ball_dev_",
+                                    endActions = {
+                                        Text(
+                                            text = "Instagram",
+                                            fontSize = 14.5.sp,
+                                            color = NexioTheme.colorScheme.onSurfaceVariantActions,
+                                            textAlign = TextAlign.End,
+                                        )
+                                    },
+                                    onClick = {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        uriHandler.openUri("https://www.instagram.com/ball_dev_/")
+                                    }
+                                )
+                                ArrowPreference(
                                     title = AboutStr.projectRepo(),
                                     onClick = {
                                         showRepoDialog = true

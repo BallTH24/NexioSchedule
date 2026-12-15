@@ -72,11 +72,7 @@ fun UpdateDialog(
 
     fun updateChannel(): String = updatePrefs.getString("update_channel", "stable")
 
-    fun downloadSource(): String {
-        val channel = updateChannel()
-        return if (channel == "beta") "gitee"
-        else (updatePrefs.getString("download_source", "gitee"))
-    }
+    fun downloadSource(): String = "github"
 
     LaunchedEffect(Unit) {
         val autoCheck = updatePrefs.getBoolean("auto_check_update", true)
