@@ -68,6 +68,7 @@ import com.haooz.chedule.data.platform.showToast
 import com.haooz.chedule.i18n.AboutStr
 import com.haooz.chedule.i18n.AppLanguage
 import com.haooz.chedule.i18n.CommonStr
+import com.haooz.chedule.i18n.L
 import com.haooz.chedule.i18n.LanguagePref
 import com.haooz.chedule.i18n.LanguageStore
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
@@ -489,6 +490,29 @@ fun AboutScreen(
                                     liquidGlassBackdrop = dialogGlass,
                                 )
                                 ArrowPreference(
+                                    title = L(
+                                        "开发者（泰国与全球版）",
+                                        "Developer (TH & Global)",
+                                        "開發者（泰國與全球版）",
+                                        "開發者（泰國與全球版）",
+                                        "開発者（タイ・グローバル版）",
+                                        th = "ผู้พัฒนา (เวอร์ชันไทยและสากล)"
+                                    )(),
+                                    summary = "Chitsanuphong Thongyingmak (BallTH24)",
+                                    endActions = {
+                                        Text(
+                                            text = "GitHub",
+                                            fontSize = 14.5.sp,
+                                            color = NexioTheme.colorScheme.onSurfaceVariantActions,
+                                            textAlign = TextAlign.End,
+                                        )
+                                    },
+                                    onClick = {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        uriHandler.openUri("https://github.com/BallTH24")
+                                    }
+                                )
+                                ArrowPreference(
                                     title = AboutStr.projectRepo(),
                                     onClick = {
                                         showRepoDialog = true
@@ -697,6 +721,30 @@ fun AboutScreen(
                                                     color = NexioTheme.colorScheme.onSurfaceVariantActions
                                                 )
                                             }
+                                            Spacer(modifier = Modifier.height(12.dp))
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 2.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "NexioSchedule",
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = NexioTheme.colorScheme.primary,
+                                                    modifier = Modifier.clickable {
+                                                        uriHandler.openUri("https://github.com/HaoZai000/NexioSchedule")
+                                                    }
+                                                )
+                                                Text(
+                                                    text = "HaoZai000",
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = NexioTheme.colorScheme.onSurfaceVariantActions
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -838,7 +886,7 @@ fun AboutScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
-                                        text = AboutStr.copyright().trimEnd(' ', '·'),
+                                        text = "${AboutStr.copyright().trimEnd(' ', '·')} · Chitsanuphong Thongyingmak (BallTH24)",
                                         fontSize = 13.sp,
                                         color = NexioTheme.colorScheme.onSurfaceVariantActions
                                     )
