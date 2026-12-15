@@ -40,20 +40,7 @@ object ThaiHolidayProvider {
 
     /** Parses Nager.Date `/api/v3/PublicHolidays/{year}/TH` JSON and merges offline Buddhist/sub holidays. */
     fun parseNagerDateResponseOrThrow(json: String, targetYear: Int? = null): List<HolidayEntry> {
-        val array = parseJsonArray(json)
-        val parsed = mutableListOf<HolidayEntry>()
-        for (i in 0 until array.size) {
-            val item = array[i] as? JsonObject
-                ?: throw IllegalArgumentException("Invalid Thai holiday row")
-            val date = item.optString("date").trim()
-            if (runCatching { LocalDate.parse(date) }.isFailure) continue
-            val name = item.optString("localName").ifBlank { item.optString("name") }.ifBlank { "วันหยุดราชการ" }
-            parsed += HolidayEntry(
-                date = date,
-                name = name,
-                type = HolidayEntry.TYPE_HOLIDAY,
-            )
-        }
+        val parsed = parseNagerDateArray(json, defaultName = "วันหยุดราชการ")
         val inferredYear = targetYear ?: parsed.firstOrNull()?.date?.take(4)?.toIntOrNull()
         val combined = if (inferredYear != null) {
             mergeUniqueByDate(parsed, builtInForYear(inferredYear))
@@ -61,6 +48,28 @@ object ThaiHolidayProvider {
             parsed
         }
         return HolidayManager.mergeConsecutive(combined)
+    }
+
+    /** Parses Nager.Date `/api/v3/PublicHolidays/{year}/{countryCode}` JSON for international/global countries. */
+    fun parseNagerDateGlobalResponseOrThrow(json: String): List<HolidayEntry> =
+        HolidayManager.mergeConsecutive(parseNagerDateArray(json, defaultName = "Public Holiday"))
+
+    private fun parseNagerDateArray(json: String, defaultName: String): List<HolidayEntry> {
+        val array = parseJsonArray(json)
+        val parsed = mutableListOf<HolidayEntry>()
+        for (i in 0 until array.size) {
+            val item = array[i] as? JsonObject
+                ?: throw IllegalArgumentException("Invalid holiday row")
+            val date = item.optString("date").trim()
+            if (runCatching { LocalDate.parse(date) }.isFailure) continue
+            val name = item.optString("localName").ifBlank { item.optString("name") }.ifBlank { defaultName }
+            parsed += HolidayEntry(
+                date = date,
+                name = name,
+                type = HolidayEntry.TYPE_HOLIDAY,
+            )
+        }
+        return parsed
     }
 
     /** Offline curated Thai national & Buddhist holidays (including substitution days) for 2025–2028. */

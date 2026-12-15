@@ -50,12 +50,8 @@ fun CommunicationScreen(
             val listState = rememberLazyListState()
             val hapticFeedback = LocalHapticFeedback.current
             val uriHandler = LocalUriHandler.current
-            val communicationGroupUrl =
-                "https://qun.qq.com/universal-share/share?ac=1&authKey=ovypS7JPJ4dfnh%2FKgN0jtJk%2BdsVhcQvjZEt67oApCjmwUooXefmJUW%2BP1B50bd%2B%2F&busi_data=eyJncm91cENvZGUiOiIxMDAxNTUxNzQxIiwidG9rZW4iOiJWbHd2N1VvMXVObzhpcUtiRUdVZVVwVksxcE5pR0NjMTdiTW45emdONk10dEFZQ2dqc25uMGRkQ2ttMG5NdWx0IiwidWluIjoiNDM5MDg5NzAzIn0%3D&data=6fyq_pHS0i9AI0qTMHv9Xh2HWoCh1RTT12wL1vk29GnjXUR_B1MYN7rISppz9HIZ1nOaDhF-QBkU9Wc4Vypstw&svctype=4&tempid=h5_group_info"
             val feedbackUrl =
-                "https://github.com/HaoZai000/NexioSchedule/issues"
-            val qqGroupUrl =
-                "https://pd.qq.com/s/g4n2qm2sx?b=9"
+                "https://github.com/BallTH24/NexioSchedule/issues"
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -78,36 +74,6 @@ fun CommunicationScreen(
             ) {
                 item {
                     SmallTitle(
-                        text = AboutStr.contactUs(),
-                    )
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        insideMargin = PaddingValues(0.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            ArrowPreference(
-                                title = AboutStr.joinGroup(),
-                                summary = AboutStr.joinGroupSummary(),
-                                onClick = {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                    uriHandler.openUri(communicationGroupUrl)
-                                }
-                            )
-                            ArrowPreference(
-                                title = AboutStr.joinChannel(),
-                                summary = AboutStr.joinChannelSummary(),
-                                onClick = {
-                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                    uriHandler.openUri(qqGroupUrl)
-                                }
-                            )
-                        }
-                    }
-                }
-                item {
-                    SmallTitle(
                         text = AboutStr.feedbackSuggestions(),
                     )
                     Card(
@@ -123,13 +89,6 @@ fun CommunicationScreen(
                                 onClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                                     uriHandler.openUri(feedbackUrl)
-                                }
-                            )
-                            ArrowPreference(
-                                title = AboutStr.feedbackForm(),
-                                summary = AboutStr.feedbackFormSummary(),
-                                onClick = {
-                                    onOpenFeedback()
                                 }
                             )
                         }

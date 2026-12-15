@@ -288,10 +288,10 @@ fun UpdateSettingsScreen(
     }
     var downloadSource by remember {
         mutableStateOf(
-            prefs.getString("download_source", "gitee")
+            prefs.getString("download_source", "github")
         )
     }
-    val effectiveDownloadSource = if (updateChannel == "beta") "gitee" else downloadSource
+    val effectiveDownloadSource = "github"
 
     // 版本号取自控制器，取不到时显示「未知」。
     val currentVersion = remember { updateController.currentVersion }

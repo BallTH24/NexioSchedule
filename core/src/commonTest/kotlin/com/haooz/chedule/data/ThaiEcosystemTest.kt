@@ -1,12 +1,17 @@
 package com.haooz.chedule.data
 
+import com.haooz.chedule.data.ai.AiProviders
 import com.haooz.chedule.data.ai.OcrMediaPage
 import com.haooz.chedule.data.ai.ScheduleOcrClient
 import com.haooz.chedule.data.holiday.ExamPeriodKind
 import com.haooz.chedule.data.holiday.HolidayEntry
+import com.haooz.chedule.data.holiday.HolidayManager
 import com.haooz.chedule.data.holiday.ThaiHolidayProvider
 import com.haooz.chedule.data.school.AdapterData
+import com.haooz.chedule.data.school.SchoolRepository
 import com.haooz.chedule.data.school.ThaiEduPresets
+import com.haooz.chedule.data.storage.AppStorage
+import com.haooz.chedule.data.storage.InMemoryKeyValueStore
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -113,5 +118,29 @@ class ThaiEcosystemTest {
         assertNotNull(regJs)
         assertTrue(regJs.contains("parseThaiDay"))
         assertTrue(regJs.contains("isCustomTime"))
+    }
+
+    @Test
+    fun thailandAndGlobalDefaultsExcludeChinaEndpointsAndUniversities() {
+        val store = InMemoryKeyValueStore()
+        AppStorage.init { store }
+
+        // School picker exposes ONLY Thai & Global presets (no Chinese mainland universities)
+        val uiSchools = SchoolRepository().getSchoolsWithThaiPresets()
+        assertEquals(ThaiEduPresets.schools.size, uiSchools.size)
+        assertTrue(uiSchools.all { it.resourceFolder == ThaiEduPresets.RESOURCE_FOLDER })
+
+        // Holiday sources expose only Thai & Global Nager.Date URLs (no CN/apihubs)
+        assertEquals(HolidayManager.SOURCE_THAI_CALENDAR, HolidayManager.DEFAULT_SOURCE)
+        assertTrue(HolidayManager.sourceUrlFor(2026).contains("/TH"))
+        val parsedGlobal = ThaiHolidayProvider.parseNagerDateGlobalResponseOrThrow(
+            """[{"date":"2026-01-01","localName":"New Year's Day","name":"New Year's Day"}]""",
+        )
+        assertEquals(1, parsedGlobal.size)
+
+        // Global AI providers exclude China mainland endpoints (mimo/glm/kimi/qwen/etc.)
+        val providerIds = AiProviders.presets.map { it.id }.toSet()
+        assertTrue("gemini" in providerIds && "gpt" in providerIds && "claude" in providerIds)
+        assertTrue("mimo" !in providerIds && "glm" !in providerIds && "qwen" !in providerIds)
     }
 }

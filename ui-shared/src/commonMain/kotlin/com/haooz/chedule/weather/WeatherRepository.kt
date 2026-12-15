@@ -35,41 +35,21 @@ object WeatherRepository {
         WEATHERCN("weathercn");
 
         companion object {
-            fun from(raw: String?): Source = entries.firstOrNull { it.key == raw } ?: FUSION
+            fun from(raw: String?): Source = when (raw) {
+                OPEN_METEO.key -> OPEN_METEO
+                // Legacy China weather providers migrate cleanly to Open-Meteo (Global)
+                else -> OPEN_METEO
+            }
         }
     }
 
     suspend fun load(place: WeatherPlace, source: Source): WeatherSnapshot? = coroutineScope {
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val nowEpochSec = nowMs / 1000
-
-        // 区县码只有小米能反查（它按经纬度给回 weathercn:101010100），
-        // 所以「中国天气网」这一路天然依赖它 —— 单飞模式下也照样先查一次。
-        val needsArea = source == Source.FUSION || source == Source.WEATHERCN || source == Source.XIAOMI
-        val locatedDeferred = if (needsArea) async { runCatching { XiaomiWeather.locate(place) }.getOrNull() } else null
-
-        val omDeferred = if (source == Source.FUSION || source == Source.OPEN_METEO) {
-            async { runCatching { OpenMeteoWeather.fetch(place, nowEpochSec) }.getOrNull() }
-        } else null
-
-        val located = locatedDeferred?.await()
-        val areaId = located?.areaId
-
-        val xiaomiDeferred = if ((source == Source.FUSION || source == Source.XIAOMI) && located != null) {
-            async { runCatching { XiaomiWeather.fetch(place, located) }.getOrNull() }
-        } else null
-        val wcnDeferred = if ((source == Source.FUSION || source == Source.WEATHERCN) && areaId != null) {
-            async { runCatching { WeatherCnWeather.fetch(areaId) }.getOrNull() }
-        } else null
-
-        val collected = listOfNotNull(
-            xiaomiDeferred?.await(),
-            omDeferred?.await(),
-            wcnDeferred?.await(),
-        ).map { if (it.utcOffsetSec == null) it.copy(utcOffsetSec = 28_800) else it }
-
-        if (collected.isEmpty()) return@coroutineScope null
-        WeatherFusion.merge(place, collected, nowEpochSec, nowMs)
+        val om = runCatching { OpenMeteoWeather.fetch(place, nowEpochSec) }.getOrNull()
+            ?: return@coroutineScope null
+        val normalized = if (om.utcOffsetSec == null) om.copy(utcOffsetSec = 25_200) else om
+        WeatherFusion.merge(place, listOf(normalized), nowEpochSec, nowMs)
     }
 }
 
@@ -114,7 +94,7 @@ object WeatherStore {
 
     private val mutex = Mutex()
     private var place: WeatherPlace? = null
-    private var source: WeatherRepository.Source = WeatherRepository.Source.FUSION
+    private var source: WeatherRepository.Source = WeatherRepository.Source.OPEN_METEO
 
     /** 快照的「出生时刻」（最近一次成功联网）。 */
     private var loadedAtMs = 0L

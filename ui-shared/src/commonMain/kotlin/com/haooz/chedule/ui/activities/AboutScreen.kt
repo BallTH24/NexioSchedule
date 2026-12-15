@@ -81,7 +81,6 @@ import com.haooz.chedule.ui.utils.LocalPageVisible
 import com.haooz.chedule.ui.utils.hostVerticalBarEdge
 import com.haooz.chedule.ui.utils.isAppDarkTheme
 import com.haooz.chedule.uishared.resources.Res
-import com.haooz.chedule.uishared.resources.ic_gitee
 import com.haooz.chedule.uishared.resources.ic_github
 import com.haooz.nexioui.arrowpreference.ArrowPreference
 import com.haooz.nexioui.background.BgEffectBackground
@@ -466,38 +465,6 @@ fun AboutScreen(
                                             }
                                         ),
                                         DropdownItem(
-                                            text = CommonStr.simplifiedChinese(),
-                                            selected = languagePref == LanguagePref.ZH,
-                                            onClick = {
-                                                AppLanguage.set(LanguagePref.ZH)
-                                                LanguageStore.save(LanguagePref.ZH)
-                                            }
-                                        ),
-                                        DropdownItem(
-                                            text = CommonStr.traditionalChineseTw(),
-                                            selected = languagePref == LanguagePref.ZH_TW,
-                                            onClick = {
-                                                AppLanguage.set(LanguagePref.ZH_TW)
-                                                LanguageStore.save(LanguagePref.ZH_TW)
-                                            }
-                                        ),
-                                        DropdownItem(
-                                            text = CommonStr.traditionalChineseHk(),
-                                            selected = languagePref == LanguagePref.ZH_HK,
-                                            onClick = {
-                                                AppLanguage.set(LanguagePref.ZH_HK)
-                                                LanguageStore.save(LanguagePref.ZH_HK)
-                                            }
-                                        ),
-                                        DropdownItem(
-                                            text = CommonStr.japanese(),
-                                            selected = languagePref == LanguagePref.JA,
-                                            onClick = {
-                                                AppLanguage.set(LanguagePref.JA)
-                                                LanguageStore.save(LanguagePref.JA)
-                                            }
-                                        ),
-                                        DropdownItem(
                                             text = CommonStr.english(),
                                             selected = languagePref == LanguagePref.EN,
                                             onClick = {
@@ -677,30 +644,6 @@ fun AboutScreen(
                                                 )
                                                 Text(
                                                     text = "Square",
-                                                    fontSize = 15.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = NexioTheme.colorScheme.onSurfaceVariantActions
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(12.dp))
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 2.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "warehouse",
-                                                    fontSize = 15.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = NexioTheme.colorScheme.primary,
-                                                    modifier = Modifier.clickable {
-                                                        uriHandler.openUri("https://github.com/XingHeYuZhuan/shiguang_warehouse")
-                                                    }
-                                                )
-                                                Text(
-                                                    text = "XingHeYuZhuan",
                                                     fontSize = 15.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = NexioTheme.colorScheme.onSurfaceVariantActions
@@ -899,13 +842,6 @@ fun AboutScreen(
                                         fontSize = 13.sp,
                                         color = NexioTheme.colorScheme.onSurfaceVariantActions
                                     )
-                                    // APP 备案号：按工信部要求在「关于」页面显著位置展示
-                                    Text(
-                                        text = AboutStr.icpNumber(),
-                                        fontSize = 13.sp,
-                                        color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                                        modifier = Modifier.padding(top = 6.dp)
-                                    )
                                 }
                             }
                         }
@@ -938,7 +874,7 @@ fun AboutScreen(
                             .clip(ContinuousRoundedRectangle(18.dp))
                             .clickable {
                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                uriHandler.openUri("https://github.com/HaoZai000/NexioSchedule")
+                                uriHandler.openUri("https://github.com/BallTH24/NexioSchedule")
                             }
                             .padding(horizontal = 24.dp, vertical = 12.dp)
                     ) {
@@ -950,29 +886,7 @@ fun AboutScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "GitHub",
-                            fontSize = 14.sp,
-                            color = NexioTheme.colorScheme.onSurface
-                        )
-                    }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .clip(ContinuousRoundedRectangle(18.dp))
-                            .clickable {
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                uriHandler.openUri("https://gitee.com/com_haooz_account/hyper_schedule")
-                            }
-                            .padding(horizontal = 24.dp, vertical = 12.dp)
-                    ) {
-                        Image(
-                            modifier = Modifier.size(48.dp),
-                            painter = painterResource(Res.drawable.ic_gitee),
-                            contentDescription = "Gitee"
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Gitee",
+                            text = "GitHub (BallTH24/NexioSchedule)",
                             fontSize = 14.sp,
                             color = NexioTheme.colorScheme.onSurface
                         )

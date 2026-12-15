@@ -431,12 +431,6 @@ internal fun settingsSearchIndex(
     val dataSourceSection = PreferenceStr.dataSources()
     add(
         entry(
-            personalization, PreferenceStr.eduRepoSource(), AppRoute.PreferenceSettings,
-            summary = PreferenceStr.eduRepoSourceSummary(), section = dataSourceSection,
-        )
-    )
-    add(
-        entry(
             personalization, PreferenceStr.weatherDataSource(), AppRoute.PreferenceSettings,
             section = dataSourceSection,
         )
@@ -631,34 +625,13 @@ internal fun settingsSearchIndex(
     add(entry(about, AboutStr.privacyPolicy(), AppRoute.PrivacyPolicy))
     add(entry(about, AboutStr.specialThanks(), AppRoute.About))
 
-    // ── 捐赠支持 ──
-    add(entry(SettingsSearchGroup.Donate, SettingsStr.destAppreciate(), AppRoute.AppreciateAuthor))
-
     // ── 问题反馈 ──
     val feedback = SettingsSearchGroup.Feedback
     add(entry(feedback, SettingsStr.destCommunication(), AppRoute.Communication))
     add(
         entry(
-            feedback, AboutStr.joinGroup(), AppRoute.Communication,
-            summary = AboutStr.joinGroupSummary(), section = AboutStr.contactUs(),
-        )
-    )
-    add(
-        entry(
-            feedback, AboutStr.joinChannel(), AppRoute.Communication,
-            summary = AboutStr.joinChannelSummary(), section = AboutStr.contactUs(),
-        )
-    )
-    add(
-        entry(
-            feedback, AboutStr.feedbackForm(), AppRoute.Feedback,
-            summary = AboutStr.feedbackFormSummary(), section = AboutStr.feedbackSuggestions(),
-        )
-    )
-    add(
-        entry(
             feedback, AboutStr.feedbackOnGitHub(), AppRoute.Communication,
-            section = AboutStr.feedbackSuggestions(),
+            summary = AboutStr.githubIssuesSummary(), section = AboutStr.feedbackSuggestions(),
         )
     )
     add(
@@ -667,7 +640,6 @@ internal fun settingsSearchIndex(
             section = AboutStr.featureProgress(),
         )
     )
-    add(entry(feedback, FeedbackStr.historyTitle(), AppRoute.FeedbackHistory))
 }
 
 /**

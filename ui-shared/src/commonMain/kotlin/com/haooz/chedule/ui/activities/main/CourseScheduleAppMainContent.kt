@@ -1880,15 +1880,7 @@ internal fun CourseScheduleAppMainContent(
                             pasteRangeTarget = null
                         },
                     )
-                    // 节点常驻组合树、仅 show 控显隐，退出动画才能播完；notice 在 Scaffold 之外声明，供采样层先读
-                    LaunchedEffect(privacyConsented) {
-                        // 未同意隐私政策前不触网
-                        if (!privacyConsented) return@LaunchedEffect
-                        val n = NoticeFetcher.fetch()
-                        if (n != null && NoticeFetcher.shouldShow(n)) {
-                            notice = n
-                        }
-                    }
+                    // China notice feed disabled for Thai & Global build.
                     OverlayDialog(
                         title = notice?.title,
                         summary = notice?.content?.ifBlank { null },

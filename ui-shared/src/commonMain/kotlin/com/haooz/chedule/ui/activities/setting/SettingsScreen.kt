@@ -777,14 +777,6 @@ fun SettingsScreen(
                                     openRoute(AppRoute.About)
                                 }
                             )
-                            SettingsEntryRow(
-                                title = SettingsStr.destAppreciate(),
-                                icon = { DonateIcon() },
-                                selected = selectedRoute == AppRoute.AppreciateAuthor,
-                                onClick = {
-                                    openRoute(AppRoute.AppreciateAuthor)
-                                }
-                            )
                         }
                     }
                 }

@@ -59,24 +59,18 @@ internal object UpdateChecker {
     // 需在 IO 线程调用。
     // stable: 正式通道，跳过 prerelease 与 beta 版本（含第4段版本号）
     // beta: 可检测正式版 + beta 版
-    fun checkForUpdate(context: Context, source: String = "gitee", channel: String = "stable"): Pair<Boolean, GiteeRelease?> {
+    fun checkForUpdate(context: Context, source: String = "github", channel: String = "stable"): Pair<Boolean, GiteeRelease?> {
         return try {
             val client = okhttp3.OkHttpClient.Builder()
                 .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
                 .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
                 .build()
 
-            val baseUrl = if (source == "github") {
-                "https://api.github.com/repos/HaoZai000/NexioSchedule/releases"
-            } else {
-                "https://gitee.com/api/v5/repos/com_haooz_account/hyper_schedule/releases"
-            }
+            val baseUrl = "https://api.github.com/repos/BallTH24/NexioSchedule/releases"
             val url = "$baseUrl?page=1&per_page=10&direction=desc&t=${System.currentTimeMillis()}"
-            val request = okhttp3.Request.Builder().url(url).apply {
-                if (source == "github") {
-                    header("Accept", "application/vnd.github.v3+json")
-                }
-            }.build()
+            val request = okhttp3.Request.Builder().url(url)
+                .header("Accept", "application/vnd.github.v3+json")
+                .build()
             val response = client.newCall(request).execute()
 
             if (!response.isSuccessful) {

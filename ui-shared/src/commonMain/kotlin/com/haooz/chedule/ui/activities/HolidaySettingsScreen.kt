@@ -1923,10 +1923,6 @@ private fun AnnualAddCard(
             onClick = onAddHoliday,
         )
         ArrowPreference(
-            title = HolidayStr.addWorkswap(),
-            onClick = onAddWorkswap,
-        )
-        ArrowPreference(
             title = L("添加考试周（暂停常规提醒）", "Add Exam Period (Pause Class Alerts)", th = "เพิ่มช่วงสอบ (กลางภาค / ปลายภาค)")(),
             summary = L("快速预设 5 天考试周，期间自动暂停常规上课提醒", "Preset a 5-day block that pauses regular class alerts", th = "ตั้งค่าช่วงสอบ 5 วัน เพื่อระงับการแจ้งเตือนคาบเรียนปกติอัตโนมัติ")(),
             onClick = onAddExamPeriod,

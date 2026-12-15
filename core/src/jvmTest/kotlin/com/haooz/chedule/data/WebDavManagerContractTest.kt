@@ -9,6 +9,7 @@ import com.haooz.chedule.data.backup.basicAuthHeader
 import com.haooz.chedule.data.backup.encodePathSegment
 import com.haooz.chedule.data.backup.normalizeRemotePath
 import com.haooz.chedule.data.backup.resolveWebDavDirUrl
+import com.haooz.chedule.data.platform.DisplayLang
 import com.haooz.chedule.data.platform.HttpResult
 import com.haooz.chedule.data.platform.HttpService
 import com.haooz.chedule.data.storage.AppStorage
@@ -20,6 +21,7 @@ import com.haooz.chedule.data.util.parseCompactStamp
 import com.haooz.chedule.data.util.parseJsonObject
 import java.text.SimpleDateFormat
 import java.util.Locale
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,9 +92,15 @@ class WebDavManagerContractTest {
     private lateinit var http: FakeHttp
     private lateinit var manager: WebDavManager
     private var holidayCallbackCount = 0
+    private var savedIsZh = false
+    private var savedTag = "en"
 
     @BeforeTest
     fun setUp() {
+        savedIsZh = DisplayLang.isZh
+        savedTag = DisplayLang.tag
+        DisplayLang.isZh = true
+        DisplayLang.tag = "zh-CN"
         store = InMemoryKeyValueStore()
         AppStorage.init { store }
         // 恢复直接写实体表，测试必须装一套内存行表
@@ -105,6 +113,12 @@ class WebDavManagerContractTest {
         manager.serverUrl = "https://dav.example.com/remote.php/dav"
         manager.username = "user"
         manager.password = "pass"
+    }
+
+    @AfterTest
+    fun tearDown() {
+        DisplayLang.isZh = savedIsZh
+        DisplayLang.tag = savedTag
     }
 
     // ── 认证头与配置 ─────────────────────────────

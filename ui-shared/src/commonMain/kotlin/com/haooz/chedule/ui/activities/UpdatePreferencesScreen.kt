@@ -46,10 +46,10 @@ fun UpdatePreferencesScreen(
 ) {
     val prefs = remember { AppStorage.store("update_settings") }
     var updateChannel by remember { mutableStateOf(prefs.getString("update_channel", "stable")) }
-    var downloadSource by remember { mutableStateOf(prefs.getString("download_source", "gitee")) }
+    var downloadSource by remember { mutableStateOf("github") }
     var autoCheckUpdate by remember { mutableStateOf(prefs.getBoolean("auto_check_update", true)) }
     var updateReminder by remember { mutableStateOf(prefs.getBoolean("update_reminder", true)) }
-    val effectiveDownloadSource = if (updateChannel == "beta") "gitee" else downloadSource
+    val effectiveDownloadSource = "github"
 
     /** 换通道：写盘 + 清掉上次查到的版本缓存（更新页下次进会重查）。 */
     fun setChannel(channel: String) {
@@ -124,16 +124,8 @@ fun UpdatePreferencesScreen(
                             val downloadSourceEntry = DropdownEntry(
                                 items = listOf(
                                     DropdownItem(
-                                        text = "Gitee",
-                                        selected = effectiveDownloadSource == "gitee",
-                                        onClick = {
-                                            downloadSource = "gitee"
-                                            prefs.edit { putString("download_source", "gitee") }
-                                        }
-                                    ),
-                                    DropdownItem(
                                         text = "GitHub",
-                                        selected = effectiveDownloadSource == "github",
+                                        selected = true,
                                         onClick = {
                                             downloadSource = "github"
                                             prefs.edit { putString("download_source", "github") }
@@ -143,13 +135,9 @@ fun UpdatePreferencesScreen(
                             )
                             OptionDropdownMenu(
                                 title = AboutStr.downloadSource(),
-                                summary = if (updateChannel == "beta") {
-                                    AboutStr.betaLockedGitee()
-                                } else {
-                                    AboutStr.downloadSourceSummary()
-                                },
+                                summary = "GitHub (BallTH24/NexioSchedule)",
                                 entry = downloadSourceEntry,
-                                enabled = updateChannel != "beta",
+                                enabled = true,
                                 collapseOnSelection = true,
                                 liquidGlassBackdrop = liquidGlassBackdrop,
                             )

@@ -39,7 +39,8 @@ object ClassroomLabel {
     const val KEY_OVERRIDES = "classroom_label_overrides"
 
     /** 内置楼名缩写表（长的在前，否则「第五教学楼」先被压成「第五教」）；只在前一字非汉字时替换。 */
-    val BUILDING_ABBREVIATIONS = listOf(
+    val BUILDING_ABBREVIATIONS: List<Pair<String, String>>
+        get() = listOf(
         "第一教学楼" to displayText("一教", "Bldg 1", "一教", "一教", "1号館", th = "อาคาร 1"),
         "第二教学楼" to displayText("二教", "Bldg 2", "二教", "二教", "2号館", th = "อาคาร 2"),
         "第三教学楼" to displayText("三教", "Bldg 3", "三教", "三教", "3号館", th = "อาคาร 3"),

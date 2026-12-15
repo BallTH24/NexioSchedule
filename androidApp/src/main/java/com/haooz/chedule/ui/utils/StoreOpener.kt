@@ -61,9 +61,9 @@ object StoreOpener {
         }
     }
 
-    /** 浏览器回退：应用宝网页版详情页，国内各品牌 ROM 均可打开。 */
+    /** Browser fallback: Google Play Store app details page for Global users. */
     private fun openFallback(context: Context, pkg: String): Boolean = try {
-        val url = "https://sj.qq.com/appdetail/$pkg"
+        val url = "https://play.google.com/store/apps/details?id=$pkg"
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         NexioLog.i(TAG, "opened browser fallback: $url")
         true

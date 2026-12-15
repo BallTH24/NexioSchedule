@@ -259,7 +259,6 @@ android {
 
 tasks.configureEach {
     when (name) {
-        "mergeReleaseAssets" -> dependsOn("downloadEduIndex")
         "preBuild" -> dependsOn(buildRustJniLibs)
     }
 }

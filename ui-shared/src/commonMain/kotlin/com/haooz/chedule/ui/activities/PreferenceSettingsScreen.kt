@@ -95,16 +95,10 @@ fun PreferenceSettingsScreen(
     showMonetColor: Boolean = true,
 ) {
 
-    val eduPrefs = remember { AppStorage.store("edu_import_prefs") }
-    var repoUrl by remember {
-        mutableStateOf(ScriptRepository.getRepoUrl())
-    }
-
     var holidaySource by remember { mutableStateOf(HolidayManager.holidaySource()) }
 
     val weatherPrefs = remember { AppStorage.store("weather_prefs") }
-    // 旧值 "caiyun"/"itboy" 不再有对应实现，Source.from 会回落到融合源
-    var weatherSource by remember { mutableStateOf(weatherPrefs.getString("weather_source", "fusion")) }
+    var weatherSource by remember { mutableStateOf(weatherPrefs.getString("weather_source", "openmeteo")) }
     // 天气定位摘要：有定位权限显示当前定位，否则回退显示上次定位
     val lastLocationName = weatherPrefs.getStringOrNull("last_location_name")
     val weatherHasPermission = hasLocationPermission()
@@ -557,52 +551,18 @@ fun PreferenceSettingsScreen(
                         insideMargin = PaddingValues(0.dp)
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            val repoEntry = DropdownEntry(
-                                items = listOf(
-                                    DropdownItem(
-                                        text = "Gitee",
-                                        selected = repoUrl == ScriptRepository.GITEE_REPO_URL,
-                                        onClick = {
-                                            repoUrl = ScriptRepository.GITEE_REPO_URL
-                                            eduPrefs.edit { putString("repo_url", repoUrl) }
-                                        }
-                                    ),
-                                    DropdownItem(
-                                        text = "GitHub",
-                                        selected = repoUrl == ScriptRepository.GITHUB_REPO_URL,
-                                        onClick = {
-                                            repoUrl = ScriptRepository.GITHUB_REPO_URL
-                                            eduPrefs.edit { putString("repo_url", repoUrl) }
-                                        }
-                                    ),
-                                )
-                            )
-
-                            OptionDropdownMenu(
-                                title = PreferenceStr.eduRepoSource(),
-                                summary = PreferenceStr.eduRepoSourceSummary(),
-                                entry = repoEntry,
-                                collapseOnSelection = true,
-                                liquidGlassBackdrop = liquidGlassBackdrop,
-                            )
-
                             val weatherSourceEntry = DropdownEntry(
                                 items = listOf(
-                                    "fusion" to WeatherStr.sourceFusion(),
-                                    "xiaomi" to WeatherStr.sourceXiaomi(),
-                                    "weathercn" to WeatherStr.sourceWeatherCn(),
-                                    "openmeteo" to WeatherStr.sourceOpenMeteo(),
-                                ).map { (key, label) ->
                                     DropdownItem(
-                                        text = label,
-                                        selected = weatherSource == key,
+                                        text = WeatherStr.sourceOpenMeteo(),
+                                        selected = true,
                                         onClick = {
-                                            weatherSource = key
-                                            weatherPrefs.edit { putString("weather_source", key) }
+                                            weatherSource = "openmeteo"
+                                            weatherPrefs.edit { putString("weather_source", "openmeteo") }
                                             onInvalidateWeatherCache()
                                         }
                                     )
-                                }
+                                )
                             )
 
                             OptionDropdownMenu(
@@ -616,26 +576,18 @@ fun PreferenceSettingsScreen(
                             val holidaySourceEntry = DropdownEntry(
                                 items = listOf(
                                     DropdownItem(
-                                        text = PreferenceStr.stateCouncil(),
-                                        selected = holidaySource == HolidayManager.SOURCE_HOLIDAY_CALENDAR,
-                                        onClick = {
-                                            holidaySource = HolidayManager.SOURCE_HOLIDAY_CALENDAR
-                                            HolidayManager.setHolidaySource(holidaySource)
-                                        }
-                                    ),
-                                    DropdownItem(
-                                        text = "APIHubs",
-                                        selected = holidaySource == HolidayManager.SOURCE_APIHUBS,
-                                        onClick = {
-                                            holidaySource = HolidayManager.SOURCE_APIHUBS
-                                            HolidayManager.setHolidaySource(holidaySource)
-                                        }
-                                    ),
-                                    DropdownItem(
                                         text = L("泰国节假日 (Thai)", "Thai Holidays", th = "วันหยุดไทย (Thai)")(),
                                         selected = holidaySource == HolidayManager.SOURCE_THAI_CALENDAR,
                                         onClick = {
                                             holidaySource = HolidayManager.SOURCE_THAI_CALENDAR
+                                            HolidayManager.setHolidaySource(holidaySource)
+                                        }
+                                    ),
+                                    DropdownItem(
+                                        text = L("国际节假日 (Global)", "Global Public Holidays (US/Intl)", th = "วันหยุดสากล (Global)")(),
+                                        selected = holidaySource == HolidayManager.SOURCE_GLOBAL_CALENDAR,
+                                        onClick = {
+                                            holidaySource = HolidayManager.SOURCE_GLOBAL_CALENDAR
                                             HolidayManager.setHolidaySource(holidaySource)
                                         }
                                     ),

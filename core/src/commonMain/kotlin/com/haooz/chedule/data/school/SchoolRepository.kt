@@ -106,24 +106,12 @@ class SchoolRepository {
         }.sortedBy { it.initial.uppercase() + it.name }
     }
 
-    /** Returns upstream schools merged with offline-capable Thai SGS & Reg presets for UI pickers. */
-    fun getSchoolsWithThaiPresets(): List<SchoolData> {
-        val upstream = loadIndex()?.schools.orEmpty()
-        val combined = mergeIndexes(SchoolIndexData(schools = upstream), SchoolIndexData(schools = ThaiEduPresets.schools))
-            ?.schools.orEmpty()
-        return combined.filter { school ->
-            school.adapters.any { adapter ->
-                adapter.category in listOf(
-                    AdapterData.CATEGORY_BACHELOR,
-                    AdapterData.CATEGORY_POSTGRADUATE,
-                    AdapterData.CATEGORY_GENERAL_TOOL
-                )
-            }
-        }.sortedBy { it.initial.uppercase() + it.name }
-    }
+    /** Returns built-in Thai & Global school/university presets without Chinese mainland schools. */
+    fun getSchoolsWithThaiPresets(): List<SchoolData> =
+        ThaiEduPresets.schools.sortedBy { it.initial.uppercase() + it.name }
 
     fun getSchoolByIdWithThaiPresets(id: String): SchoolData? =
-        getSchoolById(id) ?: ThaiEduPresets.schools.find { it.id == id }
+        ThaiEduPresets.schools.find { it.id == id }
 
     fun getAdaptersForSchool(schoolId: String, category: Int): List<AdapterData> {
         val index = loadIndex() ?: return emptyList()

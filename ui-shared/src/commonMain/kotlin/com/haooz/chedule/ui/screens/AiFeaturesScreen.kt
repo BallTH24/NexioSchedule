@@ -87,30 +87,15 @@ fun AiFeaturesScreen(
     val theme = NexioTheme.colorScheme
 
     val http = remember { createHttpService(HttpTimeouts(connectSeconds = 10, readSeconds = 20)) }
-    var capabilities by remember { mutableStateOf<AiCapabilities?>(null) }
-    var quotaError by remember { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var reloadKey by remember { mutableIntStateOf(0) }
-
-    LaunchedEffect(reloadKey) {
-        loading = true
-        quotaError = null
-        val result = runCatching { AiClient(http).capabilities() }
-            .getOrElse { AiResult.Error(it.message ?: AiStr.quotaUnavailable()) }
-        when (result) {
-            is AiResult.Ok -> capabilities = result.value
-            is AiResult.Error -> quotaError = result.message
-        }
-        loading = false
-    }
 
     val stored = remember { AiByokStore.load() }
-    var provider by remember { mutableStateOf(stored.provider) }
+    val initialPreset = if (AiProviders.isFree(stored.provider)) AiProviders.presets.first() else AiProviders.byId(stored.provider)
+    var provider by remember { mutableStateOf(initialPreset.id) }
     val providerPreset = AiProviders.byId(provider)
-    val isFreeProvider = AiProviders.isFree(provider)
+    val isFreeProvider = false
     val isCustomProvider = AiProviders.isCustom(provider)
-    var baseUrl by remember { mutableStateOf(stored.baseUrl) }
-    var model by remember { mutableStateOf(stored.model) }
+    var baseUrl by remember { mutableStateOf(stored.baseUrl.ifBlank { initialPreset.baseUrl }) }
+    var model by remember { mutableStateOf(stored.model.ifBlank { initialPreset.defaultModel }) }
     var modelCustom by remember {
         mutableStateOf(
             stored.model.isNotBlank() &&
@@ -197,68 +182,6 @@ fun AiFeaturesScreen(
             }
 
             Spacer(modifier = Modifier.height(SECTION_GAP))
-            SmallTitle(text = AiStr.freeQuota())
-            Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    val quota = capabilities?.quota
-                    when {
-                        loading -> Text(
-                            text = AiStr.quotaLoading(),
-                            style = NexioTheme.textStyles.body2,
-                            fontSize = 14.sp,
-                            color = theme.onSurfaceVariantSummary,
-                        )
-
-                        quota != null -> {
-                            QuotaLine(
-                                label = AiStr.quotaShrink(),
-                                used = quota.shrinkUsed,
-                                limit = quota.shrinkLimit,
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                            QuotaLine(
-                                label = AiStr.quotaAgent(),
-                                used = quota.agentUsed,
-                                limit = quota.agentLimit,
-                            )
-                        }
-
-                        else -> Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = if (quotaError != null) AiStr.quotaUnavailable() else AiStr.serverDisabled(),
-                                style = NexioTheme.textStyles.body1,
-                                fontSize = 14.sp,
-                                color = theme.onSurface,
-                            )
-                            quotaError?.let { message ->
-                                Text(
-                                    text = message,
-                                    style = NexioTheme.textStyles.footnote2,
-                                    fontSize = 14.sp,
-                                    color = theme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
-                            FlatTextButton(
-                                text = AiStr.retry(),
-                                onClick = { reloadKey++ },
-                                modifier = Modifier
-                                    .padding(top = 8.dp)
-                                    .align(Alignment.Start),
-                            )
-                        }
-                    }
-                    Text(
-                        text = AiStr.quotaNote(),
-                        style = NexioTheme.textStyles.footnote2,
-                        fontSize = 14.sp,
-                        color = theme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(top = 14.dp),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(SECTION_GAP))
             SmallTitle(text = AiStr.byokSection())
             Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -301,11 +224,8 @@ fun AiFeaturesScreen(
 
                     // 免费额度与自填配置互斥：切换服务商时高度做展开/收起动画
                     CardExpand(visible = isFreeProvider) {
-                        // 显示名在服务端预设里填，没填就退回模型 ID
-                        val serverModel = capabilities?.modelDisplay?.takeIf { it.isNotBlank() }
-                            ?: capabilities?.model.orEmpty()
                         Text(
-                            text = AiStr.providerFreeModel(serverModel),
+                            text = AiStr.providerFreeModel(""),
                             fontSize = 14.sp,
                             color = theme.onSurfaceVariantSummary,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),

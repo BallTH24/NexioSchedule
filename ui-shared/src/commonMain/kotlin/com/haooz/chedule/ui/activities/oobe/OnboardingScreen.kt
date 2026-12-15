@@ -1185,12 +1185,8 @@ private fun LanguageCard(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        LanguageCardItem(LanguagePref.ZH, OnboardingStr.chinese, hidden, onSelect, onBounds)
-        LanguageCardItem(LanguagePref.ZH_TW, OnboardingStr.chineseTraditionalTw, hidden, onSelect, onBounds)
-        LanguageCardItem(LanguagePref.ZH_HK, OnboardingStr.chineseTraditionalHk, hidden, onSelect, onBounds)
-        LanguageCardItem(LanguagePref.JA, OnboardingStr.japanese, hidden, onSelect, onBounds)
-        LanguageCardItem(LanguagePref.EN, OnboardingStr.english, hidden, onSelect, onBounds)
         LanguageCardItem(LanguagePref.TH, OnboardingStr.thai, hidden, onSelect, onBounds)
+        LanguageCardItem(LanguagePref.EN, OnboardingStr.english, hidden, onSelect, onBounds)
     }
 }
 

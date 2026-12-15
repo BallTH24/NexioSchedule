@@ -215,13 +215,8 @@ class MainActivity : ComponentActivity() {
             CourseScheduleTheme {
                 // 隐私同意由首启引导接管，这里只观察状态。
                 val privacyAgreed by PrivacyConsent.consented.collectAsState()
-                // 仅在同意隐私政策后上报设备信息，首次在引导里同意也会触发。
-                LaunchedEffect(privacyAgreed) {
-                    if (privacyAgreed) {
-                        StatsReporter.reportActive()
-                        StatsReporter.reportInstallOnce()
-                    }
-                }
+                // Disabled China stats telemetry pings for Thai & Global build.
+                val _privacyAgreed = privacyAgreed
                 val router = rememberAppRouter()
                 // 主界面常驻底座的首层转场进度；栈恢复成非空时从 1 起步，避免白播进入动画。
                 val mainTransition = rememberNavTransitionState(

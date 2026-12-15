@@ -6,11 +6,11 @@ import kotlin.concurrent.Volatile
 object DisplayLang {
     /** 兼容旧调用：是否中文系界面（简中/台繁/港繁）。 */
     @Volatile
-    var isZh: Boolean = true
+    var isZh: Boolean = false
 
     /** BCP-47 风格标签：zh-CN / zh-TW / zh-HK / ja / en / th。 */
     @Volatile
-    var tag: String = "zh-CN"
+    var tag: String = "en"
 }
 
 /**
