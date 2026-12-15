@@ -8,13 +8,13 @@ package com.haooz.chedule.i18n
 object NoteStr {
 
     /** 卡片底部没备注时的入口 */
-    val addNote = L("添加备注", "Add note", "新增備註", "添加備註", "メモを追加", th = "เพิ่มบันทึกย่อ")
+    val addNote = L("添加备注", "Add note", "新增備註", "添加備註", "メモを追加")
 
     /** 有备注时的前缀标签 */
-    val noteLabel = L("备注", "Note", "備註", "備註", "メモ", th = "บันทึกย่อ")
+    val noteLabel = L("备注", "Note", "備註", "備註", "メモ")
 
-    val notePlaceholder = L("临时通知、要带的东西…", "Notice, things to bring…", "臨時通知、要帶的東西…", "臨時通知、要帶的東西…", "臨時連絡、持っていくもの…", th = "ประกาศชั่วคราว สิ่งที่ต้องเตรียมไป…")
+    val notePlaceholder = L("临时通知、要带的东西…", "Notice, things to bring…", "臨時通知、要帶的東西…", "臨時通知、要帶的東西…", "臨時連絡、持っていくもの…")
 
     /** 备注输入框右侧徽标：这条备注只写当前这一周 */
-    val scopeThisWeek = L("仅第%d周", "Week%d only", "僅第%d週", "僅第%d週", "第%d週のみ", th = "เฉพาะสัปดาห์ที่ %d")
+    val scopeThisWeek = L("仅第%d周", "Week%d only", "僅第%d週", "僅第%d週", "第%d週のみ")
 }

@@ -1,7 +1,11 @@
 package com.haooz.chedule.i18n
 
+import com.haooz.chedule.i18n.th.ThaiCatalog
+
 /**
- * 五语言字符串：在原来的中英原文旁边直接写繁台、繁港、日文，随 [AppLanguage] 切换取值。
+ * 多语言字符串：在原来的中英原文旁边直接写繁台、繁港、日文，随 [AppLanguage] 切换取值。
+ * 泰语翻译优先取显式传入的 [explicitTh]，未传时自动从独立的 [ThaiCatalog] 覆盖层查表，
+ * 以便上游 `*Str.kt` 保持原貌、减少合并冲突。
  * 组合内读取跟踪快照状态，语言切换自动重组；非 Composable 上下文按调用时刻取值。
  * 占位符按顺序替换 %s/%d，支持 %1$s 位置索引与 %% 转义；[enSingular] 非空时英文按第一个数字参数取单复数。
  */
@@ -12,12 +16,14 @@ class L10n(
     private val zhHk: String = zh,
     private val ja: String = en,
     private val enSingular: String? = null,
-    private val th: String = en,
+    private val explicitTh: String? = null,
 ) {
+    private val resolvedTh: String
+        get() = explicitTh ?: ThaiCatalog.lookup(zh, en) ?: en
 
     /** 值是否为本条目的某一语言原文（默认名匹配等基础设施用）。 */
     internal fun matchesRaw(text: String): Boolean =
-        text == zh || text == en || text == zhTw || text == zhHk || text == ja || text == th ||
+        text == zh || text == en || text == zhTw || text == zhHk || text == ja || text == resolvedTh ||
             (enSingular != null && text == enSingular)
 
     /** 指定语言取原文：轮播/预览需要在同一屏同时展示中英文时用。 */
@@ -66,7 +72,7 @@ class L10n(
         AppLang.ZH_TW -> zhTw
         AppLang.ZH_HK -> zhHk
         AppLang.JA -> ja
-        AppLang.TH -> th
+        AppLang.TH -> resolvedTh
         AppLang.EN -> {
             if (enSingular != null) {
                 val count = args.firstOrNull { it is Number } as? Number
@@ -77,15 +83,15 @@ class L10n(
     }
 }
 
-/** 创建五语言字符串，见 [L10n]。 */
+/** 创建多语言字符串，见 [L10n]。 */
 fun L(
     zh: String,
     en: String,
     zhTw: String = zh,
     zhHk: String = zh,
     ja: String = en,
-    th: String = en,
-): L10n = L10n(zh, en, zhTw, zhHk, ja, th = th)
+    th: String? = null,
+): L10n = L10n(zh, en, zhTw, zhHk, ja, explicitTh = th)
 
 /** 英文按数量取单/复数：[enOne] 用于 1，[enOther] 用于其余（含 0）。 */
 fun Lp(
@@ -95,8 +101,8 @@ fun Lp(
     zhTw: String = zh,
     zhHk: String = zh,
     ja: String = enOther,
-    th: String = enOther,
-): L10n = L10n(zh, enOther, zhTw, zhHk, ja, enOne, th = th)
+    th: String? = null,
+): L10n = L10n(zh, enOther, zhTw, zhHk, ja, enOne, explicitTh = th)
 
 /**
  * 存储的默认名称 → 显示文本：值与 [defaults] 中任一默认名的原文/译文一致
