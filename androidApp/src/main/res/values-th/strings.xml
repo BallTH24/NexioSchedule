@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ตารางเรียน Nexio</string>
+    <string name="app_name">Nexio Schedule</string>
     <string name="import_schedule">นำเข้าตารางเรียน</string>
     <string name="widget_course_reminder">แจ้งเตือนคาบเรียน</string>
     <string name="widget_today_tomorrow">วันนี้และพรุ่งนี้</string>
