@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.IBinder
 import android.os.SystemClock
+import com.haooz.chedule.BuildConfig
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.i18n.AndroidMiscStr
 import java.io.File
@@ -192,7 +193,7 @@ object ShizukuManager {
             bindLatch = CountDownLatch(1)
 
             val args = Shizuku.UserServiceArgs(
-                ComponentName("com.haooz.chedule", PrivilegedServiceImpl::class.java.name)
+                ComponentName(BuildConfig.APPLICATION_ID, PrivilegedServiceImpl::class.java.name)
             )
                 .daemon(false)
                 .processNameSuffix("privileged")

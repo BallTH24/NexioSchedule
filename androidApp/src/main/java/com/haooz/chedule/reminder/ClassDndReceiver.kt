@@ -4,6 +4,7 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.haooz.chedule.BuildConfig
 import com.haooz.chedule.data.platform.NexioLog
 import kotlin.concurrent.thread
 
@@ -13,8 +14,8 @@ class ClassDndReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "ClassDndReceiver"
 
-        const val ACTION_CLASS_START = "com.haooz.chedule.ACTION_CLASS_DND_START"
-        const val ACTION_CLASS_END = "com.haooz.chedule.ACTION_CLASS_DND_END"
+        const val ACTION_CLASS_START = "${BuildConfig.APPLICATION_ID}.ACTION_CLASS_DND_START"
+        const val ACTION_CLASS_END = "${BuildConfig.APPLICATION_ID}.ACTION_CLASS_DND_END"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -41,7 +42,7 @@ class ClassDndToggleReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "ClassDndToggleReceiver"
-        const val ACTION_TOGGLE = "com.haooz.chedule.ACTION_CLASS_DND_TOGGLE"
+        const val ACTION_TOGGLE = "${BuildConfig.APPLICATION_ID}.ACTION_CLASS_DND_TOGGLE"
     }
 
     override fun onReceive(context: Context, intent: Intent) {

@@ -157,7 +157,7 @@
             android:exported="true"
             tools:ignore="ExportedReceiver">
             <intent-filter>
-                <action android:name="com.haooz.chedule.ACTION_ISLAND_EXPAND" />
+                <action android:name="${applicationId}.ACTION_ISLAND_EXPAND" />
             </intent-filter>
         </receiver>
 
@@ -178,8 +178,8 @@
             android:name=".reminder.ClassDndReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.haooz.chedule.ACTION_CLASS_DND_START" />
-                <action android:name="com.haooz.chedule.ACTION_CLASS_DND_END" />
+                <action android:name="${applicationId}.ACTION_CLASS_DND_START" />
+                <action android:name="${applicationId}.ACTION_CLASS_DND_END" />
             </intent-filter>
         </receiver>
 
@@ -189,7 +189,7 @@
             android:exported="true"
             tools:ignore="ExportedReceiver">
             <intent-filter>
-                <action android:name="com.haooz.chedule.ACTION_CLASS_DND_TOGGLE" />
+                <action android:name="${applicationId}.ACTION_CLASS_DND_TOGGLE" />
             </intent-filter>
         </receiver>
 

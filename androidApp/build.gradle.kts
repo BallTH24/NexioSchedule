@@ -33,11 +33,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.haooz.chedule"
+        applicationId = "com.haooz.chedule.th"
         minSdk = 26
         targetSdk = 37
         versionCode = 203
-        versionName = "2.0.3-1212"
+        versionName = "2.0.3-th"
 
         ndk {
             abiFilters += "arm64-v8a"

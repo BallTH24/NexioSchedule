@@ -8,6 +8,7 @@ import android.database.MatrixCursor
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
+import com.haooz.chedule.BuildConfig
 import com.haooz.chedule.data.model.Course
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.repo.CourseRepository
@@ -96,9 +97,9 @@ class TodayCoursesProvider : ContentProvider() {
             "Unsupported URI: $uri"
         }
         return if (match == DISPLAY_STATE) {
-            "vnd.android.cursor.dir/vnd.com.haooz.chedule.course.state"
+            "vnd.android.cursor.dir/vnd.${BuildConfig.APPLICATION_ID}.course.state"
         } else {
-            "vnd.android.cursor.dir/vnd.com.haooz.chedule.course"
+            "vnd.android.cursor.dir/vnd.${BuildConfig.APPLICATION_ID}.course"
         }
     }
 
@@ -308,7 +309,7 @@ val subText = when {
     )
 
     companion object {
-        const val AUTHORITY = "com.haooz.chedule.courses"
+        const val AUTHORITY = "${BuildConfig.APPLICATION_ID}.courses"
         // sx=1 设计基准字号，用于 App 端测量截断
         const val NAME_TEXT_SIZE = 14f
         const val SUB_TEXT_SIZE = 12f

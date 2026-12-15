@@ -5,13 +5,14 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.haooz.chedule.BuildConfig
 import com.haooz.chedule.widget.WidgetUpdateCache
 import kotlin.concurrent.thread
 
 class WidgetRefreshReceiver : BroadcastReceiver() {
 
     companion object {
-        const val ACTION_REFRESH_WIDGET = "com.haooz.chedule.ACTION_REFRESH_WIDGET"
+        const val ACTION_REFRESH_WIDGET = "${BuildConfig.APPLICATION_ID}.ACTION_REFRESH_WIDGET"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
