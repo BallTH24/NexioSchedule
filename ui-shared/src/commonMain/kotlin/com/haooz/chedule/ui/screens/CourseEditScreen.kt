@@ -936,16 +936,19 @@ private fun CourseGroupCard(
                         text = CourseEditStr.location(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NexioTheme.colorScheme.onSurface
+                        color = NexioTheme.colorScheme.onSurface,
+                        maxLines = 1
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = course.classroom.ifBlank { CommonStr.notSet() },
-                        modifier = Modifier.fillMaxWidth(0.8f),
+                        modifier = Modifier.weight(1f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                        textAlign = TextAlign.End
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -965,16 +968,19 @@ private fun CourseGroupCard(
                         text = CourseEditStr.teacher(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NexioTheme.colorScheme.onSurface
+                        color = NexioTheme.colorScheme.onSurface,
+                        maxLines = 1
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = course.teacher.ifBlank { CommonStr.notSet() },
-                        modifier = Modifier.fillMaxWidth(0.8f),
+                        modifier = Modifier.weight(1f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                        textAlign = TextAlign.End
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -991,12 +997,13 @@ private fun CourseGroupCard(
                             text = NoteStr.noteLabel(),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
-                            color = NexioTheme.colorScheme.onSurface
+                            color = NexioTheme.colorScheme.onSurface,
+                            maxLines = 1
                         )
-                        Spacer(modifier = Modifier.weight(1f))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = noteText,
-                            modifier = Modifier.fillMaxWidth(0.8f),
+                            modifier = Modifier.weight(1f),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
                             color = NexioTheme.colorScheme.primary,
@@ -1019,16 +1026,19 @@ private fun CourseGroupCard(
                         text = CourseEditStr.classTime(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NexioTheme.colorScheme.onSurface
+                        color = NexioTheme.colorScheme.onSurface,
+                        maxLines = 1
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = if (course.dayOfWeek > 0) "${dayLabels[course.dayOfWeek]} $sectionText" else sectionText,
-                        modifier = Modifier.fillMaxWidth(0.8f),
+                        modifier = Modifier.weight(1f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                        textAlign = TextAlign.End
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1043,16 +1053,19 @@ private fun CourseGroupCard(
                         text = CourseEditStr.classWeeks(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NexioTheme.colorScheme.onSurface
+                        color = NexioTheme.colorScheme.onSurface,
+                        maxLines = 1
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = weekText,
-                        modifier = Modifier.fillMaxWidth(0.8f),
+                        modifier = Modifier.weight(1f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                        textAlign = TextAlign.End
+                        textAlign = TextAlign.End,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

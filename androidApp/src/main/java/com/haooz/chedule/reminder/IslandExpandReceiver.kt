@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.haooz.chedule.data.platform.NexioLog
+import com.haooz.chedule.i18n.AndroidNotifStr
 /**
  * 超级岛展开态触发器：倒计时结束后发广播触发展开态弹出。
  */
@@ -45,7 +46,7 @@ class IslandExpandReceiver : BroadcastReceiver() {
             return
         }
 
-        val courseName = intent.getStringExtra(EXTRA_COURSE_NAME) ?: "课程"
+        val courseName = intent.getStringExtra(EXTRA_COURSE_NAME) ?: AndroidNotifStr.defaultCourseName()
         val classroom = intent.getStringExtra(EXTRA_CLASSROOM) ?: ""
         val section = intent.getStringExtra(EXTRA_SECTION) ?: ""
         val startTime = intent.getStringExtra(EXTRA_START_TIME) ?: ""

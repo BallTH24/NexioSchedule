@@ -7,8 +7,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,16 +40,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,7 +50,6 @@ import androidx.compose.ui.zIndex
 import com.haooz.chedule.i18n.CampusStr
 import com.haooz.chedule.ui.activities.campus.CampusScreen
 import com.haooz.chedule.ui.activities.campus.CampusService
-import com.haooz.chedule.ui.components.PageSwitchState
 import com.haooz.chedule.ui.components.text.material.Text
 import com.haooz.chedule.ui.theme.AppNexioTheme
 import com.haooz.chedule.ui.theme.AppThemeColors
@@ -165,65 +155,6 @@ internal class CampusPullState : NestedScrollConnection {
             if (entering && value >= 1f && phase == CampusPhase.Entering) phase = CampusPhase.Campus
         }
         if (!entering) phase = CampusPhase.Home
-    }
-}
-
-// settleJob 完成不会写快照；按下时直接读实时状态，避免沿用翻页动画中的缓存值。
-private fun PageSwitchState.isAtRest() = !dragging && settleJob?.isActive != true &&
-    !position.isRunning && abs(offsetFraction) <= 0.001f
-
-private fun CourseScheduleAppState.canPullCampus(page: Int): Boolean {
-    if (page != selectedTab || page != mainTabPosition.currentPage || isShiftMode ||
-        tabletTabTransitionActive || router.hasOverlay || settingsMorphActive ||
-        showShiftLoading || shiftLoadingActive || showCustomizePage || isWindowCutoutActive ||
-        isCustomizeExiting || customizeCoverActive || snapshotCoverBitmap != null ||
-        showSwitchSchedule || switchPreparingLayer || switchAnimRunning || switchOverlayActive ||
-        expandedCardRequest != null || isDraggingCard || floatingCardVisible || isFloatingCardDragging ||
-        shortcutMenuVisible || shortcutMenuCourse != null || emptyCellMenuTarget != null ||
-        showMorePopup || showTodayMorePopup || morePopupFraction.value > 0f || todayMorePopupFraction.value > 0f
-    ) return false
-    if (useVerticalMainPager) {
-        if (mainTabPosition.isAnimating || abs(mainTabPosition.offsetFraction) > 0.001f) return false
-    } else if (!mainTabSwitchState.isAtRest()) return false
-    return (if (page == 0) todayPageState else weekPageState).isAtRest()
-}
-
-@Composable
-internal fun Modifier.campusPull(state: CourseScheduleAppState, page: Int): Modifier {
-    val pull = state.campusPull
-    val openLabel = CampusStr.open()
-    return this.nestedScroll(pull).semantics {
-        customActions = listOf(CustomAccessibilityAction(openLabel) { state.canPullCampus(page) && pull.open() })
-    }.pointerInput(state, page) {
-        // 观察指针但不抢事件：区分真实松手、系统取消和滚轮；位移只由嵌套滚动提供。
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (down.isConsumed || pull.phase != CampusPhase.Home || !state.canPullCampus(page)) {
-                return@awaitEachGesture
-            }
-            var motion = Offset.Zero
-            var vertical = false
-            var released = false
-            try {
-                while (true) {
-                    val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
-                    if (change.id != down.id || change.isConsumed || !state.canPullCampus(page)) break
-                    if (!change.pressed) {
-                        released = change.changedToUp()
-                        break
-                    }
-                    if (!vertical) {
-                        motion += change.position - change.previousPosition
-                        if (motion.getDistance() < viewConfiguration.touchSlop) continue
-                        if (abs(motion.x) >= abs(motion.y)) break
-                        vertical = true
-                        pull.begin(size.height.toFloat(), 168.dp.toPx())
-                    }
-                }
-            } finally {
-                if (vertical) pull.finish(released)
-            }
-        }
     }
 }
 

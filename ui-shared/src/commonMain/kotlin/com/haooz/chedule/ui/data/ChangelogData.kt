@@ -11,6 +11,17 @@ data class ChangelogEntry(
 )
 val changelogData = listOf(
     ChangelogEntry(
+        version = "v2.1.1-th",
+        date = "2026-12-18",
+        changes = listOf(
+            L("清理界面残留中文文本：天气简述、指南针风向、课表周次/节数统计、超级岛「คาบ %s」与默认空课表名称（TH/EN）", "Cleaned up remaining Chinese UI strings: compact weather labels, compass wind directions, schedule week/period totals, Super Island period labels, and empty schedule defaults", "清理介面殘留中文文字：天氣簡述、指南針風向、課表週次／節數統計、超級島「คาบ %s」與預設空課表名稱（TH/EN）", "清理界面殘留中文文字：天氣簡述、指南針風向、課表週次／節數統計、超級島「คาบ %s」與預設空課表名稱（TH/EN）", "画面上の中国語残存テキストを整理：天気要約・風向・週数/時限数集計・Super Island 表記・空時間割デフォルト名を多言語化", th = "ล้างภาษาจีนตกค้างทั้งหมด: สภาพอากาศแบบย่อ ทิศลมเข็มทิศ สรุปสัปดาห์/คาบเรียน แจ้งเตือน Super Island (`คาบ %s`) และชื่อตารางเรียนว่างเริ่มต้น"),
+            L("更新隐私政策文案以符合本地存储优先架构，并同步 Open-Meteo、Nager.Date、GitHub Releases 与包名 com.haooz.chedule.th；同时整理「关于」页原作者展示与 Developer Instagram", "Updated the Privacy Policy for the local-first Thai & Global build (Open-Meteo weather, Nager.Date holidays, GitHub Releases updates, package com.haooz.chedule.th) and unified original author credits in About", "更新隱私權政策文案以符合本地儲存優先架構，並同步 Open-Meteo、Nager.Date、GitHub Releases 與套件名稱 com.haooz.chedule.th；同時整理「關於」頁原作者顯示", "更新私隱政策文案以符合本地存儲優先架構，並同步 Open-Meteo、Nager.Date、GitHub Releases 與包名 com.haooz.chedule.th；同時整理「關於」頁原作者顯示", "プライバシーポリシーをローカルファースト構成（Open-Meteo・Nager.Date・GitHub Releases・パッケージ名 com.haooz.chedule.th）に合わせて更新し、アプリ情報ページのクレジット表記を整理", th = "อัปเดตนโยบายความเป็นส่วนตัวให้ตรงเวอร์ชัน Local-first (Open-Meteo, Nager.Date, GitHub Releases, แพ็กเกจ com.haooz.chedule.th) พร้อมรวมเครดิตผู้พัฒนาต้นฉบับในหน้าเกี่ยวกับแอป"),
+            L("优化 UI 与默认体验：修复「上课周次」换行排布、浅色模式协议按钮对比度、7 天预报与日出日落截断、桌面小组件 HH:mm 宽度；时间轴空课卡支持折叠记忆；语言顺序将 English 置于 ไทย 之前；默认首页调整为课程表并优化默认作息时间", "UI/UX & defaults polish: horizontal Weeks selector layout, sharper Light Mode Terms button contrast, untruncated 7-day forecast & sunrise/sunset labels, wider widget HH:mm column, collapsible Timeline empty card, English placed before Thai in language pickers, Timetable as default homepage, and updated default time slots", "最佳化 UI 與預設體驗：修復「上課週次」換行排列、淺色模式協議按鈕對比度、7 天預報與日出日落截斷、桌面小工具 HH:mm 寬度；時間軸空課卡支援收合記憶；語言順序將 English 置於 ไทย 之前；預設首頁調整為課程表並最佳化預設作息時間", "優化 UI 與預設體驗：修復「上課週次」換行排列、淺色模式協議按鈕對比度、7 天預報與日出日落截斷、桌面小工具 HH:mm 寬度；時間軸空課卡支援摺疊記憶；語言順序將 English 置於 ไทย 之前；預設首頁調整為課程表並優化預設作息時間", "UI/UX と初期設定を改善：受講週選択の横並び配置、ライトモード規約ボタンの視認性、週間予報・日の出/日の入りやウィジェット時刻の文字切れ解消、タイムライン空カードの折りたたみ保存、言語選択で English を ไทย より先に配置、時間割を初期ホームに設定", th = "ปรับปรุง UI/UX และค่าเริ่มต้น: แก้ `สัปดาห์ที่เรียน` เรียงแนวนอน, เพิ่ม Contrast ปุ่มข้อตกลงโหมดสว่าง, แก้คำขาดในพยากรณ์ 7 วัน/พระอาทิตย์/เวลาวิดเจ็ต HH:mm, การ์ดไม่มีเรียนย่อ-ขยายได้ในมุมมองไทม์ไลน์, เรียง English ขึ้นก่อน ไทย, ตั้งหน้าแรกเป็น `ตารางเรียน` และปรับช่วงเวลาคาบเริ่มต้น"),
+            L("移除「校园生活」下拉入口，同时保留今日页与课程表共用的考试日程功能", "Removed the Campus Life pull-down entry while keeping shared exam schedule features across Today and Timetable", "移除「校園生活」下拉入口，同時保留今日頁與課程表共用的考試日程功能", "移除「校園生活」下拉入口，同時保留今日頁與課程表共用的考試日程功能", "ホーム画面の下引き「キャンパスライフ」導線を削除し、共有されている試験予定機能は維持", th = "ถอดทางเข้าหน้า \"ชีวิตในรั้วมหาวิทยาลัย\" (ท่าทางปัดลงจากหน้าหลัก) โดยยังคงฟีเจอร์ตารางสอบที่ใช้ร่วมกันไว้ครบ"),
+            L("深度优化液态玻璃与天气页 120Hz 渲染性能：维持默认液态玻璃质感，1024×1024 离屏缓存由 368 降至 0–2 枚，天气页与多页切换 0% 掉帧、今日页降至 0.33% 掉帧", "Tuned Liquid Glass and Weather 120Hz rendering: kept Liquid Glass enabled by default, reduced 1024x1024 Scratch RenderTargets from 368 down to 0–2, achieving 0% jank on Weather & navigation and 0.33% jank on Today", "深度最佳化液態玻璃與天氣頁 120Hz 繪製效能：維持預設液態玻璃質感，1024×1024 離屏快取由 368 降至 0–2 枚，天氣頁與多頁切換 0% 掉幀、今日頁降至 0.33% 掉幀", "深度優化液態玻璃與天氣頁 120Hz 繪製效能：維持預設液態玻璃質感，1024×1024 離屏緩存由 368 降至 0–2 枚，天氣頁與多頁切換 0% 掉幀、今日頁降至 0.33% 掉幀", "Liquid Glass と天気画面の 120Hz 描画を最適化：標準の Liquid Glass を維持したまま 1024×1024 オフスクリーンを 368 から 0〜2 に削減し、天気・画面遷移 0% ジャンク、今日画面 0.33% ジャンクを達成", th = "จูนประสิทธิภาพ Liquid Glass และหน้าสภาพอากาศบนจอ 120Hz โดยคงกระจกเหลวเป็นค่าเริ่มต้น ลด Scratch RenderTarget 1024x1024 จาก 368 เหลือ 0–2 ชิ้น หน้าสภาพอากาศและสลับหลายหน้า 0% jank และหน้าวันนี้เหลือ 0.33% jank"),
+        )
+    ),
+    ChangelogEntry(
         version = "v2.1.0-th",
         date = "2026-12-15",
         changes = listOf(
@@ -753,7 +764,7 @@ val changelogData = listOf(
         version = "v1.1.0-0704",
         date = "2026-07-04",
         changes = listOf(
-            L("应用更名为 Nexio 课程表", "App renamed to Nexio Schedule", "應用更名為 Nexio 課程表", "應用更名為 Nexio 課程表", "アプリ名を Nexio 時間割に変更しました", th = "เปลี่ยนชื่อแอปเป็น ตารางเรียน Nexio (Nexio Schedule)"),
+            L("应用更名为 Nexio 课程表", "App renamed to Nexio Schedule", "應用更名為 Nexio 課程表", "應用更名為 Nexio 課程表", "アプリ名を Nexio 時間割に変更しました", th = "เปลี่ยนชื่อแอปเป็น Nexio Schedule"),
             L("彻底重构课程提醒功能", "Fully rebuild the course reminder feature", "徹底重構課程提醒功能", "徹底重構課程提醒功能", "授業リマインダー機能を全面的に作り直しました", th = "ปรับโครงสร้างฟีเจอร์แจ้งเตือนรายวิชาใหม่ทั้งหมด"),
             L("课程提醒支持小米超级岛", "Course reminders support Xiaomi Super Island", "課程提醒支援小米超級島", "課程提醒支持小米超級島", "授業リマインダーが Xiaomi スーパーアイランドに対応", th = "การแจ้งเตือนรายวิชารองรับ Xiaomi Super Island แล้ว"),
             L("小部件支持明日课程预告", "Widgets support tomorrow's course preview", "小工具支援明日課程預告", "小工具支持明日課程預告", "ウィジェットで翌日の授業をプレビューできます", th = "วิดเจ็ตรองรับการแสดงรายวิชาล่วงหน้าของวันพรุ่งนี้"),

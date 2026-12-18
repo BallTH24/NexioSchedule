@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -235,7 +236,7 @@ private fun SettingsEntryRow(
 @Composable
 internal fun SettingsEntryIcon(accent: Color, content: @Composable (Color) -> Unit) {
     val resolver = rememberSettingsAccentResolver()
-    val shape = remember { ContinuousRoundedRectangle(8.dp) }
+    val shape = remember { RoundedCornerShape(8.dp) }
     Box(
         modifier = Modifier
             .size(28.dp)
@@ -307,22 +308,24 @@ internal fun AiFeaturesIcon() {
 /** 关掉莫奈时的品牌版：白底 + 灰色描边 + 橙蓝渐变。 */
 @Composable
 private fun BrandAiTile(iconPath: Path) {
-    val shape = remember { ContinuousRoundedRectangle(8.dp) }
+    val shape = remember { RoundedCornerShape(8.dp) }
     val outline = if (isAppDarkTheme()) {
         Color.White.copy(alpha = 0.16f)
     } else {
         NexioTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     }
-    val gradient = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFFFF6A00),
-            Color(0xFFFFAA40),
-            Color(0xFF7FB6DE),
-            Color(0xFF008CFF)
-        ),
-        start = Offset(97f, 97f),
-        end = Offset(926f, 926f),
-    )
+    val gradient = remember {
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFFF6A00),
+                Color(0xFFFFAA40),
+                Color(0xFF7FB6DE),
+                Color(0xFF008CFF)
+            ),
+            start = Offset(97f, 97f),
+            end = Offset(926f, 926f),
+        )
+    }
     Box(
         modifier = Modifier
             .size(28.dp)

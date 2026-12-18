@@ -207,14 +207,14 @@ private val QuartOutEasing = Easing { t ->
 /** 语言页列表项：显示名 + 应用语言偏好。ROM 原版有二十多种，这里只列应用实际支持的四项。 */
 private data class HyperOSLanguage(val label: L10n, val pref: LanguagePref)
 
-/** 语言列表（应用支持的语种，顺序与 ROM 一级列表一致）。 */
+/** 语言列表（优先展示泰语和英语，其余语种排在后面）。 */
 private val Languages = listOf(
+    HyperOSLanguage(CommonStr.english, LanguagePref.EN),
+    HyperOSLanguage(CommonStr.thai, LanguagePref.TH),
     HyperOSLanguage(CommonStr.simplifiedChinese, LanguagePref.ZH),
     HyperOSLanguage(CommonStr.traditionalChineseTw, LanguagePref.ZH_TW),
     HyperOSLanguage(CommonStr.traditionalChineseHk, LanguagePref.ZH_HK),
     HyperOSLanguage(CommonStr.japanese, LanguagePref.JA),
-    HyperOSLanguage(CommonStr.english, LanguagePref.EN),
-    HyperOSLanguage(CommonStr.thai, LanguagePref.TH),
 )
 
 /** 玻璃降级底色与形变起点共用，语言卡片沿用 Provision 浅色材质。 */

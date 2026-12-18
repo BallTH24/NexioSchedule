@@ -33,11 +33,11 @@ data class TimeRoutine(
     val longBreakEveningSection: Int = 2,
 
     val morningStartHour: Int = 8,
-    val morningStartMinute: Int = 0,
-    val afternoonStartHour: Int = 14,
+    val morningStartMinute: Int = 30,
+    val afternoonStartHour: Int = 13,
     val afternoonStartMinute: Int = 0,
-    val eveningStartHour: Int = 18,
-    val eveningStartMinute: Int = 30,
+    val eveningStartHour: Int = 17,
+    val eveningStartMinute: Int = 0,
 
     val sectionTimes: Map<String, String> = emptyMap(),
     val sectionNames: Map<String, String> = emptyMap(),
@@ -140,11 +140,11 @@ data class TimeRoutine(
                     longBreakAfternoonSection = (raw["longBreakAfternoonSection"] as? Number)?.toInt() ?: 2,
                     longBreakEveningSection = (raw["longBreakEveningSection"] as? Number)?.toInt() ?: 2,
                     morningStartHour = (raw["morningStartHour"] as? Number)?.toInt() ?: 8,
-                    morningStartMinute = (raw["morningStartMinute"] as? Number)?.toInt() ?: 0,
-                    afternoonStartHour = (raw["afternoonStartHour"] as? Number)?.toInt() ?: 14,
+                    morningStartMinute = (raw["morningStartMinute"] as? Number)?.toInt() ?: 30,
+                    afternoonStartHour = (raw["afternoonStartHour"] as? Number)?.toInt() ?: 13,
                     afternoonStartMinute = (raw["afternoonStartMinute"] as? Number)?.toInt() ?: 0,
-                    eveningStartHour = (raw["eveningStartHour"] as? Number)?.toInt() ?: 18,
-                    eveningStartMinute = (raw["eveningStartMinute"] as? Number)?.toInt() ?: 30,
+                    eveningStartHour = (raw["eveningStartHour"] as? Number)?.toInt() ?: 17,
+                    eveningStartMinute = (raw["eveningStartMinute"] as? Number)?.toInt() ?: 0,
                     sectionTimes = sectionTimes,
                     sectionNames = sectionNames,
                     specialBlocks = blocks
@@ -250,11 +250,11 @@ data class TimeConfig(
     val longBreakEveningSection: Int = 2,
 
     val morningStartHour: Int = 8,
-    val morningStartMinute: Int = 0,
-    val afternoonStartHour: Int = 14,
+    val morningStartMinute: Int = 30,
+    val afternoonStartHour: Int = 13,
     val afternoonStartMinute: Int = 0,
-    val eveningStartHour: Int = 18,
-    val eveningStartMinute: Int = 30,
+    val eveningStartHour: Int = 17,
+    val eveningStartMinute: Int = 0,
 
     // key 必须是 String：Gson 会把 Int key 序列化成 String，Map<Int,_> 反序列化会丢
     val sectionTimes: Map<String, String> = emptyMap(), // "morning_1" -> "HH:mm-HH:mm"

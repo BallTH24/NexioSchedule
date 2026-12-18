@@ -13,6 +13,7 @@ import com.haooz.chedule.data.model.CourseTimeResolver
 import com.haooz.chedule.data.model.PeriodTimeSource
 import com.haooz.chedule.data.model.TeachingWeekReorganization
 import com.haooz.chedule.data.model.TimeConfig
+import com.haooz.chedule.data.platform.DisplayLang
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.platform.PrivacyConsent
 import com.haooz.chedule.data.platform.currentDeviceInfo
@@ -526,7 +527,13 @@ class CourseRepository private constructor() : PeriodTimeSource {
     }
 
     fun getScheduleSummary(scheduleId: String): String {
-        val courses = getCoursesForSchedule(scheduleId).ifEmpty { return "空课表" }
+        val courses = getCoursesForSchedule(scheduleId).ifEmpty {
+            return when {
+                DisplayLang.isZh -> "空课表"
+                DisplayLang.tag == "th" -> "ตารางเรียนว่าง"
+                else -> "Empty Schedule"
+            }
+        }
         val courseCount = courses.size
         val weeks = courses.flatMap { course ->
             course.selectedWeeks.ifEmpty {
@@ -534,7 +541,11 @@ class CourseRepository private constructor() : PeriodTimeSource {
             }
         }.toSet()
         val weekCount = weeks.size
-        return "共${weekCount}周，${courseCount}节课"
+        return when {
+            DisplayLang.isZh -> "共${weekCount}周，${courseCount}节课"
+            DisplayLang.tag == "th" -> "ทั้งหมด $weekCount สัปดาห์ · $courseCount คาบ"
+            else -> "$weekCount weeks · $courseCount classes"
+        }
     }
 
     /** 指定课表前缀；导入到目标课表时用它把设置写到目标而非当前 */

@@ -66,8 +66,11 @@ internal object UpdateChecker {
                 .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
                 .build()
 
-            val baseUrl = "https://api.github.com/repos/BallTH24/NexioSchedule/releases"
-            val url = "$baseUrl?page=1&per_page=10&direction=desc&t=${System.currentTimeMillis()}"
+            val url = if (channel == "stable") {
+                "https://api.github.com/repos/BallTH24/NexioSchedule/releases/latest?t=${System.currentTimeMillis()}"
+            } else {
+                "https://api.github.com/repos/BallTH24/NexioSchedule/releases?page=1&per_page=10&direction=desc&t=${System.currentTimeMillis()}"
+            }
             val request = okhttp3.Request.Builder().url(url)
                 .header("Accept", "application/vnd.github.v3+json")
                 .build()
@@ -79,24 +82,36 @@ internal object UpdateChecker {
             }
 
             val responseBody = response.body.string()
-            val arr = com.google.gson.JsonParser.parseString(responseBody).asJsonArray
+            val parsed = com.google.gson.JsonParser.parseString(responseBody)
             var best: com.google.gson.JsonObject? = null
             var bestVer = ""
-            for (i in 0 until arr.size()) {
-                val release = arr[i].asJsonObject
-                val tag = release.get("tag_name")?.asString ?: continue
-                val ver = tag.removePrefix("v")
-
-                if (channel == "stable") {
-                    val isPre = release.get("prerelease")?.asBoolean ?: false
-                    // 正式通道：不检测 beta（含第4段版本号的预发布）
-                    if (isPre || isBetaVersion(ver)) continue
-                }
-                // beta 通道：正式 + beta 均可；stable 通道已在上方过滤
-
-                if (best == null || isNewerVersion(ver, bestVer)) {
-                    best = release
+            if (parsed.isJsonObject) {
+                val obj = parsed.asJsonObject
+                val tag = obj.get("tag_name")?.asString
+                val isPre = obj.get("prerelease")?.asBoolean ?: false
+                val ver = tag?.removePrefix("v")
+                if (tag != null && ver != null && !(channel == "stable" && (isPre || isBetaVersion(ver)))) {
+                    best = obj
                     bestVer = ver
+                }
+            } else if (parsed.isJsonArray) {
+                val arr = parsed.asJsonArray
+                for (i in 0 until arr.size()) {
+                    val release = arr[i].asJsonObject
+                    val tag = release.get("tag_name")?.asString ?: continue
+                    val ver = tag.removePrefix("v")
+
+                    if (channel == "stable") {
+                        val isPre = release.get("prerelease")?.asBoolean ?: false
+                        // 正式通道：不检测 beta（含第4段版本号的预发布）
+                        if (isPre || isBetaVersion(ver)) continue
+                    }
+                    // beta 通道：正式 + beta 均可；stable 通道已在上方过滤
+
+                    if (best == null || isNewerVersion(ver, bestVer)) {
+                        best = release
+                        bestVer = ver
+                    }
                 }
             }
             val json = best

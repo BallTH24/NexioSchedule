@@ -1,0 +1,6 @@
+HSPLcom/haooz/chedule/**;->**(**)
+HSPLcom/haooz/softglass/**;->**(**)
+HSPLcom/haooz/nexioui/**;->**(**)
+HSPLtop/yukonga/miuix/**;->**(**)
+HSPLandroidx/compose/foundation/lazy/**;->**(**)
+HSPLandroidx/compose/ui/graphics/layer/**;->**(**)

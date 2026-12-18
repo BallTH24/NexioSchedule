@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -564,7 +565,7 @@ fun MainScheduleScreen(
         hasWallpaper = wallpaperBitmap != null,
     )
 
-    val contentBackdrop = chrome?.contentBackdrop ?: rememberLayerBackdrop()
+    val contentBackdrop = chrome?.contentBackdrop ?: rememberLayerBackdrop(recordScale = 0.5f)
     val glassLayersEnabled =
         !AppMaterialSettings.isNoneTier() && chrome != null
     val wallpaperBackdrop = chrome?.wallpaperBackdrop
@@ -577,7 +578,7 @@ fun MainScheduleScreen(
     val moreMaterialAlpha = remember { mutableFloatStateOf(0f) }
     val pageRootCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // 顶栏单独录一层：展开的「更多」菜单采「本页内容 + 本页顶栏」，不会采到自己
-    val topBarBackdrop = rememberLayerBackdrop()
+    val topBarBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
     val menuBackdrop = if (wallpaperBackdrop != null) {
         rememberCombinedBackdrop(wallpaperBackdrop, contentBackdrop, topBarBackdrop)
     } else {
@@ -1957,7 +1958,7 @@ private fun WeekGridPage(
 @Composable
 private fun BreakDivider(offsetY: Int, text: String, config: WeekPageConfig) {
     val dividerCornerRadius = 10.dp
-    val dividerShape = remember { ContinuousRoundedRectangle(dividerCornerRadius) }
+    val dividerShape = remember { RoundedCornerShape(dividerCornerRadius) }
     val dividerHorizontalPadding = if (config.isTablet) 24.dp else 4.dp
     val baseColor = when {
         config.hasWallpaper -> Color.Transparent
@@ -2173,7 +2174,7 @@ internal fun DropTargetMaskSurface(
     } else {
         Color(0xFFF0F0F0).copy(alpha = 0.5f)
     }
-    val maskShape = remember(cardCornerRadius) { ContinuousRoundedRectangle(cardCornerRadius.dp) }
+    val maskShape = remember(cardCornerRadius) { RoundedCornerShape(cardCornerRadius.dp) }
     val maskOrigin = remember { arrayOf(Offset.Zero) }
     val glassRedraw = LocalGlassRedrawSignal.current
     // 遮罩位置/尺寸由 Animatable 每帧驱动，必须读进绘制失效信号

@@ -467,7 +467,7 @@ fun AboutRoute(
     // 平板设置右栏由左栏导航切换，不需要返回按钮；手机独立路由才需要。
     // 右栏栈 provide 了 paneChrome（hostHandlesHorizontalInsets=true），全局路由用默认值。
     val inTabletPane = LocalTabletSettingsPaneChrome.current.hostHandlesHorizontalInsets
-    val pageBackdrop = rememberLayerBackdrop()
+    val pageBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
     AboutScreen(
         onBack = { router.popBack() },
         embedded = inTabletPane,
@@ -2007,7 +2007,7 @@ fun CourseTimeSettingsRoute(
     // 页面级背景模糊
     val managePageBlurRadius = remember { Animatable(0f) }
     // 二级编辑页的玻璃层是独立的（与一级页不共享采样源）
-    val editLiquidGlassBackdrop = rememberLayerBackdrop()
+    val editLiquidGlassBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
 
     // 形变坐标基准须为本页在窗口中的实际矩形：平板右栏只占一栏，
     // 用窗口尺寸或窗口坐标会让起落点整体偏出一栏。
@@ -2307,8 +2307,8 @@ fun CourseManageRoute(
     val screenCornerRadius = rememberScreenCornerRadiiPx()
 
     // 二级编辑页独立采样源；快捷菜单采课程管理页的内容层（空层渲染不出材质）
-    val editLiquidGlassBackdrop = rememberLayerBackdrop()
-    val shortcutMenuBackdrop = rememberLayerBackdrop()
+    val editLiquidGlassBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
+    val shortcutMenuBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
     var managePageBackdrop by remember { mutableStateOf<GlassBackdrop?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {

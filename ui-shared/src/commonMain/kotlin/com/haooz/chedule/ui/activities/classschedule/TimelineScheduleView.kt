@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -935,7 +936,7 @@ internal fun TimelineAxis(
                         .offset(x = bubbleInset, y = nowTop - 8.dp)
                         .width(sectionColumnWidth - bubbleInset)
                         .height(16.dp)
-                        .clip(ContinuousRoundedRectangle(8.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(accent),
                     contentAlignment = Alignment.Center,
                 ) {

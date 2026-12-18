@@ -8,6 +8,8 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.view.Display
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -188,6 +190,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         applyThemeAwareSystemBars()
+        enableMaxRefreshRate()
         extractIntentData(intent)
         updateFreeformWindowState()
         handleReminderSettingsIntent(intent)
@@ -273,6 +276,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeCount++
+        val pm = getSystemService(PowerManager::class.java)
+        com.haooz.chedule.ui.utils.AppMaterialSettings.updatePowerSaveMode(pm?.isPowerSaveMode == true)
         // 回到前台对账一次：Android 17+ 在后台可能把铃声写入静默吞掉，
         // 那时会话还留着（快照没清），回到前台补一次比等下一节课更早发现
         val app = applicationContext
@@ -281,6 +286,34 @@ class MainActivity : ComponentActivity() {
         }
         // 仅"退出即隐藏后台"开启时启用自定义回调，其余交回系统默认返回以保留预测性返回动画。
         syncBackCallback()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun enableMaxRefreshRate() {
+        ignoreFailure {
+            val currentDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                windowManager.defaultDisplay
+            }
+            val modes = currentDisplay?.supportedModes
+            if (modes != null) {
+                val currentMode = currentDisplay.mode
+                val bestMode = modes
+                    .filter {
+                        currentMode == null ||
+                            (it.physicalWidth == currentMode.physicalWidth &&
+                                it.physicalHeight == currentMode.physicalHeight)
+                    }
+                    .maxByOrNull { it.refreshRate }
+                    ?: modes.maxByOrNull { it.refreshRate }
+                if (bestMode != null) {
+                    window.attributes = window.attributes.apply {
+                        preferredDisplayModeId = bestMode.modeId
+                    }
+                }
+            }
+        }
     }
 
     // 仅"退出即隐藏后台"开启时启用自定义返回回调（moveTaskToBack）。

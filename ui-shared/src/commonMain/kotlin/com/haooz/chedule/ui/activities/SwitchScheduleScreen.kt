@@ -417,8 +417,13 @@ fun SwitchScheduleScreen(
         indent: Boolean,
         itemModifier: Modifier
     ) {
-        val summary = remember(scheduleName, scheduleSummaries) {
-            scheduleSummaries[scheduleName] ?: repository.getScheduleSummary(scheduleName)
+        val langTag = com.haooz.chedule.data.platform.DisplayLang.tag
+        val summary = remember(scheduleName, scheduleSummaries, langTag) {
+            if (langTag == "zh") {
+                scheduleSummaries[scheduleName] ?: repository.getScheduleSummary(scheduleName)
+            } else {
+                repository.getScheduleSummary(scheduleName)
+            }
         }
         val isCurrent = scheduleName == currentScheduleId
         var cardBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -503,7 +508,7 @@ fun SwitchScheduleScreen(
     val focusRequester = remember { FocusRequester() }
     val editFocusRequester = remember { FocusRequester() }
     // 不挂未被消费的 layerBackdrop：其录制结果无 drawBackdrop 使用，只会每帧额外离屏录制整页。
-    val liquidGlassBackdrop = com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop()
+    val liquidGlassBackdrop = com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop(recordScale = 0.5f)
     // 弹窗采样层统一由 overlayDialogBackdrop 判：平板左栏宿主提供了整页层就用整页的，手机回退本页。
     val dialogBackdrop = overlayDialogBackdrop(liquidGlassBackdrop)
     val isTablet = isTabletWidth()

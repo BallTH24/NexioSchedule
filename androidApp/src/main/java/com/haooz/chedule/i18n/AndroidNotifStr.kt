@@ -39,7 +39,25 @@ object AndroidNotifStr {
     // ---- 测试通知的固定示例课程 ----
     val testCourseName = L("大学英语Ⅱ", "College English II", "大學英語Ⅱ", "大學英語Ⅱ", "大学英語Ⅱ")
     val testClassroom = L("博A201", "Bo A201", "博A201", "博A201", "博 A201")
-    val testSection = L("第3-4节", "Periods 3-4", "第3-4節", "第3-4節", "第3〜4時限")
+    val testSection = L("第3-4节", "Period 3-4", "第3-4節", "第3-4節", "第3〜4時限")
+
+    private val sectionPattern = Regex("""^第(\d+(?:-\d+)?)节$""")
+
+    /** Format internal section/time strings (e.g. "第4节", "第4-5节", "次日00:30") for notification display. */
+    fun formatSection(raw: String): String {
+        val t = raw.trim()
+        if (t.isEmpty()) return ""
+        val m = sectionPattern.matchEntire(t)
+        if (m != null) {
+            val range = m.groupValues[1]
+            return L("第%s节", "Period %s", "第%s節", "第%s節", "第%s時限", th = "คาบ %s")(range)
+        }
+        if (t.contains("次日")) {
+            val nextDayLabel = L("次日", "Next day ", "次日", "次日", "翌日", th = "วันถัดไป ")()
+            return t.replace("次日", nextDayLabel)
+        }
+        return t
+    }
 
     // ---- 次日提醒 / 假期提示 ----
     val holidayStartsGeneric = L("明天开始放假", "Break starts tomorrow", "明天開始放假", "明天開始放假", "明日から休みです")

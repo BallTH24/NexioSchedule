@@ -50,7 +50,18 @@ object AppMaterialSettings {
     /** 液态档课卡白膜的额外降幅（pp）。 */
     private const val LIQUID_CARD_SURFACE_ALPHA_DROP = 0.04f
 
-    private fun materialLevel(): GlassMaterialLevel = when (level) {
+    var powerSaveActive: Boolean by mutableStateOf(false)
+        private set
+
+    private fun effectiveLevel(): String {
+        lockedLevel?.let { return it }
+        if (powerSaveActive && (level == BEST || level == LIQUID)) {
+            return if (isFrostedCapable()) BALANCED else NONE
+        }
+        return level
+    }
+
+    private fun materialLevel(): GlassMaterialLevel = when (effectiveLevel()) {
         BEST -> GlassMaterialLevel.SOFT
         LIQUID -> GlassMaterialLevel.LIQUID
         NONE -> GlassMaterialLevel.NONE
@@ -83,7 +94,7 @@ object AppMaterialSettings {
      * 缺着色时卡片退回纯色（[com.haooz.chedule.ui.components.rememberSoftGlassSurface] 返回 null），
      * 外观页的卡片模糊 / 折射滑杆据此置灰。
      */
-    fun isCardGlassAvailable(): Boolean = level != NONE && isSoftGlassShaderAvailable()
+    fun isCardGlassAvailable(): Boolean = effectiveLevel() != NONE && isSoftGlassShaderAvailable()
 
     /** 某一档在当前机器上是否可用（无材质恒可用），供设置页按档展示。 */
     fun isLevelCapable(level: String): Boolean = when (level) {
@@ -148,10 +159,10 @@ object AppMaterialSettings {
         entries.firstOrNull { it.first == level }?.second ?: MiscStr.materialBest()
 
     /** 是否柔光玻璃档（折射 + 低模糊那一档）。 */
-    fun isBestTier(): Boolean = level == BEST
+    fun isBestTier(): Boolean = effectiveLevel() == BEST
 
     /** 是否液态玻璃档：折射换位移场，调色走清透口径，模糊比柔光档低一档。 */
-    fun isLiquidTier(): Boolean = level == LIQUID
+    fun isLiquidTier(): Boolean = effectiveLevel() == LIQUID
 
     /**
      * 悬浮控件的玻璃样式：直接复用 nexioui 的唯一实现，避免两套档位规则漂移。
@@ -171,10 +182,10 @@ object AppMaterialSettings {
     )
 
     /** 是否无材质档：玻璃模糊 / 折射 / vibrancy 全关，渐进模糊降级为渐变遮罩。 */
-    fun isNoneTier(): Boolean = level == NONE
+    fun isNoneTier(): Boolean = effectiveLevel() == NONE
 
     /** 玻璃材质总开关（无材质档 false）：玻璃件的 vibrancy / 硬编码模糊与折射一并关闭。 */
-    fun glassEffectsEnabled(): Boolean = level != NONE
+    fun glassEffectsEnabled(): Boolean = effectiveLevel() != NONE
 
     /** 玻璃件采样模糊半径（dp），档位口径由 :softglass 提供。 */
     fun glassBlurDp(): Float = materialLevel().tuning().blurDp
@@ -184,7 +195,7 @@ object AppMaterialSettings {
         materialLevel().surfaceAlpha(milledAlpha, isLight)
 
     /** 无材质档玻璃面实色化：半透明底色换成不透明（[baseAlpha] 其余档原样返回）。 */
-    fun solidSurfaceAlpha(baseAlpha: Float): Float = if (level == NONE) 1f else baseAlpha
+    fun solidSurfaceAlpha(baseAlpha: Float): Float = if (effectiveLevel() == NONE) 1f else baseAlpha
 
     /** 课卡表面白膜：液态档再降一档以透出折射位移（白膜会压平位移场）。 */
     fun cardSurfaceAlpha(base: Float): Float =
@@ -192,6 +203,12 @@ object AppMaterialSettings {
 
     /** 顶栏是否走 COUI 样式（两遍可变半径高斯）；默认样式为 AGSL 真渐进。与材质档无关，无材质档另有遮罩优先。 */
     fun progressiveBlurUseFake(): Boolean = !trueProgressiveBlur
+
+    fun updatePowerSaveMode(active: Boolean) {
+        if (powerSaveActive == active) return
+        powerSaveActive = active
+        syncGlassConsumers()
+    }
 
     fun apply(level: String) {
         this.level = normalize(level)

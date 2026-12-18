@@ -1,5 +1,12 @@
 package com.haooz.chedule.ui.activities.today
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +36,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -55,7 +64,9 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -82,6 +93,7 @@ import com.haooz.chedule.data.model.Course
 import com.haooz.chedule.data.model.CourseTimeResolver
 import com.haooz.chedule.data.repo.CourseRepository
 import com.haooz.chedule.data.repo.DayScheduleResolver
+import com.haooz.chedule.data.storage.AppStorage
 import com.haooz.chedule.data.util.coursePeriodCompleted
 import com.haooz.chedule.data.util.coursePeriodOngoing
 import com.haooz.chedule.data.util.lengthOfMonth
@@ -95,6 +107,7 @@ import com.haooz.chedule.i18n.AppLanguage
 import com.haooz.chedule.i18n.CampusStr
 import com.haooz.chedule.i18n.ChromeStr
 import com.haooz.chedule.i18n.CommonStr
+import com.haooz.chedule.i18n.L
 import com.haooz.chedule.i18n.L10n
 import com.haooz.chedule.i18n.TodayStr
 import com.haooz.chedule.ui.activities.classschedule.MinuteHeight
@@ -150,7 +163,8 @@ import com.haooz.chedule.viewmodel.CourseViewModel
 import com.haooz.chedule.viewmodel.SettingsViewModel
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
-import com.haooz.nexioui.card.Card
+import com.haooz.nexioui.icon.NexioIcons
+import com.haooz.nexioui.icon.extended.ChevronForward
 import com.haooz.nexioui.numberpicker.NumberPicker
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.overscroll.LocalOverScrollState
@@ -298,7 +312,7 @@ fun BlurCard(
     }
     val captureModifier = if (capture == null) Modifier else Modifier.courseCardCapture(capture)
     // 竖条画在内容之后，只占左边 3dp，文字已让开
-    val shape = remember(cornerRadius) { ContinuousRoundedRectangle(cornerRadius) }
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val barModifier = if (leftBarColor == null) {
         Modifier
     } else {
@@ -360,12 +374,17 @@ fun BlurCard(
             content()
         }
     } else {
-        Card(
-            cornerRadius = cornerRadius,
-            modifier = modifier.then(captureModifier).then(barModifier),
-            insideMargin = PaddingValues(0.dp)
-        ) {
-            content()
+        // 无玻璃回退同样走硬件 RoundedCornerShape，避免 Miuix Card 的 continuousSurface 触发 CPU SW Path Mask
+        CompositionLocalProvider(LocalContentColor provides NexioTheme.colorScheme.onSurfaceContainer) {
+            Box(
+                modifier = modifier
+                    .then(captureModifier)
+                    .clip(shape)
+                    .background(NexioTheme.colorScheme.surfaceContainer, shape)
+                    .then(barModifier)
+            ) {
+                content()
+            }
         }
     }
 }
@@ -886,11 +905,11 @@ fun TodayScreen(
     val tabletHorizontalPadding = if (isTablet) 24.dp else 16.dp
 
     // 内容层只录「卡片脚下的内容」：固定格言卡和课程卡都在层外，分别从各自的兄弟层采样。
-    val contentBackdrop = chrome?.contentBackdrop ?: rememberLayerBackdrop()
+    val contentBackdrop = chrome?.contentBackdrop ?: rememberLayerBackdrop(recordScale = 0.5f)
     val glassLayersEnabled =
         !AppMaterialSettings.isNoneTier() && chrome != null
     val wallpaperBackdrop = chrome?.wallpaperBackdrop
-    val noWallpaperBaseBackdrop = rememberLayerBackdrop()
+    val noWallpaperBaseBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
     val useNoWallpaperBase = wallpaperBackdrop == null && !useSharedWallpaper && glassLayersEnabled
     val chromeBackdrop: GlassBackdrop = if (wallpaperBackdrop != null) {
         rememberCombinedBackdrop(wallpaperBackdrop, contentBackdrop)
@@ -912,7 +931,7 @@ fun TodayScreen(
     val dayCardGlassStyle: SoftGlassStyle? = null
 
     // 时间轴刻度单独一层：只给 TimelineAxis 自己用，卡片不再采它。
-    val timelineGridBackdrop = rememberLayerBackdrop()
+    val timelineGridBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
     // 时间轴卡片走课表页那张 CourseCard：外观参数与课表页一一对应，字号额外 ×1.2。
     val timelineCardStyle = TodayTimelineStyle(
         isDark = todayIsDark,
@@ -947,8 +966,8 @@ fun TodayScreen(
             menu != null && (menu.show || menu.fraction.value > 0f)
         }
     }
-    val topBarBackdrop = rememberLayerBackdrop()
-    val headerBackdrop = rememberLayerBackdrop()
+    val topBarBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
+    val headerBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
     val menuBackdrop = if (wallpaperBackdrop != null) {
         rememberCombinedBackdrop(
             wallpaperBackdrop,
@@ -1045,8 +1064,8 @@ fun TodayScreen(
                 val pageEdge =
                     if (page == pageState.currentPage) settingsScrollBehavior?.edge else null
                 val isActivePage = page == pageState.currentPage
-                val pageContentBackdrop = rememberLayerBackdrop()
-                val pageGridBackdrop = rememberLayerBackdrop()
+                val pageContentBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
+                val pageGridBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
                 val pageHeaderGlassBackdrop: GlassBackdrop? = if (glassLayersEnabled) {
                     when {
                         wallpaperBackdrop != null ->
@@ -1476,6 +1495,7 @@ fun TodayScreen(
                             ),
                             glassBackdrop = pageHeaderGlassBackdrop,
                             glassStyle = headerGlassStyle,
+                            collapsible = true,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(pageHeaderLayerModifier)
@@ -2006,6 +2026,7 @@ private fun QuoteCard(
     surfaceOpacity: Float,
     glassBackdrop: GlassBackdrop? = null,
     glassStyle: SoftGlassStyle? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     var scene by remember {
         mutableStateOf(
@@ -2042,13 +2063,29 @@ private fun QuoteCard(
         glassBackdrop = glassBackdrop,
         glassStyle = glassStyle,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        if (trailing == null) {
             Text(
                 text = quote,
                 style = NexioTheme.textStyles.body1.copy(fontSize = 18.sp),
                 fontWeight = FontWeight.Medium,
                 color = NexioTheme.colorScheme.onSurface,
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
             )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = quote,
+                    style = NexioTheme.textStyles.body1.copy(fontSize = 18.sp),
+                    fontWeight = FontWeight.Medium,
+                    color = NexioTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                trailing()
+            }
         }
     }
 }
@@ -2092,7 +2129,7 @@ private fun CourseSectionTitle(
     }
 
     if (softGlass != null) {
-        val shape = ContinuousCapsule()
+        val shape = CircleShape
         val density = LocalDensity.current
         val glassCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
         val softGlassModifier = remember(softGlass, density, glassRedraw) {
@@ -2141,7 +2178,7 @@ private fun CourseSectionTitle(
         textAlign = textAlign,
         modifier = modifier
             .padding(vertical = 6.dp)
-            .clip(ContinuousCapsule())
+            .clip(CircleShape)
             .background(pillBg)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     )
@@ -2152,6 +2189,8 @@ private fun CourseSectionTitle(
  *
  * 时间轴模式下它钉在页面顶部不动（滚动只发生在下面的时间轴视口里），列表模式下当作一个 item。
  */
+private const val KEY_TODAY_HEADER_COLLAPSED = "today_header_collapsed"
+
 @Composable
 private fun TodayFixedHeader(
     pageDate: LocalDate,
@@ -2164,22 +2203,127 @@ private fun TodayFixedHeader(
     assistantData: TodayAssistantCardData,
     glassBackdrop: GlassBackdrop? = null,
     glassStyle: SoftGlassStyle? = null,
+    collapsible: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
-            QuoteCard(
-                pageDate = pageDate,
-                todayCourses = todayCourses,
-                sectionTimes = sectionTimes,
-                surfaceOpacity = surfaceOpacity,
-                glassBackdrop = glassBackdrop,
-                glassStyle = glassStyle,
-            )
-        }
-        if (showAssistant && assistant != null) {
+    if (!collapsible) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
-                assistant(assistantData)
+                QuoteCard(
+                    pageDate = pageDate,
+                    todayCourses = todayCourses,
+                    sectionTimes = sectionTimes,
+                    surfaceOpacity = surfaceOpacity,
+                    glassBackdrop = glassBackdrop,
+                    glassStyle = glassStyle,
+                )
+            }
+            if (showAssistant && assistant != null) {
+                Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                    assistant(assistantData)
+                }
+            }
+        }
+        return
+    }
+
+    val appPrefs = remember { runCatching { AppStorage.store("app_preferences") }.getOrNull() }
+    var collapsed by remember {
+        mutableStateOf(appPrefs?.getBoolean(KEY_TODAY_HEADER_COLLAPSED, false) == true)
+    }
+    val setCollapsed: (Boolean) -> Unit = { next ->
+        collapsed = next
+        appPrefs?.edit { putBoolean(KEY_TODAY_HEADER_COLLAPSED, next) }
+    }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AnimatedVisibility(
+            visible = collapsed,
+            enter = fadeIn(tween(180)) + expandVertically(tween(220)),
+            exit = fadeOut(tween(140)) + shrinkVertically(tween(180)),
+        ) {
+            Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                BlurCard(
+                    surfaceOpacity = surfaceOpacity,
+                    modifier = Modifier.fillMaxWidth(),
+                    glassBackdrop = glassBackdrop,
+                    glassStyle = glassStyle,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { setCollapsed(false) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = L(
+                                "问候与天气卡片（点击展开）",
+                                "Greeting & Weather (tap to expand)",
+                                "問候與天氣卡片（點擊展開）",
+                                "問候與天氣卡片（點擊展開）",
+                                "挨拶・天気カード（タップして展開）",
+                                th = "ข้อความทักทายและสภาพอากาศ (แตะเพื่อขยาย)"
+                            )(),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = NexioTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = NexioIcons.ChevronForward,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .graphicsLayer { rotationZ = 90f },
+                            tint = NexioTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+        }
+        AnimatedVisibility(
+            visible = !collapsed,
+            enter = fadeIn(tween(200)) + expandVertically(tween(240)),
+            exit = fadeOut(tween(150)) + shrinkVertically(tween(220)),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                    QuoteCard(
+                        pageDate = pageDate,
+                        todayCourses = todayCourses,
+                        sectionTimes = sectionTimes,
+                        surfaceOpacity = surfaceOpacity,
+                        glassBackdrop = glassBackdrop,
+                        glassStyle = glassStyle,
+                        trailing = {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .clickable { setCollapsed(true) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = NexioIcons.ChevronForward,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .graphicsLayer { rotationZ = -90f },
+                                    tint = NexioTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        },
+                    )
+                }
+                if (showAssistant && assistant != null) {
+                    Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                        assistant(assistantData)
+                    }
+                }
             }
         }
     }

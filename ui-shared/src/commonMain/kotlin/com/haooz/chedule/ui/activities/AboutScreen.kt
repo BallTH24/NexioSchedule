@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -218,6 +219,7 @@ fun AboutScreen(
     // 转场滑动期间也停：这层在搬位，流光继续逐帧重绘只会和滑动抢帧，落定后相位接着走。
     val dynamicBackground = LocalPageVisible.current && !LocalContentFrozen.current
     var showRepoDialog by remember { mutableStateOf(false) }
+    var showOriginalAuthorsDialog by remember { mutableStateOf(false) }
     var showRevokeDialog by remember { mutableStateOf(false) }
 
     val logoBlend = remember(isInDark) {
@@ -489,29 +491,53 @@ fun AboutScreen(
                                     collapseOnSelection = true,
                                     liquidGlassBackdrop = dialogGlass,
                                 )
-                                ArrowPreference(
-                                    title = L(
-                                        "开发者（泰国与全球版）",
-                                        "Developer (TH & Global)",
-                                        "開發者（泰國與全球版）",
-                                        "開發者（泰國與全球版）",
-                                        "開発者（タイ・グローバル版）",
-                                        th = "ผู้พัฒนา (เวอร์ชันไทยและสากล)"
-                                    )(),
-                                    summary = "Chitsanuphong Thongyingmak (BallTH24)",
-                                    endActions = {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                            uriHandler.openUri("https://github.com/BallTH24")
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "GitHub",
-                                            fontSize = 14.5.sp,
-                                            color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                                            textAlign = TextAlign.End,
+                                            text = L(
+                                                "开发者（泰国与全球版）",
+                                                "Developer (TH & Global)",
+                                                "開發者（泰國與全球版）",
+                                                "開發者（泰國與全球版）",
+                                                "開発者（タイ・グローバル版）",
+                                                th = "ผู้พัฒนา (เวอร์ชันไทยและสากล)"
+                                            )(),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = NexioTheme.colorScheme.onSurface,
+                                            maxLines = 2,
                                         )
-                                    },
-                                    onClick = {
-                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                        uriHandler.openUri("https://github.com/BallTH24")
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "Chitsanuphong Thongyingmak (BallTH24)",
+                                            fontSize = 13.5.sp,
+                                            color = NexioTheme.colorScheme.onSurfaceVariantSummary,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Clip,
+                                        )
                                     }
-                                )
+                                    Text(
+                                        text = "GitHub",
+                                        fontSize = 14.5.sp,
+                                        color = NexioTheme.colorScheme.onSurfaceVariantActions,
+                                    )
+                                    Icon(
+                                        imageVector = NexioIcons.ChevronForward,
+                                        contentDescription = null,
+                                        tint = NexioTheme.colorScheme.onSurfaceVariantActions,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                                 ArrowPreference(
                                     title = L("开发者 Instagram", "Developer Instagram", "開發者 Instagram", "開發者 Instagram", "開発者 Instagram", th = "Instagram ผู้พัฒนา")(),
                                     summary = "@ball_dev_",
@@ -528,6 +554,53 @@ fun AboutScreen(
                                         uriHandler.openUri("https://www.instagram.com/ball_dev_/")
                                     }
                                 )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                            showOriginalAuthorsDialog = true
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = L(
+                                                "原作者",
+                                                "Original Authors",
+                                                "原作者",
+                                                "原作者",
+                                                "原作者",
+                                                th = "ผู้พัฒนาต้นฉบับ"
+                                            )(),
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = NexioTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = "HaoZai000 (Core App)\nAlittlejelly (Watch App)",
+                                            fontSize = 13.5.sp,
+                                            color = NexioTheme.colorScheme.onSurfaceVariantSummary,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Clip,
+                                        )
+                                    }
+                                    Text(
+                                        text = "GitHub",
+                                        fontSize = 14.5.sp,
+                                        color = NexioTheme.colorScheme.onSurfaceVariantActions,
+                                    )
+                                    Icon(
+                                        imageVector = NexioIcons.ChevronForward,
+                                        contentDescription = null,
+                                        tint = NexioTheme.colorScheme.onSurfaceVariantActions,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                                 ArrowPreference(
                                     title = AboutStr.projectRepo(),
                                     onClick = {
@@ -746,7 +819,7 @@ fun AboutScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    text = "NexioSchedule",
+                                                    text = "NexioSchedule (Core App)",
                                                     fontSize = 15.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = NexioTheme.colorScheme.primary,
@@ -756,6 +829,30 @@ fun AboutScreen(
                                                 )
                                                 Text(
                                                     text = "HaoZai000",
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = NexioTheme.colorScheme.onSurfaceVariantActions
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(12.dp))
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 2.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "NexioSchedule-for-MiBand (Watch App)",
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = NexioTheme.colorScheme.primary,
+                                                    modifier = Modifier.clickable {
+                                                        uriHandler.openUri("https://github.com/Alittlejelly/NexioSchedule-for-MiBand")
+                                                    }
+                                                )
+                                                Text(
+                                                    text = "Alittlejelly",
                                                     fontSize = 15.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = NexioTheme.colorScheme.onSurfaceVariantActions
@@ -962,6 +1059,104 @@ fun AboutScreen(
                     onClick = {
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
                         showRepoDialog = false
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        OverlayDialog(
+            title = L("原作者", "Original Authors", "原作者", "原作者", "原作者", th = "ผู้พัฒนาต้นฉบับ")(),
+            show = showOriginalAuthorsDialog,
+            liquidGlassBackdrop = dialogGlass,
+            onDismissRequest = { showOriginalAuthorsDialog = false }
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ContinuousRoundedRectangle(14.dp))
+                        .clickable {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                            uriHandler.openUri("https://github.com/HaoZai000/NexioSchedule")
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(
+                        modifier = Modifier.size(28.dp),
+                        painter = painterResource(Res.drawable.ic_github),
+                        contentDescription = "GitHub",
+                        colorFilter = ColorFilter.tint(NexioTheme.colorScheme.onSurface)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "HaoZai000 (Core App)",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = NexioTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "github.com/HaoZai000/NexioSchedule",
+                            fontSize = 12.5.sp,
+                            color = NexioTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    }
+                    Icon(
+                        imageVector = NexioIcons.ChevronForward,
+                        contentDescription = null,
+                        tint = NexioTheme.colorScheme.onSurfaceVariantActions,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(ContinuousRoundedRectangle(14.dp))
+                        .clickable {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                            uriHandler.openUri("https://github.com/Alittlejelly/NexioSchedule-for-MiBand")
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Image(
+                        modifier = Modifier.size(28.dp),
+                        painter = painterResource(Res.drawable.ic_github),
+                        contentDescription = "GitHub",
+                        colorFilter = ColorFilter.tint(NexioTheme.colorScheme.onSurface)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Alittlejelly (Watch App)",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = NexioTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "github.com/Alittlejelly/NexioSchedule-for-MiBand",
+                            fontSize = 12.5.sp,
+                            color = NexioTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                    }
+                    Icon(
+                        imageVector = NexioIcons.ChevronForward,
+                        contentDescription = null,
+                        tint = NexioTheme.colorScheme.onSurfaceVariantActions,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                FlatTextButton(
+                    text = CommonStr.done(),
+                    onClick = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
+                        showOriginalAuthorsDialog = false
                     },
                     modifier = Modifier.fillMaxWidth()
                 )

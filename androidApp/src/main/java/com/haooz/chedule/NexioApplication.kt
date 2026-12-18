@@ -1,6 +1,11 @@
 package com.haooz.chedule
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.haooz.chedule.data.appearance.AppearanceStore
 import com.haooz.chedule.data.holiday.HolidayManager
@@ -97,8 +102,21 @@ class NexioApplication : Application() {
         // 同步预测性返回动画开关到全局单例。
         PredictiveBackSettings.enabled = AppStorage.store("app_preferences")
             .getBoolean(PredictiveBackSettings.KEY_PREDICTIVE_BACK_ANIMATION, true)
-        // 加载应用材质档位。
+        // 加载应用材质档位并监听系统省电模式（自动降级为清透磨砂/轻量材质以省电）。
         com.haooz.chedule.ui.utils.AppMaterialSettings.load()
+        val pm = getSystemService(PowerManager::class.java)
+        com.haooz.chedule.ui.utils.AppMaterialSettings.updatePowerSaveMode(pm?.isPowerSaveMode == true)
+        registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    val manager = context?.getSystemService(PowerManager::class.java)
+                    com.haooz.chedule.ui.utils.AppMaterialSettings.updatePowerSaveMode(
+                        manager?.isPowerSaveMode == true
+                    )
+                }
+            },
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+        )
         com.haooz.chedule.ui.utils.CrashLogHelper.install(this)
         // FeatureLog 已抽 :core，轨迹记录在此接回 CrashLogHelper。必须在 install 之后；未注入静默丢弃但录制轨迹会丢。
         com.haooz.chedule.ui.utils.FeatureLog.init(

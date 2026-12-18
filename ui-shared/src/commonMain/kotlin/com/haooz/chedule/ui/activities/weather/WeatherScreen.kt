@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -154,8 +157,8 @@ fun WeatherScreen(
     }
 
     Scaffold(topBar = {}) { paddingValues ->
-        // 雨/雪/雷暴要把整页当贴图做折射：先录进 backdrop，再让 shader 叠回去
-        val weatherBackdrop = rememberLayerBackdrop()
+        // 雨/雪/雷暴要把整页当贴图做折射：先录进 0.5x 降采样 backdrop，再让 shader 叠回去
+        val weatherBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
         val needsShaderPass = flowSpec.kind.needsShaderPass
         // 弹窗玻璃要采到页面本身；采样层只在弹窗显示（含退场）或 shader pass 需要时挂载，
         // 晴天常态不挂，避免多一层全屏逐帧 blit。
@@ -177,12 +180,12 @@ fun WeatherScreen(
                 pageTopExtra(isTablet, hasSmallTitle = false)).toPx()
         }
         Box(modifier = Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalCardDropletRects provides dropletRects) {
+            CompositionLocalProvider(LocalCardDropletRects provides if (needsShaderPass) dropletRects else null) {
             WeatherBackdropHost(backdrop = weatherBackdrop.takeIf { needsShaderPass || sheetGlassActive }) {
                 BgEffectBackgroundWithPreset(
-                    // 天空流光本身就是常驻动效，可见时一直跑；被上层盖住后停掉，
-                    // 否则动画循环会在后台继续每帧请求绘制。转场滑动期间也停，落定后相位接着走
-                    dynamicBackground = LocalPageVisible.current && !LocalContentFrozen.current,
+                    // 天空流光本身就是常驻动效，可见时一直跑；被上层盖住或列表快滑期间停掉，
+                    // 避免全屏逐帧重绘与 LazyColumn 滚动画帧抢资源，停手后相位接着走
+                    dynamicBackground = LocalPageVisible.current && !LocalContentFrozen.current && !listState.isScrollInProgress,
                     presetOverride = flowSpec.config,
                     timeScale = flowSpec.timeScale,
                     isFullSize = true,
@@ -218,23 +221,23 @@ fun WeatherScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             when (val data = snapshot) {
-                                null if loading -> item { StatusCard(WeatherStr.loading(), null) }
-                                null if failed -> item {
+                                null if loading -> item(key = "status-loading", contentType = "status") { StatusCard(WeatherStr.loading(), null) }
+                                null if failed -> item(key = "status-failed", contentType = "status") {
                                     StatusCard(WeatherStr.failed(), WeatherStr.failedHint()) {
                                         scope.launch { WeatherStore.requestRefresh() }
                                     }
                                 }
-                                null -> item {
+                                null -> item(key = "status-empty", contentType = "status") {
                                     LazyPageEmptyState(
                                         icon = NexioIcons.CloudFill,
                                         title = WeatherStr.emptyHint(),
                                         summary = WeatherStr.tapRefresh(),
-                                        modifier = Modifier.weatherGlassSurface(remember { ContinuousRoundedRectangle(20.dp) })
+                                        modifier = Modifier.weatherGlassSurface(remember { RoundedCornerShape(20.dp) })
                                             .clickable { scope.launch { WeatherStore.requestRefresh() } },
                                     )
                                 }
                                 else -> {
-                                    item {
+                                    item(key = "hero", contentType = "hero") {
                                         HeroCard(
                                             snapshot = data,
                                             loading = loading,
@@ -242,13 +245,13 @@ fun WeatherScreen(
                                             onOpenAir = { sheetTarget = WeatherSheetTarget.Air },
                                         )
                                     }
-                                    if (data.alerts.isNotEmpty()) item { AlertCard(data.alerts) }
+                                    if (data.alerts.isNotEmpty()) item(key = "alerts", contentType = "alerts") { AlertCard(data.alerts) }
                                     // 两小时逐分钟降水：只有当窗口内确实出现降雨时才展示卡片。
                                     // 逐分钟强度全为 0（两小时内没有雨）时隐藏整张卡片，
                                     // 避免一排空柱图或「无降水」文字占位。
                                     data.nowcast?.let { cast ->
                                         if (cast.values.any { it > 0.1f }) {
-                                            item {
+                                            item(key = "nowcast", contentType = "nowcast") {
                                                 when {
                                                     cast.values.isNotEmpty() -> NowcastChartCard(cast)
                                                     cast.headline.isNotBlank() || cast.detail.isNotBlank() ->
@@ -274,10 +277,10 @@ fun WeatherScreen(
                                         }
                                     }
                                     if (data.hourly.isNotEmpty()) {
-                                        item { HourlyCard(data) }
+                                        item(key = "hourly", contentType = "hourly") { HourlyCard(data) }
                                     }
                                     if (data.daily.isNotEmpty()) {
-                                        item {
+                                        item(key = "daily", contentType = "daily") {
                                             DailyCard(data, droplets = data.alerts.isEmpty()) {
                                                 sheetTarget = WeatherSheetTarget.Days
                                             }
@@ -285,11 +288,9 @@ fun WeatherScreen(
                                     }
                                     // 空气质量不再单独占一张卡：头部那颗胶囊点开就是它（整卡信息量比
                                     // 主页面其它卡多一倍，摆在这里会把"看天气"变成"看报表"）
-                                    item {
-                                        DetailGrid(data) { sheetTarget = WeatherSheetTarget.Metric(it) }
-                                    }
-                                    if (data.indices.isNotEmpty()) item { IndexCard(data) }
-                                    item { SourceFooter(data) }
+                                    detailGridItems(data) { sheetTarget = WeatherSheetTarget.Metric(it) }
+                                    if (data.indices.isNotEmpty()) item(key = "index", contentType = "index") { IndexCard(data) }
+                                    item(key = "footer", contentType = "footer") { SourceFooter(data) }
                                 }
                             }
                         }
@@ -380,14 +381,19 @@ internal fun Modifier.weatherGlassSurface(shape: Shape, topSheen: Boolean = fals
     val fillAlpha = AppMaterialSettings.solidSurfaceAlpha(if (isNight) 0.46f else 0.42f)
     val rim = if (isNight) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.34f)
     val sheen = if (isNight) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.20f)
+    val sheenBrush = remember(topSheen, sheen) {
+        if (topSheen) Brush.verticalGradient(0f to sheen, 0.65f to Color.Transparent) else null
+    }
     return this
         .clip(shape)
         .background(fill.copy(alpha = fillAlpha), shape)
-        .drawBehind {
-            if (topSheen) {
-                drawRect(Brush.verticalGradient(0f to sheen, 0.65f to Color.Transparent))
+        .then(
+            if (sheenBrush != null) {
+                Modifier.drawBehind { drawRect(sheenBrush) }
+            } else {
+                Modifier
             }
-        }
+        )
         .border(0.7.dp, rim, shape)
 }
 
@@ -420,7 +426,7 @@ private fun SkyCard(
                 },
             )
             .weatherGlassSurface(
-                shape = remember { ContinuousRoundedRectangle(20.dp) },
+                shape = remember { RoundedCornerShape(20.dp) },
                 topSheen = topSheen,
             ),
         content = content,
@@ -513,6 +519,15 @@ private fun HeroCard(
     // 天光跟着"什么天气 + 什么时段"走：晴天暖、雨天冷、雷天发紫、夜里压成深蓝
     val darkTheme = NexioTheme.colorScheme.surface.luminance() < 0.5f
     val (skyTop, skyBottom) = heroSky(snapshot, darkTheme)
+    val skyBrush = remember(skyTop, skyBottom, darkTheme) {
+        Brush.linearGradient(
+            // 深色底本来就暗，低 alpha 就够"发光"；浅色底要和白色拉开，
+            // 必须把颜色本身抬亮（见 heroSky）再加大 alpha，否则是一块灰渍
+            0f to skyTop.copy(alpha = if (darkTheme) 0.34f else 0.62f),
+            0.55f to skyBottom.copy(alpha = if (darkTheme) 0.14f else 0.30f),
+            1f to Color.Transparent,
+        )
+    }
 
     SkyCard(modifier = Modifier.fillMaxWidth(), topSheen = true, droplets = true) {
         Box {
@@ -521,15 +536,7 @@ private fun HeroCard(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(
-                        Brush.linearGradient(
-                            // 深色底本来就暗，低 alpha 就够"发光"；浅色底要和白色拉开，
-                            // 必须把颜色本身抬亮（见 heroSky）再加大 alpha，否则是一块灰渍
-                            0f to skyTop.copy(alpha = if (darkTheme) 0.34f else 0.62f),
-                            0.55f to skyBottom.copy(alpha = if (darkTheme) 0.14f else 0.30f),
-                            1f to Color.Transparent,
-                        )
-                    )
+                    .background(skyBrush)
             )
             Column(modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -549,7 +556,7 @@ private fun HeroCard(
                         fontSize = 12.sp,
                         color = NexioTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier
-                            .clip(ContinuousRoundedRectangle(8.dp))
+                            .clip(remember { RoundedCornerShape(8.dp) })
                             .clickable { onRefresh() }
                             .padding(horizontal = 4.dp, vertical = 2.dp),
                     )
@@ -1101,89 +1108,91 @@ private fun HourlyStrip(points: List<HourPoint>) {
         modifier = Modifier
             .width(HOUR_CELL_W * points.size)
             .height(HOUR_LABEL_H + bodyH)
+            .graphicsLayer {}
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val cellW = HOUR_CELL_W.toPx()
-            val labelH = HOUR_LABEL_H.toPx()
-            val totalH = size.height
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val cellW = HOUR_CELL_W.toPx()
+                    val labelH = HOUR_LABEL_H.toPx()
+                    val totalH = size.height
+                    val canvasW = size.width
 
-            // 列分隔线：从最顶端（连时间标签那一行一起）贯到最底，两端淡出、中间最实 ——
-            // 一条等粗等浓的竖线会把"标签 / 曲线 / 图标"三行切得很硬，淡出之后它只是一道分隔提示。
-            // 竖直渐变按画布整高铺（drawLine 传 brush 时 shader 用的是 scope 尺寸）。
-            val sep = secondary
-            val sepBrush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0f to sep.copy(alpha = 0f),
-                    0.20f to sep.copy(alpha = 0.085f),
-                    0.50f to sep.copy(alpha = 0.16f),
-                    0.80f to sep.copy(alpha = 0.085f),
-                    1f to sep.copy(alpha = 0f),
-                ),
-            )
-            for (k in 1 until points.size) {
-                drawLine(
-                    brush = sepBrush,
-                    start = Offset(cellW * k, 0f),
-                    end = Offset(cellW * k, totalH),
-                    strokeWidth = 0.5.dp.toPx(),
-                )
-            }
-
-            // 两端各补一个"虚拟点"（落在卡片外半格），曲线才是平滑地延伸到边，
-            // 而不是一根直线怼上去（直线接曲线会在第一个点看到折角）
-            val real = points.indices.map { i ->
-                Offset(cellW * (i + 0.5f), labelH + yOf(i).toPx())
-            }
-            // buildList 接收者是 MutableList，`size` 是列表长度；画布宽度须先取出，否则 `size.width` 解析为 Int.width 编不过。
-            val canvasW = size.width
-            // 虚拟点的 y 用「镜像外推」(2*y0 - y1)，不是照抄端点 y ——
-            // 照抄会让切线在边上回钩，画出来是"边缘突然下坠"。
-            val leftY = real.first().y * 2f - real.getOrElse(1) { real.first() }.y
-            val rightY = real.last().y * 2f - real.getOrElse(real.lastIndex - 1) { real.last() }.y
-            val pts = buildList {
-                add(Offset(-cellW / 2f, leftY))
-                addAll(real)
-                add(Offset(canvasW + cellW / 2f, rightY))
-            }
-            if (pts.size >= 2) {
-                val path = Path()
-                path.moveTo(pts.first().x, pts.first().y)
-                for (i in 0 until pts.lastIndex) {
-                    val p0 = pts.getOrElse(i - 1) { pts[i] }
-                    val p1 = pts[i]
-                    val p2 = pts[i + 1]
-                    val p3 = pts.getOrElse(i + 2) { pts[i + 1] }
-                    // Catmull-Rom → 三次贝塞尔：曲线穿过每个整点且切线连续
-                    path.cubicTo(
-                        p1.x + (p2.x - p0.x) / 6f, p1.y + (p2.y - p0.y) / 6f,
-                        p2.x - (p3.x - p1.x) / 6f, p2.y - (p3.y - p1.y) / 6f,
-                        p2.x, p2.y,
+                    val sepBrush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to secondary.copy(alpha = 0f),
+                            0.20f to secondary.copy(alpha = 0.085f),
+                            0.50f to secondary.copy(alpha = 0.16f),
+                            0.80f to secondary.copy(alpha = 0.085f),
+                            1f to secondary.copy(alpha = 0f),
+                        ),
                     )
-                }
-                // 曲线颜色跟着温度走：同一套色阶，和七日条不会打架
-                val stops = Array(points.size) { i ->
-                    (i / (points.size - 1f)) to tempColor(temps[i] ?: ((minT + maxT) / 2))
-                }
-                // 渐变按实数点宽铺（虚拟点各占半格，端点色值沿用最近的真实点）
-                drawPath(
-                    path = path,
-                    brush = Brush.horizontalGradient(colorStops = stops),
-                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
-                )
+                    val sepStroke = 0.5.dp.toPx()
 
-                real.forEachIndexed { i, p ->
-                    if (points[i].isNow) {
-                        // 白心 + 紧贴的细环：环半径 = 白心半径 + 半个线宽，中间不留缝
-                        val core = 4.2.dp.toPx()
-                        val stroke = 1.2.dp.toPx()
-                        drawCircle(Color.White, radius = core, center = p)
-                        drawCircle(accent, radius = core + stroke / 2f, center = p, style = Stroke(stroke))
-                    } else {
-                        drawCircle(tempColor(temps[i] ?: 15.0), radius = 2.dp.toPx(), center = p)
+                    val real = points.indices.map { i ->
+                        Offset(cellW * (i + 0.5f), labelH + yOf(i).toPx())
+                    }
+                    val leftY = real.first().y * 2f - real.getOrElse(1) { real.first() }.y
+                    val rightY = real.last().y * 2f - real.getOrElse(real.lastIndex - 1) { real.last() }.y
+                    val pts = buildList {
+                        add(Offset(-cellW / 2f, leftY))
+                        addAll(real)
+                        add(Offset(canvasW + cellW / 2f, rightY))
+                    }
+                    val curvePath = Path()
+                    if (pts.size >= 2) {
+                        curvePath.moveTo(pts.first().x, pts.first().y)
+                        for (i in 0 until pts.lastIndex) {
+                            val p0 = pts.getOrElse(i - 1) { pts[i] }
+                            val p1 = pts[i]
+                            val p2 = pts[i + 1]
+                            val p3 = pts.getOrElse(i + 2) { pts[i + 1] }
+                            curvePath.cubicTo(
+                                p1.x + (p2.x - p0.x) / 6f, p1.y + (p2.y - p0.y) / 6f,
+                                p2.x - (p3.x - p1.x) / 6f, p2.y - (p3.y - p1.y) / 6f,
+                                p2.x, p2.y,
+                            )
+                        }
+                    }
+                    val stops = Array(points.size) { i ->
+                        (i / (points.size - 1f)) to tempColor(temps[i] ?: ((minT + maxT) / 2))
+                    }
+                    val lineBrush = Brush.horizontalGradient(colorStops = stops)
+                    val lineStroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                    val nowCore = 4.2.dp.toPx()
+                    val nowRingStroke = Stroke(1.2.dp.toPx())
+                    val nowRingRadius = nowCore + 0.6.dp.toPx()
+                    val dotRadius = 2.dp.toPx()
+                    val dotColors = List(points.size) { i -> tempColor(temps[i] ?: 15.0) }
+
+                    onDrawBehind {
+                        for (k in 1 until points.size) {
+                            drawLine(
+                                brush = sepBrush,
+                                start = Offset(cellW * k, 0f),
+                                end = Offset(cellW * k, totalH),
+                                strokeWidth = sepStroke,
+                            )
+                        }
+                        if (pts.size >= 2) {
+                            drawPath(
+                                path = curvePath,
+                                brush = lineBrush,
+                                style = lineStroke,
+                            )
+                            real.forEachIndexed { i, p ->
+                                if (points[i].isNow) {
+                                    drawCircle(Color.White, radius = nowCore, center = p)
+                                    drawCircle(accent, radius = nowRingRadius, center = p, style = nowRingStroke)
+                                } else {
+                                    drawCircle(dotColors[i], radius = dotRadius, center = p)
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
+        )
 
         Row(modifier = Modifier.fillMaxSize()) {
             points.forEachIndexed { i, point ->
@@ -1268,12 +1277,12 @@ internal fun minuteOfClock(raw: String): Int? {
  * 逐日行的列位置，全部是「行宽的百分比」：0 = 左缘，1 = 右缘，0.5 = 正中心。
  * 各列之间互不影响，想让某一列靠右就单独加大它的 START/END。
  */
-private const val DAY_LABEL_SPAN = 0.14f      // 日期
-private const val DAY_TEXT_START = 0.20f      // 天气
-private const val DAY_TEXT_SPAN = 0.24f
-private const val DAY_ICON_CENTER = 0.47f     // 图标中心
-private const val DAY_LOW_START = 0.565f      // 低温
-private const val DAY_LOW_SPAN = 0.11f
+private const val DAY_LABEL_SPAN = 0.15f      // 日期
+private const val DAY_TEXT_START = 0.165f     // 天气
+private const val DAY_TEXT_SPAN = 0.305f
+private const val DAY_ICON_CENTER = 0.515f    // 图标中心
+private const val DAY_LOW_START = 0.57f       // 低温
+private const val DAY_LOW_SPAN = 0.105f
 private const val DAY_BAR_START = 0.70f       // 温度条
 private const val DAY_BAR_SPAN = 0.18f
 private const val DAY_HIGH_START = 0.88f      // 高温
@@ -1342,69 +1351,62 @@ private fun DailyRow(
     val label = dayLabel(index, day.date)
     val isToday = index == 0
     val secondary = NexioTheme.colorScheme.onSurfaceVariantSummary
-    // 绝对比例定位：每列的起点/宽度直接写死成行宽的百分比，互不挤压。
-    // 0f 是左边、1f 是右边、0.5f 就是正中心 —— 调某一列不会牵动旁边的列。
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val w = maxWidth
+    // 用比例 weight 替代 BoxWithConstraints，避免 7 行在列表滚动入屏时触发子组合
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = label,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .width(w * DAY_LABEL_SPAN),
+            modifier = Modifier.weight(DAY_LABEL_SPAN),
             fontSize = 15.sp,
             fontWeight = if (isToday) FontWeight.Medium else null,
             color = NexioTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        Spacer(Modifier.weight(0.015f))
         Text(
             text = weatherTextDisplay(day.dayText.ifBlank { day.nightText }),
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = w * DAY_TEXT_START)
-                .width(w * DAY_TEXT_SPAN),
+            modifier = Modifier.weight(DAY_TEXT_SPAN),
             fontSize = 15.sp,
             color = NexioTheme.colorScheme.onSurface,
             textAlign = TextAlign.Start,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Image(
-            painter = painterResource(weatherIconRes(day.dayText, false)),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = w * DAY_ICON_CENTER - 12.dp)
-                .size(24.dp),
-        )
+        Box(
+            modifier = Modifier.weight(0.09f),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(weatherIconRes(day.dayText, false)),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.weight(0.01f))
         Text(
             text = day.low?.let { "${it.toInt()}°" } ?: "—",
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = w * DAY_LOW_START)
-                .width(w * DAY_LOW_SPAN),
+            modifier = Modifier.weight(DAY_LOW_SPAN),
             fontSize = 15.sp,
             color = secondary,
             textAlign = TextAlign.End,
             maxLines = 1,
         )
+        Spacer(Modifier.weight(0.025f))
         TempRangeBar(
             low = day.low,
             high = day.high,
             minTemp = minTemp,
             maxTemp = maxTemp,
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = w * DAY_BAR_START)
-                .width(w * DAY_BAR_SPAN)
+                .weight(DAY_BAR_SPAN)
                 .height(6.dp),
         )
         Text(
             text = day.high?.let { "${it.toInt()}°" } ?: "—",
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .offset(x = w * DAY_HIGH_START)
-                .width(w * DAY_HIGH_SPAN),
+            modifier = Modifier.weight(DAY_HIGH_SPAN),
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
             color = NexioTheme.colorScheme.onSurface,
@@ -1462,23 +1464,28 @@ internal fun TempRangeBar(
     val span = (maxTemp - minTemp).coerceAtLeast(1.0)
     val startF = (((low ?: minTemp) - minTemp) / span).coerceIn(0.0, 1.0).toFloat()
     val endF = (((high ?: maxTemp) - minTemp) / span).coerceIn(0.0, 1.0).toFloat()
-    Canvas(modifier = modifier) {
-        val radius = CornerRadius(size.height / 2f)
-        drawRoundRect(color = track, cornerRadius = radius)
-        val left = size.width * startF
-        // 至少留 8%：1℃ 温差的日子也得看得见，不能画成 0 像素
-        val width = (size.width * (endF - startF)).coerceAtLeast(size.width * 0.08f)
-        drawRoundRect(
-            brush = Brush.horizontalGradient(
-                colors = listOf(lowC, highC),
+    val colors = remember(lowC, highC) { listOf(lowC, highC) }
+    Box(
+        modifier = modifier.drawWithCache {
+            val radius = CornerRadius(size.height / 2f)
+            val left = size.width * startF
+            val width = (size.width * (endF - startF)).coerceAtLeast(size.width * 0.08f)
+            val barBrush = Brush.horizontalGradient(
+                colors = colors,
                 startX = left,
                 endX = left + width,
-            ),
-            topLeft = Offset(left, 0f),
-            size = Size(width, size.height),
-            cornerRadius = radius,
-        )
-    }
+            )
+            onDrawBehind {
+                drawRoundRect(color = track, cornerRadius = radius)
+                drawRoundRect(
+                    brush = barBrush,
+                    topLeft = Offset(left, 0f),
+                    size = Size(width, size.height),
+                    cornerRadius = radius,
+                )
+            }
+        }
+    )
 }
 
 /** 指标小格：浅底 + 名称 + 数值（单位贴在同一行基线）。 */
@@ -1487,7 +1494,7 @@ internal fun MetricTile(label: String, value: String, unit: String, modifier: Mo
     val secondary = NexioTheme.colorScheme.onSurfaceVariantSummary
     Column(
         modifier = modifier
-            .background(NexioTheme.colorScheme.onSurface.copy(alpha = 0.05f), ContinuousRoundedRectangle(12.dp))
+            .background(NexioTheme.colorScheme.onSurface.copy(alpha = 0.05f), remember { RoundedCornerShape(12.dp) })
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(text = label, fontSize = 12.sp, color = secondary, maxLines = 1)
@@ -1594,7 +1601,7 @@ private fun IndexTile(index: LifeIndex, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .background(NexioTheme.colorScheme.onSurface.copy(alpha = 0.05f), ContinuousRoundedRectangle(14.dp))
+            .background(NexioTheme.colorScheme.onSurface.copy(alpha = 0.05f), remember { RoundedCornerShape(14.dp) })
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Text(text = index.name, fontSize = 12.sp, color = secondary, maxLines = 1)

@@ -11,7 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -146,33 +146,38 @@ fun BackToNowFloatingButton(
                 translationX = contentMin * tanh(GlassDragTranslationDamping * offset.x / contentMin)
                 translationY = contentMin * tanh(GlassDragTranslationDamping * offset.y / contentMin)
             }
-            .drawBehind {
+            .drawWithCache {
                 // 阴影画在 shadowPadding 内缩矩形上，模糊半径落在预留边距里，不会被父级裁切
                 val inset = shadowPadding.toPx()
-                // 略偏下，更像自然光投影
                 val offsetY = 4.dp.toPx()
-                if (size.width <= inset * 2 || size.height <= inset * 2) return@drawBehind
-                val blurRadius = 10f * density
-                val radius = (size.height - inset * 2) / 2f
-                // 跨平台阴影：compose Path + miuix expect/actual（原为 Paint+BlurMaskFilter）
-                val path = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            rect = Rect(
-                                inset,
-                                inset + offsetY,
-                                size.width - inset,
-                                size.height - inset + offsetY,
+                val valid = size.width > inset * 2 && size.height > inset * 2
+                val blurRadius = (10f * density).coerceAtLeast(0.1f)
+                val radius = ((size.height - inset * 2) / 2f).coerceAtLeast(0f)
+                val path = if (valid) {
+                    Path().apply {
+                        addRoundRect(
+                            RoundRect(
+                                rect = Rect(
+                                    inset,
+                                    inset + offsetY,
+                                    size.width - inset,
+                                    size.height - inset + offsetY,
+                                ),
+                                cornerRadius = CornerRadius(radius, radius),
                             ),
-                            cornerRadius = CornerRadius(radius, radius),
-                        ),
-                    )
+                        )
+                    }
+                } else null
+                val resolvedColor = shadowColor.copy(alpha = shadowAlpha)
+                onDrawBehind {
+                    if (path != null) {
+                        drawBlurredPathShadow(
+                            path = path,
+                            color = resolvedColor,
+                            blurRadius = blurRadius,
+                        )
+                    }
                 }
-                drawBlurredPathShadow(
-                    path = path,
-                    color = shadowColor.copy(alpha = shadowAlpha),
-                    blurRadius = blurRadius.coerceAtLeast(0.1f),
-                )
             },
         contentAlignment = Alignment.Center
     ) {

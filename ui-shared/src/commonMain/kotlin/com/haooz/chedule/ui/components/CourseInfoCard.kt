@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -154,7 +155,7 @@ internal fun CourseInfoCard(
     // Card 自身的裁剪、玻璃表面与左侧竖条必须用同一圆角，否则竖条在圆角处会脱离卡片轮廓。
     val cardCornerRadius = (glass?.cornerRadius ?: 20f).dp
     val glassShape = remember(cardCornerRadius) {
-        ContinuousRoundedRectangle(cardCornerRadius)
+        RoundedCornerShape(cardCornerRadius)
     }
     val defaultCourseColors = rememberCourseColors(course, glass?.isDark ?: isAppDarkTheme())
     // 与源卡同口径取色（未设置跟强调色），展开前后不跳色；只覆盖课程色那层
@@ -407,7 +408,7 @@ internal fun CourseInfoCard(
                                     fontWeight = FontWeight.Medium,
                                     color = cardAccent,
                                     modifier = Modifier
-                                        .clip(ContinuousRoundedRectangle(8.dp))
+                                        .clip(RoundedCornerShape(8.dp))
                                         .clickable { onEdit(course) }
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
@@ -518,7 +519,7 @@ private fun BoxScope.OverlapCompactContent(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 5.dp)
-                .clip(ContinuousRoundedRectangle(4.dp))
+                .clip(RoundedCornerShape(4.dp))
                 .background(accent.copy(alpha = 0.1f))
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             maxLines = 1,
@@ -535,7 +536,7 @@ private fun BoxScope.OverlapCompactContent(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 5.dp)
-                .clip(ContinuousRoundedRectangle(4.dp))
+                .clip(RoundedCornerShape(4.dp))
                 .background(accent.copy(alpha = 0.1f))
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             maxLines = 1,
@@ -568,7 +569,7 @@ private fun WeekBadge(
     val idle = NexioTheme.colorScheme.onSurfaceVariantActions
     Box(
         modifier = modifier
-            .clip(ContinuousRoundedRectangle(7.dp))
+            .clip(RoundedCornerShape(7.dp))
             .background(
                 if (highlighted) accentColor.copy(alpha = 0.12f) else idle.copy(alpha = 0.08f)
             )
@@ -653,7 +654,7 @@ private fun CourseNoteBlock(
             .fillMaxWidth()
             .padding(horizontal = 14.dp)
             .padding(bottom = 14.dp)
-            .clip(ContinuousRoundedRectangle(10.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(
                 when {
                     editing -> accent.copy(alpha = 0.06f)

@@ -83,27 +83,26 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="46dp"
                 android:orientation="vertical"
                 android:gravity="start"
                 android:layout_marginEnd="10dp">
 
                 <TextView
                     android:id="@+id/widget_time_start1"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_start_color"
                     android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/widget_time_end1"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_end_color"
                     android:fontFamily="sans-serif-medium" />
             </LinearLayout>
@@ -178,27 +177,26 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="46dp"
                 android:orientation="vertical"
                 android:gravity="start"
                 android:layout_marginEnd="10dp">
 
                 <TextView
                     android:id="@+id/widget_time_start2"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_start_color"
                     android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/widget_time_end2"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_end_color"
                     android:fontFamily="sans-serif-medium" />
             </LinearLayout>
@@ -273,27 +271,26 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="46dp"
                 android:orientation="vertical"
                 android:gravity="start"
                 android:layout_marginEnd="10dp">
 
                 <TextView
                     android:id="@+id/widget_time_start3"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_start_color"
                     android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/widget_time_end3"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_end_color"
                     android:fontFamily="sans-serif-medium" />
             </LinearLayout>
@@ -368,27 +365,26 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="46dp"
                 android:orientation="vertical"
                 android:gravity="start"
                 android:layout_marginEnd="10dp">
 
                 <TextView
                     android:id="@+id/widget_time_start4"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_start_color"
                     android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/widget_time_end4"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_end_color"
                     android:fontFamily="sans-serif-medium" />
             </LinearLayout>
@@ -463,27 +459,26 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="46dp"
                 android:orientation="vertical"
                 android:gravity="start"
                 android:layout_marginEnd="10dp">
 
                 <TextView
                     android:id="@+id/widget_time_start5"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_start_color"
                     android:fontFamily="sans-serif-medium" />
 
                 <TextView
                     android:id="@+id/widget_time_end5"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="12dp"
                     android:maxLines="1"
-                    android:ellipsize="end"
                     android:textColor="@color/widget_time_end_color"
                     android:fontFamily="sans-serif-medium" />
             </LinearLayout>

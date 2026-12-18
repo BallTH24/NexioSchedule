@@ -528,7 +528,8 @@ object IslandNotificationHelper {
         teacher: String,
         isCustomTime: Boolean
     ): String = buildString {
-        if (!isCustomTime && section.isNotEmpty()) append(section)
+        val displaySection = AndroidNotifStr.formatSection(section)
+        if (!isCustomTime && displaySection.isNotEmpty()) append(displaySection)
         if (classroom.isNotEmpty()) {
             if (isNotEmpty()) append(AndroidWidgetStr.infoSeparator())
             append(classroom)
@@ -565,8 +566,8 @@ object IslandNotificationHelper {
         } else {
             shortCourse
         }
-        // 自定义时间课的 section 是「开始 - 结束」，再拼一次会变成「时间｜时间」
-        val showSection = section.isNotEmpty() && !isCustomTime
+        val displaySection = AndroidNotifStr.formatSection(section)
+        val showSection = displaySection.isNotEmpty() && !isCustomTime
         val baseContent = buildString {
             if (startTime.isNotEmpty()) append(startTime)
             if (endTime.isNotEmpty() && endTime != startTime) {
@@ -575,7 +576,7 @@ object IslandNotificationHelper {
             }
             if (showSection) {
                 if (isNotEmpty()) append(AndroidWidgetStr.infoSeparator())
-                append(section)
+                append(displaySection)
             }
         }
 

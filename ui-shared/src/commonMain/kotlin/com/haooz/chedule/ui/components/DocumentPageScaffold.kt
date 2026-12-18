@@ -156,7 +156,7 @@ fun DocumentPageScaffold(
         nativeChrome?.tintArgb = tintArgb
     }
 
-    val liquidGlassBackdrop = rememberLayerBackdrop()
+    val liquidGlassBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
     // 弹窗采样层统一由 overlayDialogBackdrop 判：分栏宿主提供了整页层就用整页的。
     val pageBackdrop = overlayDialogBackdrop(liquidGlassBackdrop)
     val scrollBehavior = rememberSharedScrollBehavior()

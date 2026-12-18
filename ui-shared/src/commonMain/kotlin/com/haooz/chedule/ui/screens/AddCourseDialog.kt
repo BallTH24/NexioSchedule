@@ -46,6 +46,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -1777,24 +1778,27 @@ private fun WeekSettingCard(
                 derivedStateOf { selectableEvenWeeks.any { it in form.selectedWeeks } }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // 必须在 Row lambda 内算：放外层会把派生态读取抬到整卡作用域
+                // 必须在 Column lambda 内算：放外层会把派生态读取抬到整卡作用域
                 val hasMixedSelection = someSelectableOddSelected && someSelectableEvenSelected
                 Text(
                     text = CourseEditStr.classWeeks(),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
-                    color = NexioTheme.colorScheme.onSurface
+                    color = NexioTheme.colorScheme.onSurface,
+                    maxLines = 1,
                 )
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
@@ -1814,12 +1818,15 @@ private fun WeekSettingCard(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = CourseEditStr.all(),
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             color = NexioTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
 
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
@@ -1845,12 +1852,15 @@ private fun WeekSettingCard(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = CourseEditStr.oddWeeks(),
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             color = NexioTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
 
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
@@ -1875,7 +1885,9 @@ private fun WeekSettingCard(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = CourseEditStr.evenWeeks(),
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             color = NexioTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }

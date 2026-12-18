@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -37,7 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.BlendMode
@@ -71,6 +72,7 @@ import com.haooz.chedule.ui.components.LocalNestedHorizontalPagerBounds
 import com.haooz.chedule.ui.components.PagerPageIndicator
 import com.haooz.chedule.ui.components.WeatherAlertBadge
 import com.haooz.chedule.weather.WeatherAlert
+import com.haooz.chedule.weather.weatherTextDisplay
 import com.haooz.chedule.ui.components.text.material.Text as Text
 import com.haooz.chedule.ui.utils.isAppDarkTheme
 import com.haooz.chedule.ui.utils.rememberWeatherVisible
@@ -220,8 +222,10 @@ private data class CourseStatusPage(
     /** null = 当前无课；占位页让卡片高度与动画走同一条路径。 */
     val course: Course?,
     val label: String,
-    val timeMessage: String,
-    val progressPercent: Int?,
+    /** 进行中课的开始时刻；下一节课页为 null。 */
+    val start: LocalTime?,
+    /** 目标时刻：进行中为结束时刻，未开始为开始时刻；无课时为 null。 */
+    val targetTime: LocalTime?,
     /** 进行中课的结束时刻；下一节课页为 null。 */
     val end: LocalTime?,
     val ongoing: Boolean,
@@ -236,11 +240,11 @@ private data class CourseStatus(
 )
 
 /** 上课进度按整数百分比量化：一节课约 27 秒才跨 1%，进度条看起来仍连续。 */
-private fun progressPercentOf(range: CourseTimeRange, now: LocalTime): Int {
+private fun progressPercentOf(start: LocalTime, end: LocalTime, now: LocalTime): Int {
     // 起止相同按满 24 小时处理，与 CourseTimeSpan 的口径一致
-    val total = millisBetween(range.start, range.end, allowRollover = true)
+    val total = millisBetween(start, end, allowRollover = true)
         .takeIf { it > 0L } ?: (24L * 60L * 60L * 1000L)
-    val elapsed = millisBetween(range.start, now, allowRollover = true)
+    val elapsed = millisBetween(start, now, allowRollover = true)
     return ((elapsed * 100L) / total).coerceIn(0L, 100L).toInt()
 }
 
@@ -268,8 +272,8 @@ private fun rememberCourseStatus(
                         label = if (ongoing.size > 1) {
                             AssistantStr.inClassPage(index, ongoing.size)
                         } else AssistantStr.inClass(),
-                        timeMessage = formatRemainingUntil(now, range.end, isCountdownToStart = false),
-                        progressPercent = progressPercentOf(range, now),
+                        start = range.start,
+                        targetTime = range.end,
                         end = range.end,
                         ongoing = true,
                     )
@@ -280,8 +284,8 @@ private fun rememberCourseStatus(
                     CourseStatusPage(
                         course = next.course,
                         label = AssistantStr.nextClass(),
-                        timeMessage = formatRemainingUntil(now, next.start, isCountdownToStart = true),
-                        progressPercent = null,
+                        start = null,
+                        targetTime = next.start,
                         end = null,
                         ongoing = false,
                     )
@@ -289,7 +293,7 @@ private fun rememberCourseStatus(
             }
             // 空档也留一页：分页高度与退场动画走同一条路径，不用另一套空状态布局
             if (ongoing.isEmpty() && next == null) {
-                add(CourseStatusPage(null, "", "", null, null, false))
+                add(CourseStatusPage(null, "", null, null, null, false))
             }
         }
         val primaryEnd = ongoing.map { it.end }.minOrNull()
@@ -305,7 +309,7 @@ private fun rememberCourseStatus(
     LaunchedEffect(ranges) {
         while (true) {
             val newStatus = statusAt(nowLocalTime())
-            // 未变化不写状态，避免每秒重组
+            // 只在结构边界（课程切换/结课）更新，倒计时每秒刷新下放到叶子 produceState
             if (newStatus != status) status = newStatus
             delay(1000L.milliseconds)
         }
@@ -706,6 +710,64 @@ private fun generateSmartTip(
 }
 
 @Composable
+private fun LiveCountdownText(
+    targetTime: LocalTime,
+    isCountdownToStart: Boolean,
+    style: TextStyle,
+    color: Color,
+) {
+    val timeMessage by produceState(
+        initialValue = formatRemainingUntil(nowLocalTime(), targetTime, isCountdownToStart),
+        targetTime,
+        isCountdownToStart,
+        AppLanguage.resolved,
+    ) {
+        while (true) {
+            val now = nowLocalTime()
+            value = formatRemainingUntil(now, targetTime, isCountdownToStart)
+            val remain = millisBetween(now, targetTime, allowRollover = true)
+            delay(if (remain in 0L..65_000L) 1000L.milliseconds else 15_000L.milliseconds)
+        }
+    }
+    if (timeMessage.isNotBlank()) {
+        Text(
+            text = timeMessage,
+            style = style,
+            fontWeight = FontWeight.Medium,
+            color = color,
+            textAlign = TextAlign.End,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun LiveCourseRuleBar(
+    startTime: LocalTime?,
+    endTime: LocalTime?,
+    ongoing: Boolean,
+) {
+    val percent by produceState<Int?>(
+        initialValue = if (ongoing && startTime != null && endTime != null) {
+            progressPercentOf(startTime, endTime, nowLocalTime())
+        } else null,
+        startTime,
+        endTime,
+        ongoing,
+    ) {
+        if (!ongoing || startTime == null || endTime == null) {
+            value = null
+            return@produceState
+        }
+        while (true) {
+            value = progressPercentOf(startTime, endTime, nowLocalTime())
+            delay(10_000L.milliseconds)
+        }
+    }
+    CourseRuleBar(percent = percent)
+}
+
+@Composable
 private fun CoursePageContent(
     page: CourseStatusPage,
     isExam: Boolean,
@@ -719,7 +781,7 @@ private fun CoursePageContent(
 ) {
     // Pager 把 pageContent 的每个顶层节点当成一页横排，必须自己收成一个 Column
     Column(modifier = Modifier.fillMaxWidth()) {
-        if (isExam || page.label.isNotBlank() || page.timeMessage.isNotBlank()) {
+        if (isExam || page.label.isNotBlank() || page.targetTime != null) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -727,14 +789,12 @@ private fun CoursePageContent(
             ) {
                 if (isExam) ExamTicket(tint = accent)
                 else if (page.label.isNotBlank()) StatusBadge(text = page.label)
-                if (page.timeMessage.isNotBlank()) {
-                    Text(
-                        text = page.timeMessage,
+                page.targetTime?.let { target ->
+                    LiveCountdownText(
+                        targetTime = target,
+                        isCountdownToStart = !page.ongoing,
                         style = countdownStyle,
-                        fontWeight = FontWeight.Medium,
                         color = accent,
-                        textAlign = TextAlign.End,
-                        maxLines = 1
                     )
                 }
             }
@@ -769,7 +829,7 @@ private fun CoursePageContent(
         }
 
         Spacer(modifier = Modifier.height(RULE_GAP))
-        CourseRuleBar(percent = page.progressPercent)
+        LiveCourseRuleBar(startTime = page.start, endTime = page.end, ongoing = page.ongoing)
         Spacer(modifier = Modifier.height(RULE_GAP))
     }
 }
@@ -920,26 +980,33 @@ fun TodayAssistantCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { nestedPagerBounds.bounds = it.boundsInRoot() }
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            // 左右各 16dp 让内容自身淡出，不画卡片色，避免玻璃下露出实色
-                            val fade = with(density) { PagerEdgeFade.toPx() }
-                                .coerceAtMost(size.width / 3f) / size.width.coerceAtLeast(1f)
-                            drawRect(
-                                brush = Brush.horizontalGradient(
-                                    colorStops = arrayOf(
-                                        0f to Color.Transparent,
-                                        fade * 0.5f to Color.Black.copy(alpha = 0.25f),
-                                        fade to Color.Black,
-                                        1f - fade to Color.Black,
-                                        1f - fade * 0.5f to Color.Black.copy(alpha = 0.25f),
-                                        1f to Color.Transparent,
-                                    ),
-                                ),
-                                blendMode = BlendMode.DstIn,
-                            )
-                        },
+                        .then(
+                            if (pages.size > 1) {
+                                Modifier
+                                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                    .drawWithCache {
+                                        val fade = PagerEdgeFade.toPx()
+                                            .coerceAtMost(size.width / 3f) / size.width.coerceAtLeast(1f)
+                                        val edgeBrush = Brush.horizontalGradient(
+                                            colorStops = arrayOf(
+                                                0f to Color.Transparent,
+                                                fade * 0.5f to Color.Black.copy(alpha = 0.25f),
+                                                fade to Color.Black,
+                                                1f - fade to Color.Black,
+                                                1f - fade * 0.5f to Color.Black.copy(alpha = 0.25f),
+                                                1f to Color.Transparent,
+                                            ),
+                                        )
+                                        onDrawWithContent {
+                                            drawContent()
+                                            // 左右各 16dp 让内容自身淡出，不画卡片色，避免玻璃下露出实色
+                                            drawRect(brush = edgeBrush, blendMode = BlendMode.DstIn)
+                                        }
+                                    }
+                            } else {
+                                Modifier
+                            }
+                        ),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     verticalAlignment = Alignment.Top,
                     pageSpacing = 32.dp,
@@ -1027,7 +1094,7 @@ fun TodayAssistantCard(
                             Text(
                                 // 兜底字段可能为空：别拼出「7°C 雾 · 」这种挂着的分隔符
                                 text = buildString {
-                                    append("${weather.temperature.toInt()}°C ${weather.weatherType}")
+                                    append("${weather.temperature.toInt()}°C ${weatherTextDisplay(weather.weatherType)}")
                                     if (weather.notice.isNotBlank()) append(" · ${weather.notice}")
                                 },
                                 style = textStyles.body2,

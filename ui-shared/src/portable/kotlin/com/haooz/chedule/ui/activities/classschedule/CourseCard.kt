@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -401,7 +403,7 @@ fun CourseCard(
         )
     }
 
-    val cardShape = remember(cornerRadius) { ContinuousRoundedRectangle(cornerRadius.dp) }
+    val cardShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius.dp) }
     // 静止卡不挂合成层：大量卡片的常驻 graphicsLayer 是滑动 draw 热点
     val needTransformLayer = sinkPressed || sinkActive || isDragging || rippleAnimating || enterAnimating
     val transformModifier = if (needTransformLayer) {
@@ -612,7 +614,7 @@ internal fun rememberCourseCardSurface(
 /** 分层表面：垫底纯色 → 柔光玻璃 → 表面色，顺序不可对调。 */
 internal fun layeringSurfaceModifier(
     baseModifier: Modifier,
-    cardShape: ContinuousRoundedRectangle,
+    cardShape: Shape,
     solidBackingColor: Color?,
     surfaceColor: Color,
     glassModifier: Modifier?,
@@ -633,7 +635,7 @@ internal fun rememberGlassModifier(
     softGlassSurface: SoftGlassSurface?,
     glassBackdrop: GlassBackdrop?,
     glassStyle: SoftGlassStyle?,
-    cardShape: ContinuousRoundedRectangle,
+    cardShape: Shape,
     cornerRadius: Float,
     coords: Array<LayoutCoordinates?>,
     redraw: () -> Unit,
@@ -1208,7 +1210,7 @@ private fun TimeCapsule(
                 top = if (isTopEdge) edge else 0.dp,
                 bottom = if (isTopEdge) 0.dp else edge,
             )
-            .clip(ContinuousRoundedRectangle(4.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(textColor.copy(alpha = 0.1f))
             .padding(horizontal = 4.dp, vertical = CapsulePaddingV),
         maxLines = 1,
@@ -1249,7 +1251,7 @@ private fun ContentDrawScope.drawOngoingOutline(
         cache.radius != cornerRadius.value ||
         cache.layoutDirection != layoutDirection
     if (sizeChanged) {
-        cache.outline = ContinuousRoundedRectangle(cornerRadius).createOutline(
+        cache.outline = RoundedCornerShape(cornerRadius).createOutline(
             size.copy(width = size.width + strokeWidthPx, height = size.height + strokeWidthPx),
             layoutDirection,
             this,

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,7 +24,6 @@ import com.haooz.chedule.ui.navigation.AppRoute
 import com.haooz.chedule.ui.navigation.LocalAppRouter
 import com.haooz.chedule.ui.utils.rememberWeatherVisible
 import com.haooz.chedule.weather.WeatherStore
-import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import org.jetbrains.compose.resources.painterResource
 import com.haooz.nexioui.theme.NexioTheme
 
@@ -45,7 +45,7 @@ internal fun ScheduleWeatherBadge(modifier: Modifier = Modifier) {
 
     Row(
         modifier = modifier
-            .clip(ContinuousRoundedRectangle(8.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable { router.navigate(AppRoute.Weather) }
             .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
