@@ -189,7 +189,7 @@ object ThaiHolidayProvider {
     ): List<HolidayEntry> {
         val byDate = LinkedHashMap<String, HolidayEntry>()
         primary.forEach { byDate[it.date] = it }
-        secondary.forEach { byDate.putIfAbsent(it.date, it) }
+        secondary.forEach { if (it.date !in byDate) byDate[it.date] = it }
         return byDate.values.toList()
     }
 }
