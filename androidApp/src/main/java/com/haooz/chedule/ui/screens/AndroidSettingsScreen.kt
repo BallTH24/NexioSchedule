@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import com.haooz.chedule.BuildConfig
 import com.haooz.chedule.data.holiday.HolidayManager
 import com.haooz.chedule.data.platform.showToast
 import com.haooz.chedule.i18n.AndroidMiscStr
@@ -110,7 +111,7 @@ fun AndroidSettingsScreen(
         },
         onHolidayDataChanged = { CourseReminderHelper.onHolidayDataChanged(context) },
         // 搜索索引要跟更新页同一口径：没上架的机型不出现「应用商店更新」
-        canOpenAppStore = { StoreOpener.isStoreListed() },
+        canOpenAppStore = { BuildConfig.IS_STORE_BUILD || StoreOpener.isStoreListed() },
         // 节假日 API 拉取：原平板页内联 HttpURLConnection（10s 超时）+ parseSourceResponse 逐字迁入
         fetchHolidayEntries = { year ->
             val conn = URL(

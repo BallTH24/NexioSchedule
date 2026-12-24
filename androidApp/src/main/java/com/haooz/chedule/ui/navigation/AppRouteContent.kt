@@ -39,9 +39,10 @@ import com.haooz.chedule.ui.screens.invalidateWeatherCache
 import com.haooz.chedule.ui.utils.AndroidBackupFileController
 import com.haooz.chedule.ui.utils.AndroidDiagnosticRecorder
 import com.haooz.chedule.ui.utils.AndroidReminderController
+import com.haooz.chedule.BuildConfig
 import com.haooz.chedule.ui.utils.AndroidScheduleFileController
-import com.haooz.chedule.ui.utils.AndroidUpdateController
 import com.haooz.chedule.ui.utils.FeatureLog
+import com.haooz.chedule.ui.utils.createAppUpdateController
 import com.haooz.chedule.ui.utils.ShareCodeApi
 import com.haooz.chedule.ui.utils.ShareCodeFetchResult
 import com.haooz.chedule.ui.utils.ThirdPartyShareImporter
@@ -131,7 +132,8 @@ fun AppRouteContent(
             val context = LocalContext.current
             UpdateSettingsRoute(
                 router = router,
-                updateController = remember { AndroidUpdateController(context) },
+                updateController = remember { createAppUpdateController(context) },
+                isStoreBuild = BuildConfig.IS_STORE_BUILD,
             )
         }
 

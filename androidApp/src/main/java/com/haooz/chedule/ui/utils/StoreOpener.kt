@@ -26,10 +26,10 @@ object StoreOpener {
 
     /**
      * 已上架应用商店的品牌白名单。只有本机能匹配到其中之一，才显示「应用商店更新」入口。
-     * 目前上架：OPPO（含一加/realme）、vivo（含 iQOO）、华为。
+     * 目前上架：OPPO（含一加/realme）、vivo（含 iQOO）、华为、小米（含 Redmi/POCO - GetApps）。
      * 注意荣耀已从华为独立（brand=honor），未上架，不能混入 HUAWEI_BRANDS。
      */
-    private val LISTED_BRANDS = VIVO_BRANDS + OPPO_BRANDS + HUAWEI_BRANDS
+    private val LISTED_BRANDS = VIVO_BRANDS + OPPO_BRANDS + HUAWEI_BRANDS + XIAOMI_BRANDS
 
     /**
      * 当前机型是否属于已上架商店之一。UI 据此决定是否展示商店更新入口；
@@ -42,30 +42,53 @@ object StoreOpener {
     }
 
     /**
-     * 调起商店。成功发出 Intent（商店或浏览器）返回 true；彻底失败返回 false。
+     * 调起商店。成功发出 Intent（商店或可选浏览器）返回 true；彻底失败返回 false。
      * 须在主线程调用。
      */
-    fun open(context: Context): Boolean {
+    fun open(context: Context, allowBrowserFallback: Boolean = true): Boolean {
         val pkg = context.packageName
-        val uri = marketUri(pkg)
+        val uri = Uri.parse(marketUri(pkg))
+        val manufacturer = Build.MANUFACTURER.lowercase(Locale.ROOT)
+        val brand = Build.BRAND.lowercase(Locale.ROOT)
+        val isXiaomi = manufacturer in XIAOMI_BRANDS || brand in XIAOMI_BRANDS
         NexioLog.i(TAG, "open store: brand=${Build.BRAND}, manufacturer=${Build.MANUFACTURER}, uri=$uri")
         return try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (isXiaomi) {
+                // Prefer Xiaomi GetApps Global (com.xiaomi.mipicks), then CN (com.xiaomi.market).
+                for (marketPkg in listOf("com.xiaomi.mipicks", "com.xiaomi.market")) {
+                    try {
+                        context.startActivity(Intent(intent).setPackage(marketPkg))
+                        return true
+                    } catch (_: ActivityNotFoundException) {
+                        NexioLog.w(TAG, "$marketPkg not found, trying next store package")
+                    }
+                }
+            }
+            context.startActivity(intent)
             true
         } catch (e: ActivityNotFoundException) {
+            if (!allowBrowserFallback) {
+                NexioLog.w(TAG, "market protocol has no handler (browser fallback disabled)", e)
+                return false
+            }
             NexioLog.w(TAG, "market protocol has no handler, fallback to browser", e)
             openFallback(context, pkg)
         } catch (e: Exception) {
+            if (!allowBrowserFallback) {
+                NexioLog.e(TAG, "startActivity failed (browser fallback disabled)", e)
+                return false
+            }
             NexioLog.e(TAG, "startActivity failed, fallback to browser", e)
             openFallback(context, pkg)
         }
     }
 
-    /** Browser fallback: Google Play Store app details page for Global users. */
+    /** Browser fallback: GitHub Releases page (app is not published on Google Play). */
     private fun openFallback(context: Context, pkg: String): Boolean = try {
-        val url = "https://play.google.com/store/apps/details?id=$pkg"
+        val url = "https://github.com/BallTH24/NexioSchedule/releases"
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        NexioLog.i(TAG, "opened browser fallback: $url")
+        NexioLog.i(TAG, "opened browser fallback ($pkg): $url")
         true
     } catch (e: Exception) {
         NexioLog.e(TAG, "browser fallback failed", e)

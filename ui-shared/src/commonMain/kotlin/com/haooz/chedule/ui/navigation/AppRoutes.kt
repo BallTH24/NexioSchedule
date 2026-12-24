@@ -836,6 +836,7 @@ fun PreferenceSettingsRoute(
 fun UpdateSettingsRoute(
     router: AppRouter,
     updateController: UpdateController = NoopUpdateController,
+    isStoreBuild: Boolean = false,
 ) {
     // 页面级模糊由脚手架挂在整页根节点（可覆盖折叠标题），此处仅持有进度源
     val pageBlur = remember { Animatable(0f) }
@@ -1057,18 +1058,21 @@ fun UpdateSettingsRoute(
                 chromeBlocked = changelogMounted && changelogOpen,
                 onChromeBlockedTap = { changelogOpen = false },
                 endAction = { barAlpha, _, _ ->
-                    SideEffect { moreMaterialAlpha.floatValue = barAlpha }
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .onGloballyPositioned {
-                                val pos = it.positionInRoot()
-                                moreSlotTopPx.floatValue = pos.y
-                                moreSlotRightPx.floatValue = pos.x + it.size.width
-                            }
-                    )
+                    if (!isStoreBuild) {
+                        SideEffect { moreMaterialAlpha.floatValue = barAlpha }
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .onGloballyPositioned {
+                                    val pos = it.positionInRoot()
+                                    moreSlotTopPx.floatValue = pos.y
+                                    moreSlotRightPx.floatValue = pos.x + it.size.width
+                                }
+                        )
+                    }
                 },
                 overlay = { backdrop ->
+                    if (!isStoreBuild) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         if (moreOpen) {
                             // 点空白收起
@@ -1136,6 +1140,7 @@ fun UpdateSettingsRoute(
                             }
                         }
                     }
+                    }
                 },
             ) { scrollBehavior, backdrop ->
                 UpdateSettingsScreen(
@@ -1143,6 +1148,7 @@ fun UpdateSettingsRoute(
                     updateController = updateController,
                     pageBlur = pageBlur,
                     heroHidden = changelogCardReady,
+                    isStoreBuild = isStoreBuild,
                     onOpenChangelog = { origin ->
                         changelogOrigin = origin
                         // 点击当帧挂载层与整页，布局完成后再启动动画
