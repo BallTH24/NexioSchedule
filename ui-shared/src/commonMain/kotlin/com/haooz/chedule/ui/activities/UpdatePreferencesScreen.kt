@@ -27,7 +27,7 @@ import com.haooz.chedule.data.storage.AppStorage
 import com.haooz.chedule.i18n.AboutStr
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
 import com.haooz.chedule.ui.components.pageTopExtra
-import com.haooz.nexioui.card.Card
+import com.haooz.chedule.ui.components.HardwareCard as Card
 import com.haooz.nexioui.dropdown.DropdownEntry
 import com.haooz.nexioui.dropdown.DropdownItem
 import com.haooz.nexioui.scaffold.Scaffold
@@ -65,6 +65,7 @@ fun UpdatePreferencesScreen(
             remove("latest_body")
             remove("latest_date")
             remove("last_check_date")
+            remove("last_check_ts")
         }
     }
 

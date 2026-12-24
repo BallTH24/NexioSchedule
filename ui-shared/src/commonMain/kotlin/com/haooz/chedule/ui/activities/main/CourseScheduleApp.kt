@@ -145,6 +145,7 @@ fun CourseScheduleApp(
     todayAssistantCard: (@Composable (TodayAssistantCardData) -> Unit)? = null,
     updateController: UpdateController? = null,
     showUpdateSettings: Boolean = true,
+    enableUpdatePrompt: Boolean = true,
 ) {
     // 语言偏好只在根组合恢复一次，AppLanguage.set 自行落盘
     remember { AppLanguage.init(LanguageStore.load()) }
@@ -224,6 +225,8 @@ fun CourseScheduleApp(
         this.todayAssistantCard = todayAssistantCard
         this.updateController = updateController
         this.showUpdateSettings = showUpdateSettings
+        this.enableUpdatePrompt = enableUpdatePrompt
+        this.canCheckUpdate = privacyConsented && !showOnboarding
     }
 
     with(state) {

@@ -1720,6 +1720,8 @@ internal fun CourseScheduleAppMainContent(
                     UpdateDialog(
                         updateController = updateController ?: NoopUpdateController,
                         liquidGlassBackdrop = overlayGlassBackdrop,
+                        enabled = enableUpdatePrompt,
+                        canCheckAndShow = canCheckUpdate,
                         onShowChanged = { updateDialogShowing = it },
                         // 「前往更新」跳到更新页，下载与安装都在那边完成。
                         onGoToUpdate = {

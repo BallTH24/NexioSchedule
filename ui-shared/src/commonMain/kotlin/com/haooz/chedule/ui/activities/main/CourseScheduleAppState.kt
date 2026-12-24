@@ -283,6 +283,8 @@ class CourseScheduleAppState {
     var todayAssistantCard: (@Composable (TodayAssistantCardData) -> Unit)? = null
     var updateController: UpdateController? = null
     var showUpdateSettings: Boolean = true
+    var enableUpdatePrompt: Boolean = true
+    var canCheckUpdate: Boolean = true
 
     // ── 4. 界面状态与交互逻辑（原主函数体）──────────────────────────────────
     /**

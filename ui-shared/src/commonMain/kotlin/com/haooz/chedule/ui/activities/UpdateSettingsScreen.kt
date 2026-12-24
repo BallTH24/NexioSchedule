@@ -98,16 +98,21 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haooz.chedule.data.platform.NoopUpdateController
+import com.haooz.chedule.data.platform.UpdateCheckResult
 import com.haooz.chedule.data.platform.UpdateController
 import com.haooz.chedule.data.platform.UpdateRelease
+import com.haooz.chedule.data.platform.applyUpdateCheckResult
 import com.haooz.chedule.data.platform.ioDispatcher
+import com.haooz.chedule.data.platform.shouldAutoCheckUpdate
 import com.haooz.chedule.data.platform.showToast
 import com.haooz.chedule.data.storage.AppStorage
+import kotlin.time.Clock
 import com.haooz.chedule.data.storage.getStringOrNull
 import com.haooz.chedule.data.util.isoLocalDateTimeText
 import com.haooz.chedule.data.util.todayLocalDate
 import com.haooz.chedule.i18n.AboutStr
 import com.haooz.chedule.i18n.ChromeStr
+import com.haooz.chedule.i18n.L
 import com.haooz.chedule.ui.activities.setting.LocalTabletSettingsPaneChrome
 import com.haooz.chedule.ui.components.DocumentPageScaffold
 import com.haooz.chedule.ui.components.pageTopExtra
@@ -123,7 +128,7 @@ import com.haooz.chedule.ui.utils.rememberScreenCornerRadiiPx
 import com.haooz.chedule.uishared.resources.Res
 import com.haooz.chedule.uishared.resources.about_app_icon
 import com.haooz.nexioui.arrowpreference.ArrowPreference
-import com.haooz.nexioui.card.Card
+import com.haooz.chedule.ui.components.HardwareCard as Card
 import com.haooz.nexioui.card.CardDefaults
 import com.haooz.nexioui.cardexpand.CardExpand
 import com.haooz.nexioui.icon.NexioIcons
@@ -155,7 +160,7 @@ import com.haooz.softglass.glass.ThemeFill
 import com.haooz.softglass.glass.applySoftGlass
 import com.haooz.softglass.platform.isRenderEffectSupported
 import com.haooz.softglass.shape.ContinuousCapsule
-import com.haooz.softglass.shape.ContinuousRoundedRectangle
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -275,6 +280,8 @@ fun UpdateSettingsScreen(
     heroHidden: Boolean = false,
     /** 页面级模糊进度（dp）。 */
     pageBlur: Animatable<Float, AnimationVector1D>? = null,
+    /** Store distribution build (e.g. Xiaomi GetApps): hides GitHub check/download button and updates via store. */
+    isStoreBuild: Boolean = false,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
@@ -297,7 +304,7 @@ fun UpdateSettingsScreen(
     val currentVersion = remember { updateController.currentVersion }
 
     var isChecking by remember { mutableStateOf(false) }
-    var hasUpdate by remember { mutableStateOf(prefs.getBoolean("has_update", false)) }
+    var hasUpdate by remember { mutableStateOf(if (isStoreBuild) false else prefs.getBoolean("has_update", false)) }
     var latestRelease by remember {
         // getString 需要非空默认值；读取可能不存在的键用 getStringOrNull。
         val savedUrl = prefs.getStringOrNull("latest_url")
@@ -337,25 +344,28 @@ fun UpdateSettingsScreen(
     var downloadFadeDone by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        if (autoCheckUpdate) {
-            val lastCheckDate = prefs.getString("last_check_date", "")
-            val today = todayIsoDate()
-            if (lastCheckDate != today) {
+        if (!isStoreBuild && autoCheckUpdate) {
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            val lastCheckTs = prefs.getLong("last_check_ts", 0L)
+            if (shouldAutoCheckUpdate(lastCheckTs, nowMs)) {
                 isChecking = true
-                val (update, release) = withContext(ioDispatcher) {
-                    updateController.checkForUpdate(effectiveDownloadSource, updateChannel)
+                val result = withContext(ioDispatcher) {
+                    updateController.checkForUpdateResult(effectiveDownloadSource, updateChannel)
                 }
-                hasUpdate = update
-                latestRelease = release
                 isChecking = false
-                prefs.edit {
-                    // KeyValueEditor 不可链式调用，必须逐条写入。
-                    putString("last_check_date", today)
-                    putBoolean("has_update", update)
-                }
-                if (update && release != null) {
-                    updateController.persistRelease(release)
-                    updateController.rememberApkDigest(release.tagName, release.apkSha256, release.apkSize)
+                hasUpdate = applyUpdateCheckResult(prefs, result, nowMs)
+                when (result) {
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        latestRelease = result.release
+                        updateController.persistRelease(result.release)
+                        updateController.rememberApkDigest(result.release.tagName, result.release.apkSha256, result.release.apkSize)
+                    }
+                    is UpdateCheckResult.UpToDate -> {
+                        latestRelease = result.release
+                    }
+                    is UpdateCheckResult.Error -> {
+                        // Preserve last_check_ts and any existing cached release on failure.
+                    }
                 }
             }
         }
@@ -377,6 +387,7 @@ fun UpdateSettingsScreen(
             remove("latest_body")
             remove("latest_date")
             remove("last_check_date")
+            remove("last_check_ts")
         }
     }
 
@@ -391,28 +402,33 @@ fun UpdateSettingsScreen(
         hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
         isChecking = true
         coroutineScope.launch {
-            val (update, release) = withContext(ioDispatcher) {
-                updateController.checkForUpdate(effectiveDownloadSource, updateChannel)
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            val result = withContext(ioDispatcher) {
+                updateController.checkForUpdateResult(effectiveDownloadSource, updateChannel)
             }
-            hasUpdate = update
-            latestRelease = release
             isChecking = false
-            actionStage = if (update && release != null) {
-                UpdateActionStage.UpdateAvailable
-            } else {
-                UpdateActionStage.Check
-            }
-            prefs.edit {
-                putBoolean("has_update", update)
-                putString("last_check_date", todayIsoDate())
-            }
-            if (update && release != null) {
-                updateController.persistRelease(release)
-                updateController.rememberApkDigest(release.tagName, release.apkSha256, release.apkSize)
-            } else if (release == null) {
-                showToast(AboutStr.checkUpdateFailedNetwork())
-            } else {
-                showToast(AboutStr.upToDate())
+            hasUpdate = applyUpdateCheckResult(prefs, result, nowMs)
+            when (result) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    latestRelease = result.release
+                    actionStage = UpdateActionStage.UpdateAvailable
+                    updateController.persistRelease(result.release)
+                    updateController.rememberApkDigest(result.release.tagName, result.release.apkSha256, result.release.apkSize)
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    latestRelease = result.release
+                    actionStage = UpdateActionStage.Check
+                    showToast(AboutStr.upToDate())
+                }
+                is UpdateCheckResult.Error -> {
+                    // Keep cached update state intact on network/HTTP errors.
+                    actionStage = if (hasUpdate && latestRelease != null) {
+                        UpdateActionStage.UpdateAvailable
+                    } else {
+                        UpdateActionStage.Check
+                    }
+                    showToast(AboutStr.checkUpdateFailedNetwork())
+                }
             }
         }
     }
@@ -518,7 +534,7 @@ fun UpdateSettingsScreen(
 
     val heroEntry = remember(currentVersion) { changelogFor(currentVersion) }
     /** 有新版本、已拿到 release 且不在检查中。 */
-    val heroHasUpdate = hasUpdate && latestRelease != null && !isChecking
+    val heroHasUpdate = !isStoreBuild && hasUpdate && latestRelease != null && !isChecking
     /** 版本卡矩形：点「更新日志」时交给路由层，从这张卡原位展开整页。 */
     val heroRectRef = remember { HeroRectRef() }
     /** 版本卡下面那张日志卡的内容；演示阶段用示例日志，真实态优先解析 release 正文。 */
@@ -655,6 +671,16 @@ fun UpdateSettingsScreen(
                                         // 应用商店更新：仅 Android 支持，与 Release 下载链路并存。
                                         ArrowPreference(
                                             title = AboutStr.updateViaStore(),
+                                            summary = if (isStoreBuild) {
+                                                L(
+                                                    "此版本通过应用商店接收更新",
+                                                    "Updates for this edition are delivered via the app store",
+                                                    "此版本透過應用商店接收更新",
+                                                    "此版本透過應用商店接收更新",
+                                                    "この版はアプリストア経由で更新されます",
+                                                    th = "เวอร์ชันนี้รับการอัปเดตผ่านร้านค้าแอปโดยตรง",
+                                                )()
+                                            } else null,
                                             onClick = {
                                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                                                 if (!updateController.openAppStore()) {
@@ -670,7 +696,8 @@ fun UpdateSettingsScreen(
                 }
             }
 
-            // 底部悬浮按钮：在列表之外，不参与内容层模糊。
+            // 底部悬浮按钮：在列表之外，不参与内容层模糊。（商店分发版改为直接通过商店更新）
+            if (!isStoreBuild) {
             UpdateActionButton(
                 stage = actionStage,
                 mix = actionMix.value,
@@ -697,6 +724,7 @@ fun UpdateSettingsScreen(
                     }
                 },
             )
+            }
         }
     }
 }
@@ -1287,7 +1315,7 @@ private fun HeroCardFace(
     content: @Composable (glass: GlassBackdrop?) -> Unit,
 ) {
     // 与设置页普通卡片使用相同圆角。
-    val shape = remember { ContinuousRoundedRectangle(20.dp) }
+    val shape = remember { RoundedCornerShape(20.dp) }
     val isDark = isAppDarkTheme()
     val baseCardColor = CardDefaults.defaultColors().color
     val primary = NexioTheme.colorScheme.primary
@@ -1619,7 +1647,7 @@ private fun AnimatedHeroVersion(heroNumber: String, color: Color, animateIn: Boo
 /** 左上角应用图标，裁成与卡片一致的连续圆角并加细描边。 */
 @Composable
 private fun HeroMonogram() {
-    val shape = remember { ContinuousRoundedRectangle(11.dp) }
+    val shape = remember { RoundedCornerShape(11.dp) }
     val isDark = isAppDarkTheme()
     val outline = if (isDark) {
         Color.White.copy(alpha = 0.16f)
@@ -1790,7 +1818,7 @@ private fun ChangelogLink(onClick: () -> Unit) {
     val summary = NexioTheme.colorScheme.onSurfaceVariantSummary
     Row(
         modifier = Modifier
-            .clip(ContinuousRoundedRectangle(12.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

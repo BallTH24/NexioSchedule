@@ -1,5 +1,65 @@
 package com.haooz.chedule.data.platform
 
+import com.haooz.chedule.data.storage.KeyValueStore
+
+/** Default interval between automatic update checks after a successful check (3 hours). */
+const val UPDATE_CHECK_COOLDOWN_MS: Long = 3L * 60L * 60L * 1000L
+
+/** Three-state outcome of an update check so failures never masquerade as "up to date". */
+sealed interface UpdateCheckResult {
+    data class UpdateAvailable(val release: UpdateRelease) : UpdateCheckResult
+    data class UpToDate(val release: UpdateRelease?) : UpdateCheckResult
+    data class Error(val message: String? = null) : UpdateCheckResult
+}
+
+/**
+ * Returns true when an automatic check should run based on [lastCheckTsMs] and [nowMs].
+ * Handles missing timestamps, clock rollbacks, and normal cooldown expiry.
+ */
+fun shouldAutoCheckUpdate(
+    lastCheckTsMs: Long,
+    nowMs: Long,
+    cooldownMs: Long = UPDATE_CHECK_COOLDOWN_MS,
+): Boolean {
+    if (lastCheckTsMs <= 0L) return true
+    if (nowMs < lastCheckTsMs) return true
+    return nowMs - lastCheckTsMs >= cooldownMs
+}
+
+/**
+ * Persists [result] into `update_settings`:
+ * - [UpdateCheckResult.UpdateAvailable]: sets `has_update = true` and records `last_check_ts`.
+ * - [UpdateCheckResult.UpToDate]: sets `has_update = false` and records `last_check_ts`.
+ * - [UpdateCheckResult.Error]: leaves `last_check_ts` and existing cached update flags untouched.
+ *
+ * Returns the effective `has_update` value after applying [result].
+ */
+fun applyUpdateCheckResult(
+    prefs: KeyValueStore,
+    result: UpdateCheckResult,
+    nowMs: Long,
+): Boolean = when (result) {
+    is UpdateCheckResult.UpdateAvailable -> {
+        prefs.edit {
+            putLong("last_check_ts", nowMs)
+            remove("last_check_date")
+            putBoolean("has_update", true)
+        }
+        true
+    }
+    is UpdateCheckResult.UpToDate -> {
+        prefs.edit {
+            putLong("last_check_ts", nowMs)
+            remove("last_check_date")
+            putBoolean("has_update", false)
+        }
+        false
+    }
+    is UpdateCheckResult.Error -> {
+        prefs.getBoolean("has_update", false)
+    }
+}
+
 /** 应用更新控制器；[checkForUpdate] 等为阻塞 IO，调用方须用 withContext(ioDispatcher) 包裹。 */
 interface UpdateController {
     /** 当前安装的版本号；取不到时为 `"未知"`。 */
@@ -7,6 +67,16 @@ interface UpdateController {
 
     /** 检查更新。失败或无新版本时返回 `(false, null)`，不抛异常。 */
     fun checkForUpdate(source: String, channel: String): Pair<Boolean, UpdateRelease?>
+
+    /** Three-state update check distinguishing errors from confirmed up-to-date results. */
+    fun checkForUpdateResult(source: String, channel: String): UpdateCheckResult {
+        val (hasUpdate, release) = checkForUpdate(source, channel)
+        return when {
+            release == null -> UpdateCheckResult.Error()
+            hasUpdate -> UpdateCheckResult.UpdateAvailable(release)
+            else -> UpdateCheckResult.UpToDate(release)
+        }
+    }
 
     /** 把一次检查到的 release 落到 `update_settings` 缓存（弹窗与设置页共用同一份）。 */
     fun persistRelease(release: UpdateRelease)

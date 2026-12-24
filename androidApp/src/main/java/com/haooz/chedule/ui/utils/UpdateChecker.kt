@@ -5,6 +5,8 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import com.haooz.chedule.data.platform.NexioLog
+import com.haooz.chedule.data.platform.UpdateCheckResult
+import com.haooz.chedule.data.platform.UpdateRelease
 import com.haooz.chedule.data.platform.isBetaVersion
 import com.haooz.chedule.data.platform.isNewerVersion
 import com.haooz.chedule.data.storage.AppStorage
@@ -59,7 +61,23 @@ internal object UpdateChecker {
     // 需在 IO 线程调用。
     // stable: 正式通道，跳过 prerelease 与 beta 版本（含第4段版本号）
     // beta: 可检测正式版 + beta 版
-    fun checkForUpdate(context: Context, source: String = "github", channel: String = "stable"): Pair<Boolean, GiteeRelease?> {
+    fun checkForUpdate(context: Context, source: String = "github", channel: String = "stable"): Pair<Boolean, GiteeRelease?> =
+        when (val result = checkForUpdateResult(context, source, channel)) {
+            is UpdateCheckResult.UpdateAvailable -> true to GiteeRelease(
+                result.release.tagName, result.release.name, result.release.body,
+                result.release.htmlUrl, result.release.apkUrl, result.release.createdAt,
+                result.release.apkSha256, result.release.apkSize,
+            )
+            is UpdateCheckResult.UpToDate -> false to result.release?.let {
+                GiteeRelease(
+                    it.tagName, it.name, it.body, it.htmlUrl, it.apkUrl,
+                    it.createdAt, it.apkSha256, it.apkSize,
+                )
+            }
+            is UpdateCheckResult.Error -> Pair(false, null)
+        }
+
+    fun checkForUpdateResult(context: Context, source: String = "github", channel: String = "stable"): UpdateCheckResult {
         return try {
             val client = okhttp3.OkHttpClient.Builder()
                 .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
@@ -78,7 +96,7 @@ internal object UpdateChecker {
 
             if (!response.isSuccessful) {
                 NexioLog.e(TAG, "HTTP ${response.code}")
-                return Pair(false, null)
+                return UpdateCheckResult.Error("HTTP ${response.code}")
             }
 
             val responseBody = response.body.string()
@@ -115,7 +133,7 @@ internal object UpdateChecker {
                 }
             }
             val json = best
-            if (json == null) return Pair(false, null)
+            if (json == null) return UpdateCheckResult.UpToDate(null)
             val tagName = json.get("tag_name")?.asString ?: ""
             val name = json.get("name")?.asString ?: ""
             val body = json.get("body")?.asString ?: ""
@@ -152,12 +170,13 @@ internal object UpdateChecker {
             val tagVersion = tagName.removePrefix("v")
             val appVersion = currentVersion.removePrefix("v")
             val hasUpdate = isNewerVersion(tagVersion, appVersion)
+            val release = UpdateRelease(tagName, name, body, htmlUrl, apkUrl, createdAt, apkSha256, apkSize)
 
             NexioLog.d(TAG, AndroidMiscStr.logCheckDoneN(channel, hasUpdate, tagVersion, appVersion))
-            Pair(hasUpdate, GiteeRelease(tagName, name, body, htmlUrl, apkUrl, createdAt, apkSha256, apkSize))
+            if (hasUpdate) UpdateCheckResult.UpdateAvailable(release) else UpdateCheckResult.UpToDate(release)
         } catch (e: Exception) {
             NexioLog.e(TAG, AndroidMiscStr.logCheckUpdateFailed(), e)
-            Pair(false, null)
+            UpdateCheckResult.Error(e.message)
         }
     }
 
