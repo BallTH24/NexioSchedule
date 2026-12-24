@@ -97,6 +97,7 @@ import com.haooz.chedule.data.storage.getStringOrNull
 import com.haooz.chedule.i18n.AppLanguage
 import com.haooz.chedule.i18n.CommonStr
 import com.haooz.chedule.i18n.ImportStr
+import com.haooz.chedule.i18n.L
 import androidx.compose.runtime.DisposableEffect
 import com.haooz.chedule.ui.ai.AiEduPreviewHolder
 import com.haooz.chedule.ui.ai.AiEduUrlHolder
@@ -1233,15 +1234,39 @@ private fun PulsingDot(size: Dp = 5.dp) {
 //  工具函数
 // ════════════════════════════════════════════════════════════════════════
 
-/** 交给模型的运行环境：只给真正用得上的节次换算规则与页面请求数。 */
+/** Runtime hint passed to the model: period indexing rules and captured network request count. */
 private fun agentRuntimeHint(netCount: Int): String = buildString {
-    append("节次说明：startSection/endSection 用学校课表里的实际连续节次序号（从 1 开始）；")
-    append("学校按「上午/下午第 N 节」标注时，按该校一天内的顺序换算。")
-    append("\n页面网络记录：")
+    append(
+        L(
+            "节次说明：startSection/endSection 用学校课表里的实际连续节次序号（从 1 开始）；按时段标注时按当天顺序换算。",
+            "Period note: startSection/endSection use continuous 1-based period indices matching the timetable; convert morning/afternoon period labels into sequential daily indices.",
+            th = "หมายเหตุคาบเรียน: startSection/endSection ใช้เลขลำดับคาบต่อเนื่องเริ่มจาก 1 ตามตารางเรียนจริง หากระบุแยกช่วงเช้า/บ่ายให้แปลงเป็นลำดับคาบต่อเนื่องภายในวันเดียวกัน",
+        )(),
+    )
+    append("\n")
+    append(
+        L(
+            "页面网络记录：",
+            "Captured network requests: ",
+            th = "บันทึกคำขอเครือข่ายของหน้าเว็บ: ",
+        )(),
+    )
     if (netCount > 0) {
-        append("已有 $netCount 条请求。先 NET_LOG list 看接口，不要问用户要接口地址。")
+        append(
+            L(
+                "已有 $netCount 条请求。先 NET_LOG list 看接口，不要问用户要接口地址。",
+                "$netCount requests captured. Call NET_LOG list first to inspect endpoints instead of asking the user for URLs.",
+                th = "มี $netCount คำขอแล้ว เรียก NET_LOG list เพื่อดู endpoint ก่อนโดยไม่ต้องถาม URL จากผู้ใช้",
+            )(),
+        )
     } else {
-        append("当前为空。先 READ_PAGE；仍为空再 RELOAD_PAGE 或请用户点一次「课表查询」。")
+        append(
+            L(
+                "当前为空。先 READ_PAGE；仍为空再 RELOAD_PAGE 或请用户点一次「课表查询」。",
+                "Currently empty. Call READ_PAGE first; if still empty, call RELOAD_PAGE or ask the user to open the schedule page once.",
+                th = "ยังไม่มีข้อมูล เรียก READ_PAGE ก่อน หากยังว่างให้เรียก RELOAD_PAGE หรือขอให้ผู้ใช้เปิดหน้าตารางเรียนอีกครั้ง",
+            )(),
+        )
     }
 }
 

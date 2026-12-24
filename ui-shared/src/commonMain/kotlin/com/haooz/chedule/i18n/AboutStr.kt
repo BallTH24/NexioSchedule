@@ -17,9 +17,6 @@ object AboutStr {
     /** 页脚版权行前缀。 */
     val copyright = L("© 2026 Nexio课程表 · ", "© 2026 Nexio Schedule · ", "© 2026 Nexio課程表 · ", "© 2026 Nexio課程表 · ", "© 2026 Nexio時間割 · ")
 
-    /** 工信部备案号（官方标识，中英文一致展示）。 */
-    val icpNumber = L("闽ICP备2026037367号-2A", "闽ICP备2026037367号-2A", "閩ICP備2026037367號-2A", "閩ICP備2026037367號-2A", "闽ICP备2026037367号-2A")
-
     /** 日志分享按钮。 */
     val share = L("分享", "Share", "分享", "分享", "共有")
 
@@ -109,7 +106,7 @@ object AboutStr {
     // ---- 应用商店更新（与 Release 下载并存） ----
 
     /** 设置页入口：跳转应用商店更新。 */
-    val updateViaStore = L("前往应用商店更新", "Update in App Store", "前往應用商店更新", "前往應用商店更新", "アプリストアで更新する")
+    val updateViaStore = L("前往应用商店更新", "Update in app store", "前往應用商店更新", "前往應用商店更新", "アプリストアで更新する")
 
     /** 商店调起失败提示。 */
     val openAppStoreFailed = L("无法打开应用商店，请检查是否安装应用商店", "Could not open the app store. Check whether an app store is installed", "無法開啟應用商店，請檢查是否安裝應用商店", "無法打開應用商店，請檢查是否安裝應用商店", "アプリストアを開けません。アプリストアがインストールされているか確認してください")

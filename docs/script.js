@@ -327,10 +327,10 @@
     var ctrl = window.AbortController ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 6000) : null;
 
-    fetch('https://api.github.com/repos/HaoZai000/NexioSchedule', ctrl ? { signal: ctrl.signal } : {})
+    fetch('https://api.github.com/repos/BallTH24/NexioSchedule', ctrl ? { signal: ctrl.signal } : {})
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (repo) {
-        return fetch('https://api.github.com/repos/HaoZai000/NexioSchedule/releases', ctrl ? { signal: ctrl.signal } : {})
+        return fetch('https://api.github.com/repos/BallTH24/NexioSchedule/releases', ctrl ? { signal: ctrl.signal } : {})
           .then(function (r) { return r.ok ? r.json() : []; })
           .then(function (rel) {
             var dl = 0;
@@ -458,7 +458,7 @@
     var next = $('#sup-next');
     if (!list) return;
 
-    var API = 'https://nexioschedule.icu';
+    var API = '';
     var PAGE = 8;
     var page = 1;
     var totalPages = 1;

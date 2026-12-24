@@ -398,7 +398,7 @@ internal fun registerThaiPart3(put: (String, String, String) -> Unit) {
     put("调", "Adj", "ชด")
     put("时间轴视图", "Timeline view", "มุมมองไทม์ไลน์")
     put("周视图", "Week view", "มุมมองรายสัปดาห์")
-    put("日视图", "Day view", "มุมมองรายวัน")
+    put("日视图", "Day view", "รายวัน")
     put("切换视图", "Switch view", "สลับมุมมอง")
     put("时间轴按真实时长", "Real duration", "แสดงระยะเวลาจริง")
     put("特殊课程", "Special block", "คาบพิเศษ")

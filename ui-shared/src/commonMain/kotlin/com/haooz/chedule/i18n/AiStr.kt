@@ -26,7 +26,7 @@ object AiStr {
     val byokModelHint = L("模型 ID", "Model ID", "模型 ID", "模型 ID", "モデル ID")
     val modelCustom = L("自定义模型", "Custom model", "自訂模型", "自訂模型", "カスタムモデル")
     val byokApiKey = L("API key", "API key", "API key", "API key", "API キー")
-    val byokApiKeyHint = L("sk-...", "sk-...", "sk-...", "sk-...", "sk-...")
+    val byokApiKeyHint = L("填写 API Key", "Enter API key", "填寫 API Key", "填寫 API Key", "API キーを入力")
     val byokPrivacy = L("API key 只保存在本机，不会上传到服务器", "Your API key stays on this device and is never uploaded.", "API 金鑰只儲存在本機，不會上傳到伺服器", "API 金鑰只儲存在本機，不會上傳到伺服器", "API キーはこの端末にのみ保存され、サーバーにアップロードされません。")
     val testConnection = L("测试", "Test", "測試", "測試", "テスト")
     val testIdle = L("尚未测试", "Not tested yet", "尚未測試", "尚未測試", "未テスト")

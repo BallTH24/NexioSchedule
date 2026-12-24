@@ -493,4 +493,6 @@ internal fun registerThaiPart4(put: (String, String, String) -> Unit) {
     put("多源融合（推荐）", "Multi-source blend (recommended)", "ผสานหลายแหล่งข้อมูล (แนะนำ)")
     put("小米天气", "Xiaomi Weather", "Xiaomi Weather")
     put("中国天气网", "Weather.com.cn", "Weather.com.cn")
+    put("让 AI 助手直接查询或修改Nexio课程表", "Let AI assistants read or edit NexioSchedule", "ให้ผู้ช่วย AI ค้นหาหรือแก้ไขตารางเรียน Nexio Schedule โดยตรง")
+    put("填写 API Key", "Enter API key", "กรอก API key")
 }
