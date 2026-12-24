@@ -69,8 +69,9 @@ import com.haooz.chedule.ui.screens.FireworksOverlay
 import com.haooz.chedule.ui.screens.WeatherBootstrap
 import com.haooz.chedule.ui.screens.rememberWeather
 import com.haooz.chedule.ui.theme.CourseScheduleTheme
-import com.haooz.chedule.ui.utils.AndroidUpdateController
+import com.haooz.chedule.BuildConfig
 import com.haooz.chedule.ui.utils.ApiCompat
+import com.haooz.chedule.ui.utils.createAppUpdateController
 import com.haooz.chedule.ui.utils.applyThemeAwareSystemBars
 import com.haooz.chedule.ui.utils.performScheduleShare
 import com.haooz.chedule.ui.utils.saveScheduleImageToGallery
@@ -190,7 +191,6 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         applyThemeAwareSystemBars()
-        enableMaxRefreshRate()
         extractIntentData(intent)
         updateFreeformWindowState()
         handleReminderSettingsIntent(intent)
@@ -288,35 +288,7 @@ class MainActivity : ComponentActivity() {
         syncBackCallback()
     }
 
-    @Suppress("DEPRECATION")
-    private fun enableMaxRefreshRate() {
-        ignoreFailure {
-            val currentDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                display
-            } else {
-                windowManager.defaultDisplay
-            }
-            val modes = currentDisplay?.supportedModes
-            if (modes != null) {
-                val currentMode = currentDisplay.mode
-                val bestMode = modes
-                    .filter {
-                        currentMode == null ||
-                            (it.physicalWidth == currentMode.physicalWidth &&
-                                it.physicalHeight == currentMode.physicalHeight)
-                    }
-                    .maxByOrNull { it.refreshRate }
-                    ?: modes.maxByOrNull { it.refreshRate }
-                if (bestMode != null) {
-                    window.attributes = window.attributes.apply {
-                        preferredDisplayModeId = bestMode.modeId
-                    }
-                }
-            }
-        }
-    }
-
-    // 仅"退出即隐藏后台"开启时启用自定义返回回调（moveTaskToBack）。
+        // 仅"退出即隐藏后台"开启时启用自定义返回回调（moveTaskToBack）。
     private fun syncBackCallback() {
         val hideBackground = AppStorage.store("app_preferences")
             .getBoolean("hide_background", false)
@@ -611,6 +583,7 @@ fun AndroidCourseScheduleApp(privacyConsented: Boolean) {
                 onOpenWeather = { router.navigate(AppRoute.Weather) },
             )
         },
-        updateController = remember { AndroidUpdateController(context) },
+        updateController = remember { createAppUpdateController(context) },
+        enableUpdatePrompt = !BuildConfig.IS_STORE_BUILD,
     )
 }

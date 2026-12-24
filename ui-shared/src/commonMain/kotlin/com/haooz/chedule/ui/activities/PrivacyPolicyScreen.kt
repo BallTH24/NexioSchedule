@@ -30,8 +30,8 @@ import com.haooz.chedule.i18n.L10n
 import com.haooz.chedule.ui.components.pageTopExtra
 import com.haooz.chedule.ui.components.text.miuix.Text as Text
 import com.haooz.chedule.ui.utils.screenWidthDp
-import com.haooz.softglass.shape.ContinuousRoundedRectangle
-import com.haooz.nexioui.card.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.haooz.chedule.ui.components.HardwareCard as Card
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.topappbar.CollapsibleTopAppBarDefaults
 import com.haooz.nexioui.topappbar.SharedScrollBehavior
@@ -487,7 +487,7 @@ internal fun PolicyBlockView(block: PolicyBlock) {
                             .height(5.dp)
                             .background(
                                 NexioTheme.colorScheme.primary,
-                                ContinuousRoundedRectangle(2.5f.dp)
+                                RoundedCornerShape(2.5f.dp)
                             )
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -508,7 +508,7 @@ internal fun PolicyBlockView(block: PolicyBlock) {
                     .fillMaxWidth()
                     .background(
                         NexioTheme.colorScheme.primary.copy(alpha = 0.08f),
-                        com.haooz.softglass.shape.ContinuousRoundedRectangle(12.dp)
+                        RoundedCornerShape(12.dp)
                     )
                     .padding(16.dp)
             ) {
@@ -537,7 +537,7 @@ internal fun PolicyBlockView(block: PolicyBlock) {
                     .fillMaxWidth()
                     .background(
                         NexioTheme.colorScheme.primary.copy(alpha = 0.08f),
-                        com.haooz.softglass.shape.ContinuousRoundedRectangle(12.dp)
+                        RoundedCornerShape(12.dp)
                     )
                     .padding(14.dp)
             )

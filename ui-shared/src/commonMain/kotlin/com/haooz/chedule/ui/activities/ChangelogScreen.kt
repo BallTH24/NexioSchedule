@@ -39,8 +39,7 @@ import com.haooz.chedule.ui.components.PageRecordOnChange
 import com.haooz.chedule.ui.components.pageTopExtra
 import com.haooz.chedule.ui.components.text.material.Text as Text
 import com.haooz.chedule.ui.data.changelogData
-import com.haooz.softglass.shape.ContinuousRoundedRectangle
-import com.haooz.softglass.shape.continuousBackground
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.haooz.nexioui.card.CardDefaults
 import androidx.compose.material3.Icon
 import com.haooz.nexioui.scaffold.Scaffold
@@ -92,7 +91,7 @@ fun ChangelogScreen(
         // 首尾两行的按下态/水波纹要跟着卡片的圆角走，否则点按时会从圆角处露出直角
         val cardRadius = CardDefaults.CornerRadius
         val topRowShape = remember(cardRadius) {
-            ContinuousRoundedRectangle(
+            RoundedCornerShape(
                 topStart = cardRadius,
                 topEnd = cardRadius,
                 bottomEnd = 0.dp,
@@ -100,7 +99,7 @@ fun ChangelogScreen(
             )
         }
         val bottomRowShape = remember(cardRadius) {
-            ContinuousRoundedRectangle(
+            RoundedCornerShape(
                 topStart = 0.dp,
                 topEnd = 0.dp,
                 bottomEnd = cardRadius,
@@ -137,7 +136,7 @@ fun ChangelogScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .continuousBackground(CardDefaults.defaultColors().color, CardDefaults.CornerRadius)
+                        .background(CardDefaults.defaultColors().color, RoundedCornerShape(CardDefaults.CornerRadius))
                 ) {
                     changelogData.take(renderCount).forEachIndexed { index, entry ->
                         // 只为当前可见条目建旋转动画。预加载期只排首屏 4 条，别为全部 42 条

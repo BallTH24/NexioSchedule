@@ -88,7 +88,7 @@ import com.haooz.nexioui.arrowpreference.ArrowPreference
 import com.haooz.nexioui.background.BgEffectBackground
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
-import com.haooz.nexioui.card.Card
+import com.haooz.chedule.ui.components.HardwareCard as Card
 import com.haooz.nexioui.card.CardDefaults
 import com.haooz.nexioui.cardexpand.CardExpand
 import com.haooz.nexioui.dropdown.DropdownEntry
@@ -108,7 +108,7 @@ import com.haooz.nexioui.topbarmaterial.rememberTopBarMaterialState
 import com.haooz.nexioui.window.isTabletWidth
 import com.haooz.nexioui.scrolledge.scrollEdge
 import com.haooz.softglass.backdrop.GlassBackdrop
-import com.haooz.softglass.shape.ContinuousRoundedRectangle
+import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
@@ -371,7 +371,7 @@ fun AboutScreen(
                                 if (glassCards) {
                                     Modifier.textureBlur(
                                         backdrop = backdrop,
-                                        shape = ContinuousRoundedRectangle(16.dp),
+                                        shape = RoundedCornerShape(16.dp),
                                         blurRadius = 150f,
                                         colors = BlurDefaults.blurColors(blendColors = logoBlend),
                                         contentBlendMode = ComposeBlendMode.DstIn,
@@ -437,7 +437,7 @@ fun AboutScreen(
                                     if (glassCards) {
                                         Modifier.textureBlur(
                                             backdrop = backdrop,
-                                            shape = ContinuousRoundedRectangle(20.dp),
+                                            shape = RoundedCornerShape(20.dp),
                                             blurRadius = 60f,
                                             colors = BlurDefaults.blurColors(blendColors = cardBlend),
                                         )
@@ -621,20 +621,32 @@ fun AboutScreen(
                                 )
                                 ArrowPreference(
                                     title = AboutStr.privacyPolicy(),
-                                    endActions = {
-                                        Text(
-                                            text = AboutStr.revokeConsent(),
-                                            fontSize = 14.5.sp,
-                                            color = Color(0xFFF44336),
-                                            textAlign = TextAlign.End,
-                                            modifier = Modifier.clickable {
-                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                                showRevokeDialog = true
-                                            },
-                                        )
-                                    },
                                     onClick = { onNavigate(AppRoute.PrivacyPolicy) },
                                 )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                            showRevokeDialog = true
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = AboutStr.revokeConsent(),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFFF44336),
+                                    )
+                                    Icon(
+                                        imageVector = NexioIcons.ChevronForward,
+                                        contentDescription = null,
+                                        tint = Color(0xFFF44336),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -658,13 +670,13 @@ fun AboutScreen(
                             Card(
                                 modifier = Modifier
                                     .padding(horizontal = 16.dp)
-                                    .clip(ContinuousRoundedRectangle(20.dp))
+                                    .clip(RoundedCornerShape(20.dp))
                                     .clickable { expanded = !expanded }
                                     .then(
                                         if (glassCards) {
                                             Modifier.textureBlur(
                                                 backdrop = backdrop,
-                                                shape = ContinuousRoundedRectangle(20.dp),
+                                                shape = RoundedCornerShape(20.dp),
                                                 blurRadius = 60f,
                                                 colors = BlurDefaults.blurColors(blendColors = cardBlend),
                                             )
@@ -872,7 +884,7 @@ fun AboutScreen(
                                         if (glassCards) {
                                             Modifier.textureBlur(
                                                 backdrop = backdrop,
-                                                shape = ContinuousRoundedRectangle(20.dp),
+                                                shape = RoundedCornerShape(20.dp),
                                                 blurRadius = 60f,
                                                 colors = BlurDefaults.blurColors(blendColors = cardBlend),
                                             )
@@ -1032,7 +1044,7 @@ fun AboutScreen(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .clip(ContinuousRoundedRectangle(18.dp))
+                            .clip(RoundedCornerShape(18.dp))
                             .clickable {
                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                                 uriHandler.openUri("https://github.com/BallTH24/NexioSchedule")
@@ -1078,7 +1090,7 @@ fun AboutScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(ContinuousRoundedRectangle(14.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable {
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                             uriHandler.openUri("https://github.com/HaoZai000/NexioSchedule")
@@ -1116,7 +1128,7 @@ fun AboutScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(ContinuousRoundedRectangle(14.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable {
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                             uriHandler.openUri("https://github.com/Alittlejelly/NexioSchedule-for-MiBand")

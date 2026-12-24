@@ -92,13 +92,12 @@ import com.haooz.chedule.viewmodel.CourseViewModel
 import com.haooz.chedule.viewmodel.ScheduleViewModel
 import com.haooz.chedule.viewmodel.SettingsViewModel
 import com.haooz.chedule.viewmodel.ShiftViewModel
-import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import kotlinx.datetime.number
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import com.haooz.nexioui.button.ButtonDefaults
-import com.haooz.nexioui.card.Card
+import com.haooz.chedule.ui.components.HardwareCard as Card
 import androidx.compose.material3.Icon
 import com.haooz.nexioui.basiccomponent.PreferenceFlash
 import com.haooz.nexioui.button.Button

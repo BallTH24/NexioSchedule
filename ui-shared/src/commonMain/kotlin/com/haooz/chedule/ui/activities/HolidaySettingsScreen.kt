@@ -88,7 +88,7 @@ import com.haooz.nexioui.blurbottomsheet.LocalSheetTopBarMaterial
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
-import com.haooz.nexioui.card.Card
+import com.haooz.chedule.ui.components.HardwareCard as Card
 import com.haooz.nexioui.card.CardDefaults
 import com.haooz.nexioui.cardexpand.CardExpand
 import com.haooz.nexioui.daterangecalendar.CalendarStrings
@@ -121,7 +121,7 @@ import com.haooz.nexioui.topappbar.collapsibleTopInset
 import com.haooz.nexioui.window.isTabletWidth
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.shape.ContinuousCapsule
-import com.haooz.softglass.shape.ContinuousRoundedRectangle
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.haooz.softglass.shape.continuousClip
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -1239,7 +1239,7 @@ private fun TeachingWeekRulePreviewCard(
                 Text(
                     text = outcomeLabels.summaryLabel,
                     modifier = Modifier
-                        .clip(ContinuousRoundedRectangle(14.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(primaryColor.copy(alpha = 0.12f))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     fontSize = 12.sp,
@@ -1280,7 +1280,7 @@ private fun TeachingWeekRulePreviewCard(
                     text = HolidayStr.cannotSaveWithError(error),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(ContinuousRoundedRectangle(12.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFFF44336).copy(alpha = 0.1f))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     fontSize = 13.sp,
