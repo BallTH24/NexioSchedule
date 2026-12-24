@@ -36,11 +36,23 @@ android {
         applicationId = "com.haooz.chedule.th"
         minSdk = 26
         targetSdk = 37
-        versionCode = 215
-        versionName = "2.1.1-th"
+        versionCode = 217
+        versionName = "2.1.2-th"
 
         ndk {
             abiFilters += "arm64-v8a"
+        }
+    }
+
+    flavorDimensions += "dist"
+    productFlavors {
+        create("github") {
+            dimension = "dist"
+            buildConfigField("boolean", "IS_STORE_BUILD", "false")
+        }
+        create("getapps") {
+            dimension = "dist"
+            buildConfigField("boolean", "IS_STORE_BUILD", "true")
         }
     }
 
