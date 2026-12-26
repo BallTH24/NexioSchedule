@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Nexio 课程表 · 官网脚本
-   无依赖。主题切换 / 滚动状态 / 字符级进场 / 聚光 / 视差 / 3D 倾斜
-   数字滚动 / 画廊 / GitHub 数据 / 赞赏名单
+   Nexio Schedule (Thai & Global Edition) · Landing Page Script
+   Zero dependencies. Theme / Language (TH/EN) / Scroll / Reveal / Spotlight
+   Parallax / 3D Phone Tilt / Counters / Gallery Rail / Live GitHub Stats
    ========================================================================== */
 (function () {
   'use strict';
@@ -23,7 +23,58 @@
     return n.toLocaleString('en-US');
   }
 
-  /* ==================== 开场模糊对焦 ==================== */
+  /* ==================== Language Switch (TH / EN) ==================== */
+  var langToggle = $('#lang-toggle');
+  var currentLang = 'th';
+
+  function getSavedLang() {
+    var l = null;
+    try { l = localStorage.getItem('lang'); } catch (e) {}
+    if (l === 'th' || l === 'en') return l;
+    return root.getAttribute('lang') === 'en' ? 'en' : 'th';
+  }
+
+  function applyLang(lang, save) {
+    currentLang = lang === 'en' ? 'en' : 'th';
+    root.setAttribute('lang', currentLang);
+    if (save) {
+      try { localStorage.setItem('lang', currentLang); } catch (e) {}
+    }
+    $$('[data-th][data-en]').forEach(function (el) {
+      var val = el.getAttribute('data-' + currentLang);
+      if (val == null) return;
+      if (el.hasAttribute('data-html')) {
+        el.innerHTML = val;
+      } else {
+        el.textContent = val;
+      }
+      if (el.hasAttribute('data-split')) {
+        el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
+        el.classList.add('is-in');
+      }
+    });
+    $$('[data-aria-th][data-aria-en]').forEach(function (el) {
+      el.setAttribute('aria-label', el.getAttribute('data-aria-' + currentLang));
+    });
+    $$('[data-alt-th][data-alt-en]').forEach(function (el) {
+      el.setAttribute('alt', el.getAttribute('data-alt-' + currentLang));
+    });
+    var titleEl = $('title[data-th][data-en]');
+    if (titleEl) {
+      document.title = titleEl.getAttribute('data-' + currentLang);
+    }
+    var metaDesc = $('meta[name="description"][data-th][data-en]');
+    if (metaDesc) {
+      metaDesc.setAttribute('content', metaDesc.getAttribute('data-' + currentLang));
+    }
+    if (langToggle) {
+      langToggle.textContent = currentLang === 'th' ? 'EN' : 'ไทย';
+      langToggle.setAttribute('aria-label', currentLang === 'th' ? 'Switch to English' : 'สลับเป็นภาษาไทย');
+    }
+    updateThemeAria();
+  }
+
+  /* ==================== Opening Blur Focus Veil ==================== */
   (function () {
     var veil = $('#veil-intro');
     if (!veil) return;
@@ -33,18 +84,25 @@
     setTimeout(done, 2400);
   })();
 
-  /* ==================== 主题 ==================== */
+  /* ==================== Theme Toggle ==================== */
   var toggle = $('#theme-toggle');
   var meta = $('meta[name="theme-color"]');
+
+  function updateThemeAria() {
+    if (!toggle) return;
+    var isDark = root.getAttribute('data-theme') === 'dark';
+    var label = currentLang === 'th'
+      ? (isDark ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดมืด')
+      : (isDark ? 'Switch to light theme' : 'Switch to dark theme');
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('aria-pressed', String(isDark));
+  }
 
   function paint(t) {
     root.setAttribute('data-theme', t);
     try { localStorage.setItem('theme', t); } catch (e) {}
     if (meta) meta.setAttribute('content', t === 'dark' ? '#070a12' : '#eef2f9');
-    if (toggle) {
-      toggle.setAttribute('aria-label', t === 'dark' ? '切换为浅色主题' : '切换为深色主题');
-      toggle.setAttribute('aria-pressed', String(t === 'dark'));
-    }
+    updateThemeAria();
   }
 
   function setTheme(next, x, y) {
@@ -70,7 +128,15 @@
     });
   }
 
-  /* ==================== 导航与滚动状态 ==================== */
+  applyLang(getSavedLang(), false);
+  if (langToggle) {
+    langToggle.addEventListener('click', function (e) {
+      applyLang(currentLang === 'th' ? 'en' : 'th', true);
+      e.currentTarget.blur();
+    });
+  }
+
+  /* ==================== Navbar & Scroll State ==================== */
   var navbar = $('#navbar');
   var backTop = $('#back-to-top');
   var sections = $$('main section[id]');
@@ -107,43 +173,11 @@
     });
   }
 
-  /* ==================== 字符级标题 ==================== */
-  function splitTitle(el) {
-    var label = el.textContent.replace(/\s+/g, ' ').trim();
-    el.setAttribute('aria-label', label);
-    var nodes = Array.prototype.slice.call(el.childNodes);
-    var lines = [[]];
-    nodes.forEach(function (n) {
-      if (n.nodeName === 'BR') { lines.push([]); return; }
-      lines[lines.length - 1].push(n);
-    });
-    el.textContent = '';
-    var idx = 0;
-    lines.forEach(function (group) {
-      var ln = document.createElement('span');
-      ln.className = 'ln';
-      group.forEach(function (n) {
-        if (n.nodeType !== 3) { ln.appendChild(n); return; }
-        var text = n.nodeValue;
-        for (var i = 0; i < text.length; i++) {
-          var s = document.createElement('span');
-          s.className = 'char';
-          s.setAttribute('aria-hidden', 'true');
-          s.textContent = text[i];
-          s.style.transitionDelay = Math.min(idx * 26, 900) + 'ms';
-          idx++;
-          ln.appendChild(s);
-        }
-      });
-      el.appendChild(ln);
-    });
-  }
-
+  /* ==================== Title Entrance ==================== */
   var titles = $$('[data-split]');
-  if (!reduce) titles.forEach(splitTitle);
 
-  /* ==================== 进场 ==================== */
-  var revealEls = $$('.feat,.dl-card,.dl-links li,.sup-card,.sup-list,.ask,.sec-head .sec-sub,.sec-kicker');
+  /* ==================== Scroll Reveal ==================== */
+  var revealEls = $$('.feat,.dl-card,.dl-links li,.ask,.sec-head .sec-sub,.sec-kicker');
   var heroFades = $$('.hero-copy [data-fade]');
 
   function showAll() {
@@ -171,7 +205,6 @@
 
     titles.forEach(function (el) { io.observe(el); });
 
-    // 首屏：进场跟着开场模糊一起走
     var heroTitle = $('.hero-title');
     setTimeout(function () {
       if (heroTitle) heroTitle.classList.add('is-in');
@@ -182,7 +215,7 @@
     }, 120);
   }
 
-  /* ==================== 光标聚光（玻璃边缘跟着指针亮） ==================== */
+  /* ==================== Cursor Spotlight on Glass Cards ==================== */
   if (fine && !reduce) {
     $$('.spot').forEach(function (card) {
       var set = raf(function (e) {
@@ -194,7 +227,7 @@
     });
   }
 
-  /* ==================== 视差 ==================== */
+  /* ==================== Parallax ==================== */
   var parallaxEls = $$('[data-parallax]');
   if (parallaxEls.length && !reduce) {
     var applyParallax = raf(function () {
@@ -212,7 +245,7 @@
     applyParallax();
   }
 
-  /* ==================== 手机 3D 倾斜 ==================== */
+  /* ==================== 3D Phone Tilt ==================== */
   var stage = $('#hero-stage');
   var phone = $('#phone');
   if (stage && phone && fine && !reduce) {
@@ -245,7 +278,7 @@
     });
   }
 
-  /* ==================== 数字滚动 ==================== */
+  /* ==================== Animated Counters ==================== */
   function countTo(el, to, suffix) {
     if (!el) return;
     suffix = suffix || '';
@@ -268,8 +301,7 @@
   function runStats() {
     if (statsSeen) return;
     statsSeen = true;
-    var cells = $$('.stats dd');
-    cells.forEach(function (dd) {
+    $$('.stats dd').forEach(function (dd) {
       var m = dd.textContent.trim().match(/^([\d,]+)(.*)$/);
       if (m) countTo(dd, parseInt(m[1].replace(/,/g, ''), 10), m[2]);
     });
@@ -282,13 +314,13 @@
     sio.observe(stats);
   }
 
-  /* ==================== GitHub 数据 ==================== */
+  /* ==================== Live GitHub Stats ==================== */
   (function () {
     var verEls = [$('#app-version'), $('#app-version-2')];
     var sizeEl = $('#apk-size');
     if (!starsEl && !dlEl) return;
 
-    var KEY = 'gh_stats_v2';
+    var KEY = 'gh_stats_ballth24_v1';
     var TTL = 30 * 60 * 1000;
 
     function render(d, animate) {
@@ -300,22 +332,15 @@
         if (dlEl) dlEl.textContent = fmt(d.downloads);
       }
       if (d.tag) verEls.forEach(function (el) { if (el) el.textContent = d.tag; });
-      if (sizeEl) {
-        if (d.size) {
-          sizeEl.textContent = (d.size / 1048576).toFixed(1) + ' MB';
-        } else {
-          var sep = sizeEl.previousElementSibling;
-          if (sep && sep.tagName === 'I') sep.remove();
-          sizeEl.remove();
-        }
+      if (sizeEl && d.size) {
+        sizeEl.textContent = (d.size / 1048576).toFixed(1) + ' MB';
       }
     }
 
     function fail() {
-      // 限流或断网：优先用上次缓存，否则保留 HTML 里的快照，不留「—」
       try {
         var stale = JSON.parse(localStorage.getItem(KEY));
-        if (stale && stale.stars) { render(stale, false); return; }
+        if (stale) { render(stale, false); return; }
       } catch (e) {}
     }
 
@@ -354,7 +379,7 @@
       .finally(function () { if (timer) clearTimeout(timer); });
   })();
 
-  /* ==================== 界面画廊 ==================== */
+  /* ==================== Horizontal Screenshot Gallery Rail ==================== */
   (function () {
     var rail = $('#rail');
     var track = $('#rail-track');
@@ -450,90 +475,7 @@
     setIndex(0);
   })();
 
-  /* ==================== 赞赏名单 ==================== */
-  (function () {
-    var list = $('#sup-items');
-    var pageEl = $('#sup-page');
-    var prev = $('#sup-prev');
-    var next = $('#sup-next');
-    if (!list) return;
-
-    var API = '';
-    var PAGE = 8;
-    var page = 1;
-    var totalPages = 1;
-    var started = false;
-
-    function setEmpty(text) {
-      list.innerHTML = '';
-      var li = document.createElement('li');
-      li.className = 'sup-empty';
-      li.textContent = text;
-      list.appendChild(li);
-    }
-
-    function load(p) {
-      page = p;
-      if (prev) prev.disabled = true;
-      if (next) next.disabled = true;
-      fetch(API + '/api/appreciations?limit=' + PAGE + '&offset=' + ((p - 1) * PAGE), { cache: 'no-store' })
-        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-        .then(function (d) {
-          var items = (d && d.records) || [];
-          var total = d && typeof d.total === 'number' ? d.total : items.length;
-          totalPages = Math.max(1, Math.ceil(total / PAGE));
-          if (!items.length) {
-            setEmpty('还没有人留名。');
-          } else {
-            list.innerHTML = '';
-            items.forEach(function (it) {
-              var li = document.createElement('li');
-              var who = document.createElement('span');
-              who.className = 'who';
-              who.textContent = String(it.nickname || it.name || '匿名').replace(/^\[|\]$/g, '') || '匿名';
-              var note = document.createElement('span');
-              note.className = 'note';
-              note.textContent = String(it.remark || '').trim();
-              var amt = document.createElement('span');
-              amt.className = 'amt';
-              var money = String(it.amount || '').trim();
-              if (money && !/^[¥￥]/.test(money)) money = '¥' + money;
-              amt.textContent = money;
-              li.appendChild(who); li.appendChild(note); li.appendChild(amt);
-              list.appendChild(li);
-            });
-          }
-          if (pageEl) pageEl.textContent = page + ' / ' + totalPages;
-          if (prev) prev.disabled = page <= 1;
-          if (next) next.disabled = page >= totalPages;
-        })
-        .catch(function () {
-          setEmpty('名单暂时没拉下来，刷新一下再试。');
-          if (pageEl) pageEl.textContent = '1 / 1';
-          if (prev) prev.disabled = true;
-          if (next) next.disabled = true;
-        });
-    }
-
-    if (prev) prev.addEventListener('click', function () { if (page > 1) load(page - 1); });
-    if (next) next.addEventListener('click', function () { if (page < totalPages) load(page + 1); });
-
-    // 区块进入视口才请求，首屏不白拉一次接口
-    var section = list.closest('section') || list;
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (entries) {
-        if (!entries[0].isIntersecting || started) return;
-        started = true;
-        io.disconnect();
-        load(1);
-      }, { rootMargin: '240px 0px' });
-      io.observe(section);
-    } else {
-      load(1);
-    }
-  })();
-
-  /* ==================== 子页汉堡菜单兜底 ==================== */
+  /* ==================== Subpage Mobile Menu Fallback ==================== */
   (function () {
     var btn = $('#hamburger');
     var menu = $('#mobile-menu');

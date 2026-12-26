@@ -61,7 +61,7 @@
   --r-sm:12px;
   --r:22px;
   --r-lg:30px;
-  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",system-ui,sans-serif;
+  --sans:"Noto Sans Thai",-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;
   --num:"SF Pro Display","Inter","Helvetica Neue",Arial,var(--sans);
   --ease:cubic-bezier(.22,1,.36,1);
   --ease-io:cubic-bezier(.65,0,.35,1);
@@ -878,3 +878,30 @@ footer{position:relative;z-index:1;padding-block:44px 56px;border-top:1px solid 
   .legal-card{padding:20px 20px 22px}
   .legal-toc ol,.legal-toc ol.toc-sections{columns:1}
 }
+
+/* ---------- Language Toggle Pill (TH / EN) ---------- */
+.lang-toggle{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:36px;padding:0 12px;border-radius:999px;cursor:pointer;
+  font-family:var(--num);font-size:12px;font-weight:700;letter-spacing:.04em;
+  color:var(--ink);background:var(--glass-2);border:1px solid var(--stroke-2);
+  box-shadow:inset 0 1px 0 var(--edge);
+  transition:color .2s ease,border-color .2s ease,background .2s ease,transform .35s var(--ease);
+}
+.lang-toggle:hover{color:var(--accent-text);border-color:var(--accent-line);transform:translateY(-1px)}
+.lang-toggle:active{transform:scale(.96)}
+
+/* ---------- Dual-Theme Real Screenshot Switching ---------- */
+.shot-img{width:100%;height:auto;display:block;border-radius:20px}
+.phone{
+  padding:8px;border-radius:44px;
+  background:linear-gradient(155deg,#e2e8f0 0%,#94a3b8 38%,#334155 100%);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.7),inset 0 -1px 2px rgba(0,0,0,.35);
+}
+[data-theme="dark"] .phone{
+  background:linear-gradient(155deg,#64748b 0%,#1e293b 45%,#0f172a 100%);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.32),inset 0 -1px 2px rgba(0,0,0,.7);
+}
+.phone .shot-img{width:100%;height:100%;object-fit:cover;border-radius:36px}
+html[data-theme="light"] .shot-dark{display:none!important}
+html[data-theme="dark"] .shot-light{display:none!important}
