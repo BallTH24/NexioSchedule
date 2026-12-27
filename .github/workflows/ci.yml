@@ -1,5 +1,6 @@
 name: CI
 
+#
 # Automated CI verification gates:
 #   1. checkKmpPurity                    Static scan for JVM-only APIs in commonMain/skikoMain
 #   2. :core:check :ui-shared:check     Default checks and parity gates
