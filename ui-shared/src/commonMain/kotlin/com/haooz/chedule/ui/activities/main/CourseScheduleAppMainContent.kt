@@ -102,6 +102,7 @@ import com.haooz.chedule.ui.components.HorizontalPageSwitch
 import com.haooz.chedule.ui.components.LiquidNavigationRail
 import com.haooz.chedule.ui.components.LocalChromeStartInset
 import com.haooz.chedule.ui.components.LocalPageStartPadding
+import com.haooz.chedule.ui.activities.today.LocalMainContentCovered
 import com.haooz.chedule.ui.components.PageSwitchState
 import com.haooz.chedule.ui.components.PublishNativeBottomBar
 import com.haooz.chedule.ui.components.ScheduleBottomBar
@@ -468,10 +469,9 @@ internal fun CourseScheduleAppMainContent(
         }
         // 设置页 morph 的实时背景层：背景缩放 + 四周镜像 + 整屏模糊，进度只在绘制期读
         LiveMirroredMorphBackdrop(
-            shrink = { minOf(settingsBackgroundScale.value, expandBackgroundScale.value) },
-            blurRadiusPx = {
-                maxOf(settingsPageBlurRadius.value, managePageBlurRadius.value) * density.density
-            },
+            // Perf (A3): disable shrink and blur so DrawScope.record and 4-edge mirror are skipped.
+            shrink = { 1f },
+            blurRadiusPx = { 0f },
             backgroundColor = NexioTheme.colorScheme.surface,
             dimAlpha = { maxOf(settingsBackgroundDimAlpha.value, expandBackgroundDimAlpha.value) },
             dimColor = if (appSettingDark) Color(0xFF2C2C2C) else Color.Black,
@@ -1587,6 +1587,7 @@ internal fun CourseScheduleAppMainContent(
                                 CompositionLocalProvider(
                                     LocalPageStartPadding provides pageStartModifier,
                                     LocalAppMinuteClock provides appMinuteClock,
+                                    LocalMainContentCovered provides settingsMorphCoversMain,
                                 ) {
                                     // Campus Life pull-down disabled in Thailand/Global fork (Exam UI remains active).
                                     val pageModifier = Modifier

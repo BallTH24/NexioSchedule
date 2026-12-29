@@ -336,6 +336,7 @@ internal fun TodayBriefingCard(
                     isDark = isAppDarkTheme(),
                     dayIndex = holiday?.dayIndex ?: 0,
                     totalDays = holiday?.totalDays ?: 0,
+                    isActive = !LocalMainContentCovered.current,
                     modifier = Modifier.matchParentSize(),
                 )
             }

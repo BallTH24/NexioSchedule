@@ -37,7 +37,7 @@ private fun shortNotice(snapshot: WeatherSnapshot): String {
     val parts = buildList {
         if (high != null && low != null) add("$high°/$low°")
         val prob = today?.precipProb
-        if (prob != null && prob >= 30) add(L("降水 %d%%", "Rain %d%%", "降水 %d%%", "降水 %d%%", "降水確率 %d%%")(prob))
+        if (prob != null && prob >= 30) add(L("降水 %d%%", "Rain %d%%", "降水 %d%%", "降水 %d%%", "降水確率 %d%%", th = "ฝน %d%%")(prob))
     }
     if (parts.isNotEmpty()) return parts.joinToString(" ")
     return snapshot.nowcast?.headline?.takeIf { it.isNotBlank() }

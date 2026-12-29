@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -550,6 +551,9 @@ private fun paletteOf(decor: BriefingDecor, isDark: Boolean): DecorPalette = whe
 
 private const val DECOR_LOOP_MS = 12_000
 
+/** True while a full-screen morph overlay (e.g. Settings) completely covers the main pager content. */
+val LocalMainContentCovered = compositionLocalOf { false }
+
 /**
  * 节日 / 节气卡的底纹层：左往右由透明渐浓的晕染 + 卡尾一枚主图形。
  * 晕染只往卡尾加重，文字起点一侧保持干净；图形半径锁在 [BriefingDecorReserve] 内。
@@ -563,9 +567,10 @@ internal fun BriefingDecorBackdrop(
     isDark: Boolean,
     dayIndex: Int,
     totalDays: Int,
+    isActive: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    if (decors.isEmpty()) return
+    if (decors.isEmpty() || !isActive) return
     val count = decors.size
     val transition = rememberInfiniteTransition(label = "briefingDecor")
     val phase = transition.animateFloat(

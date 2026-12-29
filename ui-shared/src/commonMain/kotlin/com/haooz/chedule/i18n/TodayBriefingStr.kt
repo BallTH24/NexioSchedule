@@ -309,9 +309,9 @@ internal object TodayBriefingStr {
 
     // ── 全天课程安排（只描述形状，不报课名 / 节次 / 倒计时） ──
     private val periodNames: List<L10n> = listOf(
-        L("上午", "morning", "上午", "上午", "午前"),
-        L("下午", "afternoon", "下午", "下午", "午後"),
-        L("晚上", "evening", "晚上", "晚上", "夜"),
+        L("上午", "morning", "上午", "上午", "午前", th = "เช้า"),
+        L("下午", "afternoon", "下午", "下午", "午後", th = "บ่าย"),
+        L("晚上", "evening", "晚上", "晚上", "夜", th = "ค่ำ"),
     )
 
     private val classCountVariants: List<L10n> = listOf(

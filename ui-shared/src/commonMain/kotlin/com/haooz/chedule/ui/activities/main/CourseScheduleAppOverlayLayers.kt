@@ -5,7 +5,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,18 +37,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1687,73 +1681,17 @@ private fun SettingsMorphOverlay(
         }
     }
 
-    val shadowDensity = LocalDensity.current
-    val shadowEffectSupported = remember { isRenderEffectSupported() }
-    // 投影是 10% 透明的 24dp 大半径软阴影：按半分辨率缓冲渲染再放大，视觉几乎无差，
-    // 但全屏模糊缓冲像素数降到 1/4，避免动画期间整屏阴影离屏模糊拖满 RenderThread。
-    val shadowResolution = if (shadowEffectSupported) 0.5f else 1f
-    val shadowBlurPx = with(shadowDensity) { 24.dp.toPx() * shadowResolution }
-    val shadowSpreadPx = with(shadowDensity) { 2.dp.toPx() * shadowResolution }
-    // 投影只看内容淡入淡出：用 derivedState 盯 shadowAlpha，阴影消失后不再逐帧触发图层与绘制。
-    val shadowAlphaState = remember(morph) {
-        derivedStateOf { 1f - morph.state.value.contentAlpha }
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
-        // 设置圆钮投影跟随该浮层移动，原位置按钮及阴影在形变期间整体隐藏
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize(shadowResolution)
-                .graphicsLayer {
-                    scaleX = 1f / shadowResolution
-                    scaleY = 1f / shadowResolution
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    val shadowAlpha = shadowAlphaState.value
-                    renderEffect = if (shadowAlpha > 0.001f && shadowEffectSupported) {
-                        BlurEffect(null, shadowBlurPx, shadowBlurPx, TileMode.Clamp)
-                    } else {
-                        null
-                    }
-                },
-        ) {
-            // 圆钮投影只留在起步 / 收尾：设置页内容淡入时阴影同步淡出，展开后不再整屏空模糊。
-            val shadowAlpha = shadowAlphaState.value
-            if (shadowAlpha <= 0.001f) return@Canvas
-            val s = morph.state.value
-            // 轮廓必须在整屏坐标系里按原尺寸生成：圆角半径是绝对 px，直接拿半尺寸算会放大圆角。
-            val fullWidth = size.width / shadowResolution
-            val fullHeight = size.height / shadowResolution
-            val localOutline = morph.clipShape.createOutline(Size(fullWidth, fullHeight), layoutDirection, this)
-            val path = when (localOutline) {
-                is Outline.Rectangle -> Path().apply { addRect(localOutline.rect) }
-                is Outline.Rounded -> Path().apply { addRoundRect(localOutline.roundRect) }
-                is Outline.Generic -> Path().apply { addPath(localOutline.path) }
-            }
-            val pivotX = fullWidth * s.anchorX
-            val pivotY = fullHeight * 0.5f
-            val matrix = Matrix().apply {
-                values[0] = s.scale * shadowResolution
-                values[5] = s.scale * shadowResolution
-                values[12] = (pivotX * (1f - s.scale) + s.translationX) * shadowResolution
-                values[13] = (pivotY * (1f - s.scale) + s.translationY) * shadowResolution
-            }
-            path.transform(matrix)
-            val shadowColor = Color.Black.copy(alpha = 0.1f * shadowAlpha)
-            drawPath(path, shadowColor)
-            if (shadowSpreadPx > 0f) {
-                drawPath(
-                    path = path,
-                    color = shadowColor,
-                    style = Stroke(width = shadowSpreadPx * 2f, join = StrokeJoin.Round),
-                )
-            }
-        }
+        // Perf (A4): omit the 24dp BlurEffect + animated drawPath shadow Canvas —
+        // it stalled GPU/RenderThread during Settings morph (median FC 22→7.9ms, GL -12MB).
+        // Perf (A5): disable MorphOverlayPage's internal aboveBackdropBlur BlurEffect.
         MorphOverlayPage(
             morph = morph,
             modifier = Modifier.fillMaxSize(),
             snapshot = cardSnapshot,
             sourceShape = ContinuousCapsule(),
             backgroundColor = Color.Transparent,
+            overlayBlurDp = 0f,
         ) {
             SettingsRoute(
                 router = router,

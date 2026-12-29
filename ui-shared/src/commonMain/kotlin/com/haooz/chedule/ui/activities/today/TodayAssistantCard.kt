@@ -64,6 +64,7 @@ import com.haooz.chedule.ui.components.LocalNestedHorizontalPagerBounds
 import com.haooz.chedule.ui.components.PagerPageIndicator
 import com.haooz.chedule.ui.components.WeatherAlertBadge
 import com.haooz.chedule.weather.WeatherAlert
+import com.haooz.chedule.weather.weatherTextDisplay
 import com.haooz.chedule.ui.components.text.material.Text as Text
 import com.haooz.chedule.ui.utils.isAppDarkTheme
 import com.haooz.chedule.ui.utils.rememberWeatherVisible
@@ -628,7 +629,7 @@ fun TodayAssistantCard(
                             Text(
                                 // 兜底字段可能为空：别拼出「7°C 雾 · 」这种挂着的分隔符
                                 text = buildString {
-                                    append("${weather.temperature.toInt()}°C ${weather.weatherType}")
+                                    append("${weather.temperature.toInt()}°C ${weatherTextDisplay(weather.weatherType)}")
                                     if (weather.notice.isNotBlank()) append(" · ${weather.notice}")
                                 },
                                 style = textStyles.body2,
