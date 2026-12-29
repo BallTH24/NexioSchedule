@@ -77,8 +77,14 @@ data class BackupFileInfo(
 /** 解析单个备份文件前允许的最大体积，避免把超大/无关文件整个读进内存。 */
 const val MAX_BACKUP_PARSE_BYTES: Long = 8L * 1024 * 1024
 
-/** 备份目录名（旧版 Android 公共 / 私有 Download 下的子目录；SAF 目录由用户自选） */
-const val BACKUP_DIR_NAME: String = "Neixo_Schedule"
+/** New default backup directory name; legacy typo directory stays readable for upgrades. */
+const val BACKUP_DIR_NAME: String = "Nexio_Schedule"
+const val LEGACY_BACKUP_DIR_NAME: String = "Neixo_Schedule"
+
+/** Standard full-backup filename prefixes; legacy Chinese prefix stays recognized on read. */
+const val FULL_BACKUP_PREFIX: String = "NexioBackup_"
+const val PRE_RESTORE_BACKUP_PREFIX: String = "NexioBackup_PreRestore_"
+const val LEGACY_FULL_BACKUP_PREFIX: String = "全部备份"
 
 /** 文件名形如「<课表名>_yyyyMMdd_HHmmss」 */
 val BACKUP_NAME_REGEX: Regex = Regex("^(.+)_(\\d{8}_\\d{6})$")
@@ -121,7 +127,8 @@ fun formatBackupSize(bytes: Long): String = when {
  * 否则用 [BACKUP_NAME_REGEX] 取第 1 组为课表名，匹配不上就整个名字当课表名。
  */
 fun parseBackupFileBaseName(baseName: String): Pair<String?, Boolean> {
-    val isFullBackup = baseName.startsWith("全部备份")
+    val isFullBackup = baseName.startsWith(FULL_BACKUP_PREFIX) ||
+        baseName.startsWith(LEGACY_FULL_BACKUP_PREFIX)
     if (isFullBackup) return null to true
     val scheduleName = BACKUP_NAME_REGEX.matchEntire(baseName)?.groupValues?.get(1) ?: baseName
     return scheduleName to false

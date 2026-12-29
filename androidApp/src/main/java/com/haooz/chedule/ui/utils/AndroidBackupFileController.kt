@@ -21,6 +21,7 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import com.haooz.chedule.data.backup.BACKUP_DIR_NAME
+import com.haooz.chedule.data.backup.LEGACY_BACKUP_DIR_NAME
 import com.haooz.chedule.data.backup.BACKUP_NAME_REGEX
 import com.haooz.chedule.data.backup.BackupFileController
 import com.haooz.chedule.data.backup.BackupFileInfo
@@ -358,8 +359,9 @@ class AndroidBackupFileController(private val context: Context) : BackupFileCont
 
     // ─────────────────────────── MediaStore Download ───────────────────────────
 
-    /** 公共备份目录：`Download/Neixo_Schedule`。 */
+    /** 公共备份目录：`Download/Nexio_Schedule`（兼容读取旧目录 `Neixo_Schedule`）。 */
     private fun publicBackupPath(): String = "${Environment.DIRECTORY_DOWNLOADS}/$BACKUP_DIR_NAME"
+    private fun legacyPublicBackupPath(): String = "${Environment.DIRECTORY_DOWNLOADS}/$LEGACY_BACKUP_DIR_NAME"
 
     /**
      * 未授权 SAF 时写入系统下载目录。
@@ -423,9 +425,10 @@ class AndroidBackupFileController(private val context: Context) : BackupFileCont
             MediaStore.Downloads.SIZE,
             MediaStore.Downloads.DATE_MODIFIED,
         )
-        val selection = "${MediaStore.Downloads.RELATIVE_PATH} LIKE ? AND " +
+        val selection = "(${MediaStore.Downloads.RELATIVE_PATH} LIKE ? OR " +
+            "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?) AND " +
             "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?"
-        val args = arrayOf("${publicBackupPath()}%", "%.json")
+        val args = arrayOf("${publicBackupPath()}%", "${legacyPublicBackupPath()}%", "%.json")
         val result = mutableListOf<Pair<BackupFileInfo, Long>>()
         context.contentResolver.query(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
@@ -509,10 +512,20 @@ class AndroidBackupFileController(private val context: Context) : BackupFileCont
         BACKUP_DIR_NAME,
     )
 
+    private fun legacyPublicBackupDir(): File = File(
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+        LEGACY_BACKUP_DIR_NAME,
+    )
+
     private fun privateBackupDir(): File = File(
         context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir,
         BACKUP_DIR_NAME
     ).apply { mkdirs() }
+
+    private fun legacyPrivateBackupDir(): File = File(
+        context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir,
+        LEGACY_BACKUP_DIR_NAME
+    )
 
     private fun isUsableDir(dir: File): Boolean = try {
         (dir.exists() || dir.mkdirs()) && dir.canWrite()
@@ -524,7 +537,7 @@ class AndroidBackupFileController(private val context: Context) : BackupFileCont
      * 扫描用的旧目录（公共 + 私有）。两个都扫，这样升级前写下的备份不会凭空"消失"。
      */
     private fun candidateBackupDirs(): List<File> =
-        listOf(publicBackupDir(), privateBackupDir())
+        listOf(publicBackupDir(), legacyPublicBackupDir(), privateBackupDir(), legacyPrivateBackupDir())
             .filter { it.isDirectory }
             .distinctBy { it.absolutePath }
 

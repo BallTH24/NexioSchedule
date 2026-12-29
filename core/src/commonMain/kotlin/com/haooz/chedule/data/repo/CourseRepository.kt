@@ -13,6 +13,7 @@ import com.haooz.chedule.data.model.CourseTimeResolver
 import com.haooz.chedule.data.model.PeriodTimeSource
 import com.haooz.chedule.data.model.TeachingWeekReorganization
 import com.haooz.chedule.data.model.TimeConfig
+import com.haooz.chedule.data.platform.displayText
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.platform.PrivacyConsent
 import com.haooz.chedule.data.platform.currentDeviceInfo
@@ -373,6 +374,9 @@ class CourseRepository private constructor() : PeriodTimeSource {
         /** 首次引入文件夹时的归档标记；只跑一次 */
         internal const val KEY_DEFAULT_FOLDER_MIGRATED = "default_folder_migrated"
         internal const val DEFAULT_FOLDER_NAME = "默认文件夹"
+        internal const val LEGACY_DEFAULT_FOLDER_NAME = "默认文件夹"
+        internal fun localizedDefaultFolderName(): String =
+            displayText("默认文件夹", "Default folder", th = "โฟลเดอร์เริ่มต้น")
         internal const val DEFAULT_FOLDER_ID = "folder_default"
         internal const val KEY_PRE_CLASS_REMINDER = "pre_class_reminder"
         internal const val KEY_PRE_CLASS_REMINDER_MINUTES = "pre_class_reminder_minutes"
@@ -526,7 +530,9 @@ class CourseRepository private constructor() : PeriodTimeSource {
     }
 
     fun getScheduleSummary(scheduleId: String): String {
-        val courses = getCoursesForSchedule(scheduleId).ifEmpty { return "空课表" }
+        val courses = getCoursesForSchedule(scheduleId).ifEmpty {
+            return displayText("空课表", "Empty Schedule", th = "ตารางเรียนว่าง")
+        }
         val courseCount = courses.size
         val weeks = courses.flatMap { course ->
             course.selectedWeeks.ifEmpty {
@@ -534,7 +540,11 @@ class CourseRepository private constructor() : PeriodTimeSource {
             }
         }.toSet()
         val weekCount = weeks.size
-        return "共${weekCount}周，${courseCount}节课"
+        return displayText(
+            zh = "共${weekCount}周，${courseCount}节课",
+            en = "$weekCount weeks · $courseCount classes",
+            th = "ทั้งหมด $weekCount สัปดาห์ · $courseCount คาบ",
+        )
     }
 
     /** 指定课表前缀；导入到目标课表时用它把设置写到目标而非当前 */
