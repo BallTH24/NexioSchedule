@@ -121,6 +121,7 @@ import com.haooz.chedule.ui.components.text.material.Text
 import com.haooz.chedule.ui.data.ChangelogEntry
 import com.haooz.chedule.ui.data.changelogData
 import com.haooz.chedule.ui.glass.ScheduleSoftGlassStyle
+import com.haooz.chedule.ui.theme.actionTextColor
 import com.haooz.chedule.ui.utils.AppMaterialSettings
 import com.haooz.chedule.ui.utils.ScreenCornerRadiiPx
 import com.haooz.chedule.ui.utils.isAppDarkTheme
@@ -554,7 +555,7 @@ fun UpdateSettingsScreen(
             // 底部按钮是玻璃，但它也在这一页里：直接拿整页的采样层会把自己上一帧的像素吸进去。
             // 所以列表单独录一层，按钮在层外采样——层里只有列表，不存在自采样。
             val actionBackdrop = rememberLayerBackdrop()
-            val actionGlassOn = !AppMaterialSettings.isNoneTier()
+            val actionGlassOn = AppMaterialSettings.glassEffectsEnabled() && !AppMaterialSettings.needsSolidActionFill()
             val listState = rememberLazyListState()
             // 层里只有日志列表：内容变化只来自滚动与日志本身，静止时重录等于让按钮玻璃空转重画
             val actionMustRecord: () -> Boolean = remember(listState) {
@@ -797,11 +798,15 @@ private fun UpdateActionButton(
     val interactionSource = remember { MutableInteractionSource() }
     // 按压跟手：与 nexioui TextButton 同一套（按下微放大、拖动沿方向拉伸、位移带 tanh 阻尼）。
     val animationScope = rememberCoroutineScope()
-    val highlight = remember(animationScope) {
-        InteractiveHighlight(animationScope = animationScope, isDark = { isDark })
+    val solidFill = AppMaterialSettings.needsSolidActionFill()
+    val effectsOn = backdrop != null && AppMaterialSettings.glassEffectsEnabled()
+    val highlight = remember(animationScope, backdrop) {
+        InteractiveHighlight(
+            animationScope = animationScope,
+            isDark = { isDark },
+            useGlassLight = { AppMaterialSettings.glassEffectsEnabled() && backdrop != null },
+        )
     }
-
-    val effectsOn = AppMaterialSettings.glassEffectsEnabled()
     val glassBlurDp = AppMaterialSettings.glassBlurDp()
     // 深浅色各配一套：浅色是「开始使用」的白，深色不能还压白玻璃（会糊成脏灰），走深面 + 白字。
     val idleFill = if (isDark) Color(0xFF2E2E32) else Color.White
@@ -829,23 +834,24 @@ private fun UpdateActionButton(
         }
     }
     // Track color for the unfilled portion and crisp accent fill for the downloaded segment.
-    val trackColor = if (isDark) Color(0xFF2B2D34) else Color(0xFFE0E3E8)
-    val surface: DrawScope.() -> Unit = remember(effectsOn, fillColor, blue, trackColor, cover, stage, fading, mix) {
+    val trackColor = if (isDark) Color(0xFF34343A) else Color(0xFFE0E3E8)
+    val trackAlpha = if (solidFill) 1f else UpdateActionTrackAlpha
+    val surface: DrawScope.() -> Unit = remember(effectsOn, fillColor, blue, trackColor, trackAlpha, cover, stage, fading) {
         {
             if (stage == UpdateActionStage.Downloading && !fading) {
                 val clamped = cover.coerceIn(0f, 1f)
-                drawRect(trackColor, alpha = UpdateActionTrackAlpha)
+                drawRect(trackColor, alpha = trackAlpha)
                 if (clamped > 0.001f) {
                     clipRect(right = size.width * clamped) {
                         drawRect(blue)
                     }
                 }
             } else {
-                // Keep a solid surface backing when effects are off or mix is transitioning.
-                drawRect(fillColor, alpha = if (effectsOn) 0.96f else 1f)
+                // Keep a solid surface backing when effects are off or on Android 12 without AGSL.
+                drawRect(fillColor, alpha = if (effectsOn && !solidFill) 0.96f else 1f)
                 if (cover < 0.999f) {
                     clipRect(left = size.width * cover.coerceIn(0f, 1f)) {
-                        drawRect(trackColor, alpha = UpdateActionTrackAlpha)
+                        drawRect(trackColor, alpha = trackAlpha)
                     }
                 }
             }
@@ -921,9 +927,21 @@ private fun UpdateActionButton(
                         x = (size.width - textLayout.size.width) / 2f,
                         y = (size.height - textLayout.size.height) / 2f,
                     )
-                    drawText(textLayout, color = if (isDark) Color.White else Color(0xFF000000), topLeft = topLeft)
-                    clipRect(right = size.width * cover) {
-                        drawText(textLayout, color = Color.White.copy(alpha = mix), topLeft = topLeft)
+                    val clampedCover = cover.coerceIn(0f, 1f)
+                    val edge = size.width * clampedCover
+                    if (solidFill) {
+                        val filledColor = if (stage == UpdateActionStage.Downloading && !fading) blue else fillColor
+                        clipRect(left = edge) {
+                            drawText(textLayout, color = actionTextColor(trackColor), topLeft = topLeft)
+                        }
+                        clipRect(right = edge) {
+                            drawText(textLayout, color = actionTextColor(filledColor), topLeft = topLeft)
+                        }
+                    } else {
+                        drawText(textLayout, color = if (isDark) Color.White else Color.Black, topLeft = topLeft)
+                        clipRect(right = edge) {
+                            drawText(textLayout, color = Color.White.copy(alpha = mix), topLeft = topLeft)
+                        }
                     }
                 },
         )
@@ -1745,7 +1763,12 @@ private fun UpdateStatusAction(
     val isDark = isAppDarkTheme()
     val actionable = hasUpdate && !checking
     val isLightTheme = !isDark
-    val tint = if (actionable) Color.White else colorScheme.onSurface.copy(alpha = 0.85f)
+    val solidFill = AppMaterialSettings.needsSolidActionFill()
+    val tint = when {
+        !actionable -> colorScheme.onSurface.copy(alpha = 0.85f)
+        solidFill -> actionTextColor(colorScheme.primary)
+        else -> Color.White
+    }
     val label = when {
         checking -> AboutStr.heroChecking()
         hasUpdate -> AboutStr.newVersionFound()
@@ -1753,7 +1776,7 @@ private fun UpdateStatusAction(
     }
     val containerColor = if (actionable) {
         colorScheme.primary.copy(
-            alpha = AppMaterialSettings.solidSurfaceAlpha(if (isLightTheme) 0.72f else 0.62f)
+            alpha = if (solidFill) 1f else AppMaterialSettings.solidSurfaceAlpha(if (isLightTheme) 0.72f else 0.62f)
         )
     } else if (NexioTheme.isDynamicColor) {
         NexioTheme.colorScheme.surfaceContainer.copy(
@@ -1792,7 +1815,7 @@ private fun UpdateStatusAction(
             }
         }
     }
-    val surfaceModifier = if (glass != null) {
+    val surfaceModifier = if (glass != null && !solidFill) {
         Modifier.drawBackdrop(
             backdrop = glass,
             shape = { capsule },
@@ -1814,7 +1837,7 @@ private fun UpdateStatusAction(
         StatusDot(
             pulsing = checking,
             tint = when {
-                actionable -> Color.White
+                actionable -> tint
                 checking -> colorScheme.primary
                 else -> colorScheme.onSurface.copy(alpha = 0.30f)
             },
