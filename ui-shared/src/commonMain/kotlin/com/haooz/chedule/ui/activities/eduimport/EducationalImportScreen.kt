@@ -747,75 +747,12 @@ object EduImportUpdater {
     val dataVersion = MutableStateFlow(0)
 
     fun startUpdateIfNeeded() {
-        if (isUpdating.value) return
-
-        val prefs = AppStorage.store(PREFS_NAME)
-        val lastUpdateTime = prefs.getLong(KEY_LAST_UPDATE_TIME, 0)
-        val now = Clock.System.now().toEpochMilliseconds()
-        val needsUpdate = lastUpdateTime == 0L || (now - lastUpdateTime > AUTO_UPDATE_INTERVAL_MS)
-
-        if (!needsUpdate) {
-            return
-        }
-
-        isUpdating.value = true
-        updateScope.launch {
-            try {
-                // 拾光（pb）与 AI 仓库（JSON）互不依赖，并发拉取，失败也不互相牵连
-                coroutineScope {
-                    val scripts = async {
-                        ScriptRepository(ScriptRepository.getRepoUrl()).updateAll(onLog = { })
-                    }
-                    val aiDock = async {
-                        runCatching { AiDockRepository.shared.updateIndex() }.getOrDefault(-1)
-                    }
-                    scripts.await()
-                    aiDock.await()
-                }
-                prefs.edit { putLong(KEY_LAST_UPDATE_TIME, Clock.System.now().toEpochMilliseconds()) }
-            } catch (e: Exception) {
-                NexioLog.e(TAG, ImportStr.logUpdateFailed(e.message))
-            } finally {
-                isUpdating.value = false
-                dataVersion.value++
-            }
-        }
+        // Built-in Thai & Global presets live offline; skip fetching Chinese mainland school indexes.
     }
 
     fun forceUpdate() {
         if (isUpdating.value) return
-        isUpdating.value = true
-        updateScope.launch {
-            try {
-                // 两个仓库并发拉取；-1 < 0 < 1，取较大值即可得出「更新/最新/全失败」
-                val result = coroutineScope {
-                    val scripts = async {
-                        ScriptRepository(ScriptRepository.getRepoUrl()).updateAll(onLog = { })
-                    }
-                    val aiDock = async {
-                        runCatching { AiDockRepository.shared.updateIndex() }.getOrDefault(-1)
-                    }
-                    maxOf(scripts.await(), aiDock.await())
-                }
-                val msg = when (result) {
-                    0 -> ImportStr.alreadyLatest()
-                    1 -> ImportStr.updateComplete()
-                    -1 -> ImportStr.updateFailedNoNetwork()
-                    else -> ImportStr.updateFailed()
-                }
-                // Toast 回主线程，Main 是 kotlinx-coroutines 的跨平台 dispatcher
-                withContext(Dispatchers.Main) { showToast(msg) }
-                if (result >= 0) {
-                    val prefs = AppStorage.store(PREFS_NAME)
-                    prefs.edit { putLong(KEY_LAST_UPDATE_TIME, Clock.System.now().toEpochMilliseconds()) }
-                }
-            } catch (e: Exception) {
-                NexioLog.e(TAG, ImportStr.logManualUpdateFailed(e.message))
-                withContext(Dispatchers.Main) { showToast(ImportStr.updateFailed()) }
-            } finally {
-                isUpdating.value = false
-                dataVersion.value++
-            }
-        }
+        dataVersion.value++
+        showToast(ImportStr.alreadyLatest())
     }
 }

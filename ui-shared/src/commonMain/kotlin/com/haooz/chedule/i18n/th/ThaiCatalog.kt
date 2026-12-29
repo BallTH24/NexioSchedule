@@ -17,6 +17,7 @@ object ThaiCatalog {
             registerThaiPart2(put)
             registerThaiPart3(put)
             registerThaiPart4(put)
+            registerThaiPart5(put)
         }
     }
 

@@ -240,6 +240,7 @@ internal object CalDavStr {
         "連接成功，發現 $count 個日曆",
         "連接成功，發現 $count 個日曆",
         "接続成功：カレンダー $count 件",
+        th = "เชื่อมต่อสำเร็จ พบ $count ปฏิทิน",
     )()
     val testFailed = L("连接失败：%s", "Connection failed: %s", "連接失敗：%s", "連接失敗：%s", "接続に失敗しました：%s")
 
@@ -264,6 +265,7 @@ internal object CalDavStr {
         "目標課表為空：將以最早一節日曆所在週的週一（$date）作為開學日，共 $weeks 週；學期外的日程會被忽略",
         "目標課表為空：將以最早一節日曆所在週的週一（$date）作為開學日，共 $weeks 週；學期外的日程會被忽略",
         "対象の時間割が空です：最初の予定がある週の月曜日（$date）を開始日とし、全 $weeks 週とします。学期外の予定は無視されます",
+        th = "ตารางเรียนปลายทางว่างอยู่: จะตั้งวันจันทร์ของสัปดาห์กิจกรรมแรก ($date) เป็นวันเปิดเทอม รวม $weeks สัปดาห์ (ข้ามกิจกรรมนอกภาคเรียน)",
     )()
     fun semesterExisting(date: String, weeks: Int): String = L(
         "沿用目标课表开学日（$date），共 $weeks 周",
@@ -271,6 +273,7 @@ internal object CalDavStr {
         "沿用目標課表開學日（$date），共 $weeks 週",
         "沿用目標課表開學日（$date），共 $weeks 週",
         "対象の時間割の開始日（$date）をそのまま使用し、全 $weeks 週とします",
+        th = "ใช้วันเปิดเทอมเดิมของตาราง ($date) รวม $weeks สัปดาห์",
     )()
     val startImport = L("开始导入", "Import now", "開始匯入", "開始導入", "インポート開始")
     val importing = L("正在导入…", "Importing…", "正在匯入…", "正在導入…", "インポート中…")
@@ -278,13 +281,14 @@ internal object CalDavStr {
 
     // 预览确认
     val confirmTitle = L("确认导入", "Confirm import", "確認匯入", "確認導入", "インポートの確認")
-    fun confirmTarget(target: String): String = L("目标课表：$target", "Target timetable: $target", "目標課表：$target", "目標課表：$target", "対象の時間割：$target")()
+    fun confirmTarget(target: String): String = L("目标课表：$target", "Target timetable: $target", "目標課表：$target", "目標課表：$target", "対象の時間割：$target", th = "ตารางเรียนปลายทาง: $target")()
     fun confirmCounts(courses: Int, occurrences: Int): String = L(
         "将写入 $courses 门课程（$occurrences 条日程）",
         "Will write $courses course(s) from $occurrences event(s)",
         "將寫入 $courses 門課程（$occurrences 條日程）",
         "將寫入 $courses 門課程（$occurrences 條日程）",
         "$courses 件の授業（$occurrences 件の予定）を書き込みます",
+        th = "จะบันทึก $courses วิชา จาก $occurrences กิจกรรม",
     )()
     fun confirmDiff(added: Int, updated: Int, removed: Int): String = L(
         "新增 $added · 更新 $updated · 移除 $removed",
@@ -292,6 +296,7 @@ internal object CalDavStr {
         "新增 $added · 更新 $updated · 移除 $removed",
         "新增 $added · 更新 $updated · 移除 $removed",
         "追加 $added・更新 $updated・削除 $removed",
+        th = "เพิ่ม $added · อัปเดต $updated · ลบ $removed",
     )()
     fun ignoredOutOfRange(count: Int): String = L(
         "忽略 $count 条学期外的日程",
@@ -299,6 +304,7 @@ internal object CalDavStr {
         "忽略 $count 條學期外的日程",
         "忽略 $count 條學期外的日程",
         "学期外の予定 $count 件を無視",
+        th = "ข้ามกิจกรรมนอกภาคเรียน $count รายการ",
     )()
     fun skippedDetail(allDay: Int, cancelled: Int, unsupported: Int, invalid: Int): String = L(
         "跳过：全天 $allDay · 已取消 $cancelled · 不支持的重复规则 $unsupported · 无效 $invalid",
@@ -306,6 +312,7 @@ internal object CalDavStr {
         "跳過：全天 $allDay · 已取消 $cancelled · 不支援的重複規則 $unsupported · 無效 $invalid",
         "跳過：全天 $allDay · 已取消 $cancelled · 不支持的重複規則 $unsupported · 無效 $invalid",
         "スキップ：終日 $allDay・キャンセル $cancelled・未対応の繰り返し $unsupported・無効 $invalid",
+        th = "ข้าม: ทั้งวัน $allDay · ยกเลิก $cancelled · การเกิดซ้ำที่ไม่รองรับ $unsupported · ไม่ถูกต้อง $invalid",
     )()
     val confirmOk = L("导入", "Import", "匯入", "導入", "インポート")
     val cancel = L("取消", "Cancel", "取消", "取消", "キャンセル")
@@ -315,6 +322,7 @@ internal object CalDavStr {
         "已匯入 $courses 門課程（新增 $added · 更新 $updated · 移除 $removed）",
         "已導入 $courses 門課程（新增 $added · 更新 $updated · 移除 $removed）",
         "$courses 件の授業をインポートしました（追加 $added・更新 $updated・削除 $removed）",
+        th = "นำเข้าแล้ว $courses วิชา (เพิ่ม $added · อัปเดต $updated · ลบ $removed)",
     )()
 
     // 定时导入
@@ -332,6 +340,7 @@ internal object CalDavStr {
         "新增 $added · 更新 $updated · 移除 $removed",
         "新增 $added · 更新 $updated · 移除 $removed",
         "追加 $added・更新 $updated・削除 $removed",
+        th = "เพิ่ม $added · อัปเดต $updated · ลบ $removed",
     )()
     val lastFailure = L("上次失败", "Last error", "上次失敗", "上次失敗", "前回のエラー")
 
@@ -341,7 +350,7 @@ internal object CalDavStr {
         24 -> L("每天", "Daily", "每天", "每天", "毎日")()
         72 -> L("每 3 天", "Every 3 days", "每 3 天", "每 3 天", "3 日ごと")()
         168 -> L("每周", "Weekly", "每週", "每週", "毎週")()
-        else -> L("每 $hours 小时", "Every $hours hours", "每 $hours 小時", "每 $hours 小時", "$hours 時間ごと")()
+        else -> L("每 $hours 小时", "Every $hours hours", "每 $hours 小時", "每 $hours 小時", "$hours 時間ごと", th = "ทุก $hours ชั่วโมง")()
     }
 
     val locationFormatNote = L(
@@ -378,7 +387,7 @@ internal object CalDavStr {
     val errorNotCalDav = L("该地址不是 CalDAV 服务", "This address is not a CalDAV service", "該地址不是 CalDAV 服務", "該地址不是 CalDAV 服務", "この URL は CalDAV サービスではありません")
     val errorNoCalendars = L("没有找到可用的日历", "No usable calendar found", "沒有找到可用的日曆", "沒有找到可用的日曆", "利用可能なカレンダーが見つかりません")
     val errorNoEvents = L("所选日历在学期范围内没有可导入的日程", "The selected calendar has no importable events in range", "所選日曆在學期範圍內沒有可匯入的日程", "所選日曆在學期範圍內沒有可導入的日程", "選択したカレンダーにインポート可能な予定がありません")
-    fun errorServer(code: String): String = L("服务器返回错误（$code）", "Server error ($code)", "伺服器返回錯誤（$code）", "服務器返回錯誤（$code）", "サーバーがエラーを返しました（$code）")()
+    fun errorServer(code: String): String = L("服务器返回错误（$code）", "Server error ($code)", "伺服器返回錯誤（$code）", "服務器返回錯誤（$code）", "サーバーがエラーを返しました（$code）", th = "เซิร์ฟเวอร์ตอบกลับข้อผิดพลาด ($code)")()
     val errorUnsupported = L("服务器不支持读取日历事件", "The server does not support reading calendar events", "伺服器不支援讀取日曆事件", "服務器不支持讀取日曆事件", "サーバーが予定の読み取りに対応していません")
     val errorTooLarge = L("服务器返回的数据过大", "The server response is too large", "伺服器返回的資料過大", "服務器返回的數據過大", "サーバーの応答が大きすぎます")
     val errorRedirectLoop = L("重定向次数过多", "Too many redirects", "重定向次數過多", "重定向次數過多", "リダイレクトが多すぎます")
@@ -388,6 +397,7 @@ internal object CalDavStr {
         "伺服器重定向到其他站點，請直接填寫該地址：$target",
         "服務器重定向到其他站點，請直接填寫該地址：$target",
         "サーバーが別サイトへリダイレクトしました。次の URL を直接入力してください：$target",
+        th = "เซิร์ฟเวอร์เปลี่ยนเส้นทางไปโดเมนอื่น โปรดกรอกที่อยู่นี้โดยตรง: $target",
     )()
     val errorUnknown = L("导入失败：%s", "Import failed: %s", "匯入失敗：%s", "導入失敗：%s", "インポートに失敗しました：%s")
 

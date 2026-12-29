@@ -91,7 +91,7 @@ fun AdapterSelectionBottomSheet(
 
     val adapters = remember(currentSchool?.id) {
         val s = currentSchool ?: return@remember emptyList()
-        val raw = schoolRepository.getSchoolById(s.id)?.adapters ?: s.adapters
+        val raw = schoolRepository.getSchoolByIdWithThaiPresets(s.id)?.adapters ?: s.adapters
         // WakeUp / 星链已提取到课表导入页，教务导入通用工具不再展示
         raw.filter { it.adapterId !in ExtractedShareTools.ADAPTER_IDS }
     }

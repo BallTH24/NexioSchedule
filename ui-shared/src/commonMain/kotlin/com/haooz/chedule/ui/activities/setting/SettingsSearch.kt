@@ -636,8 +636,7 @@ internal fun settingsSearchIndex(
     add(entry(about, AboutStr.privacyPolicy(), AppRoute.PrivacyPolicy))
     add(entry(about, AboutStr.specialThanks(), AppRoute.About))
 
-    // ── 捐赠支持 ──
-    add(entry(SettingsSearchGroup.Donate, SettingsStr.destAppreciate(), AppRoute.AppreciateAuthor))
+    // WeChat QR donation entry hidden in Thailand & Global fork.
 
     // ── 问题反馈 ──
     val feedback = SettingsSearchGroup.Feedback

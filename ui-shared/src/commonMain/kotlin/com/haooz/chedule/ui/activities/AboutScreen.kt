@@ -946,13 +946,7 @@ fun AboutScreen(
                                         fontSize = 13.sp,
                                         color = NexioTheme.colorScheme.onSurfaceVariantActions
                                     )
-                                    // APP 备案号：按工信部要求在「关于」页面显著位置展示
-                                    Text(
-                                        text = AboutStr.icpNumber(),
-                                        fontSize = 13.sp,
-                                        color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                                        modifier = Modifier.padding(top = 6.dp)
-                                    )
+                                    // China MIIT ICP filing number hidden in Thailand & Global fork.
                                 }
                             }
                         }
@@ -1008,18 +1002,19 @@ fun AboutScreen(
                             .clip(ContinuousRoundedRectangle(18.dp))
                             .clickable {
                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                                uriHandler.openUri("https://gitee.com/com_haooz_account/hyper_schedule")
+                                uriHandler.openUri("https://github.com/BallTH24/NexioSchedule")
                             }
                             .padding(horizontal = 24.dp, vertical = 12.dp)
                     ) {
                         Image(
                             modifier = Modifier.size(48.dp),
-                            painter = painterResource(Res.drawable.ic_gitee),
-                            contentDescription = "Gitee"
+                            painter = painterResource(Res.drawable.ic_github),
+                            contentDescription = "GitHub (TH)",
+                            colorFilter = ColorFilter.tint(NexioTheme.colorScheme.onSurface)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Gitee",
+                            text = "BallTH24",
                             fontSize = 14.sp,
                             color = NexioTheme.colorScheme.onSurface
                         )
