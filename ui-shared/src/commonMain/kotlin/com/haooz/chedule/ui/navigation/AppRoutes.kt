@@ -1256,6 +1256,7 @@ fun BackupCenterRoute(
 fun AiImportRoute(
     router: AppRouter,
     onCopyToClipboard: (String) -> Unit = {},
+    onPickOcrMedia: ((onPicked: (List<com.haooz.chedule.data.ai.OcrMediaPage>) -> Unit) -> Unit)? = null,
 ) {
     DocumentPageScaffold(
         title = ChromeStr.aiImport(),
@@ -1266,6 +1267,8 @@ fun AiImportRoute(
             scrollBehavior = scrollBehavior,
             liquidGlassBackdrop = backdrop,
             onCopyToClipboard = onCopyToClipboard,
+            onPickOcrMedia = onPickOcrMedia,
+            onOpenAiSettings = { router.navigate(AppRoute.AiFeatures) },
         )
     }
 }

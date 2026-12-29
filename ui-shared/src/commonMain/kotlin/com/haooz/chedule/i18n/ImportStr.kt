@@ -228,7 +228,7 @@ internal object CalDavStr {
     val title = L("CalDAV 导入", "CalDAV Import", "CalDAV 匯入", "CalDAV 導入", "CalDAV インポート")
 
     // 服务器配置
-    val serverSection = L("服务器配置", "Server", "伺服器設定", "服務器配置", "サーバー設定")
+    val serverSection = L("服务器配置", "Server", "伺服器設定", "服務器配置", "サーバー設定", th = "เซิร์ฟเวอร์")
     val serverUrl = L("服务器地址", "Server URL", "伺服器地址", "服務器地址", "サーバー URL")
     val username = L("账号", "Username", "賬號", "賬號", "ユーザー名")
     val password = L("密码", "Password", "密碼", "密碼", "パスワード")
@@ -331,7 +331,7 @@ internal object CalDavStr {
     val lastImport = L("上次导入", "Last import", "上次匯入", "上次導入", "前回のインポート")
     val neverImported = L("尚未导入", "Never imported", "尚未匯入", "尚未導入", "未実行")
     val nextImport = L("下次自动导入", "Next auto import", "下次自動匯入", "下次自動導入", "次回の自動インポート")
-    val autoOff = L("已关闭", "Off", "已關閉", "已關閉", "オフ")
+    val autoOff = L("已关闭", "Off", "已關閉", "已關閉", "オフ", th = "ปิดอยู่")
     val autoPending = L("满足条件后导入", "Pending", "滿足條件後匯入", "滿足條件後導入", "条件を満たすと実行")
     val autoResult = L("上次结果", "Last result", "上次結果", "上次結果", "前回の結果")
     fun resultValue(added: Int, updated: Int, removed: Int): String = L(

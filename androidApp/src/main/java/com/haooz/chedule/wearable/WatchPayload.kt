@@ -5,6 +5,8 @@ import com.haooz.chedule.data.holiday.HolidayEntries
 import com.haooz.chedule.data.holiday.HolidayEntry
 import com.haooz.chedule.data.holiday.HolidayManager
 import com.haooz.chedule.data.holiday.toJson
+import com.haooz.chedule.data.model.ClassroomLabel
+import com.haooz.chedule.data.model.ClassroomLabelRule
 import com.haooz.chedule.data.model.Course
 import com.haooz.chedule.data.model.CourseTimeResolver
 import com.haooz.chedule.data.model.PeriodTimeSource
@@ -12,6 +14,7 @@ import com.haooz.chedule.data.model.TimeConfig
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.repo.CourseRepository
 import com.haooz.chedule.data.repo.DayScheduleResolver
+import com.haooz.chedule.data.storage.AppStorage
 import com.haooz.chedule.data.util.minusDays
 import com.haooz.chedule.data.util.plusDays
 import com.haooz.chedule.data.util.plusWeeks
@@ -83,27 +86,35 @@ object WatchPayload {
     ): String {
         val sid = scheduleId.ifEmpty { repository.getCurrentScheduleId() }
         val all = repository.getCoursesForSchedule(sid)
+        val labelRule = runCatching {
+            ClassroomLabel.read(AppStorage.store("course_reminder_prefs"))
+        }.getOrDefault(ClassroomLabelRule())
 
         val courseArr = JSONArray()
         for (course in all) {
             if (course.dayOfWeek !in 1..7) continue
-            courseArr.put(
-                JSONObject()
-                    .put("id", course.id)
-                    .put("name", course.name)
-                    .put("dayOfWeek", course.dayOfWeek)
-                    .put("startSection", course.startSection)
-                    .put("endSection", course.endSection)
-                    .put("startWeek", course.startWeek)
-                    .put("endWeek", course.endWeek)
-                    .put("weekType", course.weekType)
-                    .put("selectedWeeks", JSONArray(course.selectedWeeks))
-                    .put("isCustomTime", course.isCustomTime)
-                    .put("customStartTime", course.customStartTime ?: "")
-                    .put("customEndTime", course.customEndTime ?: "")
-                    .put("location", course.classroom ?: "")
-                    .put("teacher", course.teacher ?: "")
-            )
+            val shortName = ClassroomLabel.applyCourse(course.name, labelRule)
+            val shortLoc = ClassroomLabel.apply(course.classroom ?: "", labelRule)
+            val obj = JSONObject()
+                .put("id", course.id)
+                .put("name", course.name)
+                .put("dayOfWeek", course.dayOfWeek)
+                .put("startSection", course.startSection)
+                .put("endSection", course.endSection)
+                .put("startWeek", course.startWeek)
+                .put("endWeek", course.endWeek)
+                .put("weekType", course.weekType)
+                .put("selectedWeeks", JSONArray(course.selectedWeeks))
+                .put("isCustomTime", course.isCustomTime)
+            if (course.isCustomTime) {
+                obj.put("customStartTime", course.customStartTime ?: "")
+                obj.put("customEndTime", course.customEndTime ?: "")
+            }
+            if (!course.classroom.isNullOrBlank()) obj.put("location", course.classroom)
+            if (!course.teacher.isNullOrBlank()) obj.put("teacher", course.teacher)
+            if (shortName.isNotBlank() && shortName != course.name) obj.put("shortName", shortName)
+            if (shortLoc.isNotBlank() && shortLoc != (course.classroom ?: "")) obj.put("shortLocation", shortLoc)
+            courseArr.put(obj)
         }
 
         val settings = JSONObject()
