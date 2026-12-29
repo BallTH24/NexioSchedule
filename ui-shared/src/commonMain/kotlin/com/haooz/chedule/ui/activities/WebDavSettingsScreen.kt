@@ -110,7 +110,7 @@ fun WebDavSettingsScreen(
     val snapshotEnabled = BackupCenterPrefs.snapshotBeforeRestore &&
         backupFileController !== NoopBackupFileController
 
-    var serverUrl by remember { mutableStateOf(webDavManager.serverUrl.ifBlank { "https://dav.jianguoyun.com/dav/" }) }
+    var serverUrl by remember { mutableStateOf(webDavManager.serverUrl.ifBlank { "" }) }
     // 远端备份目录：可任意层级/任意名字；留空 = 直接放服务器根目录
     var remotePath by remember { mutableStateOf(webDavManager.remotePath) }
     var username by remember { mutableStateOf(webDavManager.username) }

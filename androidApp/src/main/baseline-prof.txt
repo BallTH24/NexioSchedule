@@ -32,9 +32,7 @@ HSPLcom/haooz/chedule/ui/screens/PreviewSlot**->**(**)**
 # ── 设置页（含设置搜索、平板双栏设置） ───────────────────────────────────────
 HSPLcom/haooz/chedule/ui/activities/setting/**->**(**)**
 
-# ── 捐赠支持页 ──────────────────────────────────────────────────────────────
-HSPLcom/haooz/chedule/ui/activities/AppreciateAuthorScreenKt**->**(**)**
-HSPLcom/haooz/chedule/ui/activities/ComposableSingletons$AppreciateAuthorScreenKt**->**(**)**
+# ── 捐赠支持页（已移除） ────────────────────────────────────────────────────
 HSPLcom/haooz/chedule/ui/activities/DonationLoadState**->**(**)**
 HSPLcom/haooz/chedule/data/platform/AppreciationFetcher**->**(**)**
 HSPLcom/haooz/chedule/data/platform/AppreciationItem**->**(**)**

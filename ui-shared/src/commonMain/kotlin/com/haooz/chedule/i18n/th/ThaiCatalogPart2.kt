@@ -140,7 +140,7 @@ internal fun registerThaiPart2(put: (String, String, String) -> Unit) {
     put("教务系统导入", "Academic System Import", "นำเข้าจากระบบทะเบียนการศึกษา")
     put("从学校教务系统一键拉取课表", "Fetch your schedule from the school system in one tap", "ดึงตารางเรียนจากระบบทะเบียนของสถานศึกษาในแตะเดียว")
     put("JSON 文件导入", "Import JSON File", "นำเข้าไฟล์ JSON")
-    put("支持拾光课程表/Nexio课程表", "Supports Shiguang Schedule/Nexio Schedule", "รองรับ Shiguang Schedule / Nexio Schedule")
+    put("支持 Nexio 课程表 JSON 及兼容格式", "Supports Nexio Schedule JSON and compatible formats", "รองรับไฟล์ JSON ของ Nexio Schedule และรูปแบบที่เข้ากันได้")
     put("ICS 文件导入", "Import ICS File", "นำเข้าไฟล์ ICS")
     put("从日程文件导入课程", "Import courses from a calendar file", "นำเข้ารายวิชาจากไฟล์ปฏิทิน")
     put("暂无备份记录", "No backup records yet", "ยังไม่มีบันทึกการสำรองข้อมูล")

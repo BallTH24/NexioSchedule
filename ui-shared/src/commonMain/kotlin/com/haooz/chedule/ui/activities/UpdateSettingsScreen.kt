@@ -615,14 +615,20 @@ fun UpdateSettingsScreen(
                             start = tabletHorizontalPadding,
                             end = tabletHorizontalPadding,
                             top = paddingValues.calculateTopPadding() + CollapsibleTopAppBarDefaults.CollapsedHeight +
-                                pageTopExtra(isTablet, hasSmallTitle = false),
-                            // 给悬浮按钮（50dp + 30dp 底距 + 导航栏）留出高度，滚到底不被压住。
-                            bottom = 60.dp + 50.dp + 20.dp + navBarBottom
+                                pageTopExtra(isTablet, hasSmallTitle = false) + 12.dp,
+                            // Extra bottom clearance so the floating action button never covers Release Notes.
+                            bottom = 60.dp + 50.dp + 32.dp + navBarBottom
                         ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         item(key = "hero") {
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = HeroCardMaxWidth)
+                                    .fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
                                 Box(
                                     modifier = Modifier.fillMaxWidth(),
                                     contentAlignment = Alignment.TopCenter
@@ -666,7 +672,9 @@ fun UpdateSettingsScreen(
                         if (updateController.canOpenAppStore) {
                             item(key = "store") {
                                 Card(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .widthIn(max = HeroCardMaxWidth)
+                                        .fillMaxWidth(),
                                     insideMargin = PaddingValues(0.dp)
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -695,6 +703,16 @@ fun UpdateSettingsScreen(
                             }
                         }
                     }
+                    // Solid header backing so scrolled cards/text never bleed behind top bar chrome on tablets.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(
+                                paddingValues.calculateTopPadding() +
+                                    CollapsibleTopAppBarDefaults.CollapsedHeight + 8.dp
+                            )
+                            .background(NexioTheme.colorScheme.surface)
+                    )
                 }
             }
 
@@ -709,9 +727,10 @@ fun UpdateSettingsScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(
-                        start = tabletHorizontalPadding + 16.dp,
-                        end = tabletHorizontalPadding + 16.dp,
+                        start = tabletHorizontalPadding,
+                        end = tabletHorizontalPadding,
                     )
+                    .widthIn(max = HeroCardMaxWidth)
                     .navigationBarsPadding()
                     .padding(bottom = 20.dp),
                 onClick = {
@@ -737,8 +756,8 @@ private enum class UpdateActionStage { Check, Checking, UpdateAvailable, Downloa
 /** 玻璃采样层的 shader 通道 key。 */
 private const val UpdateActionGlassKey = "NexioUpdateActionButton"
 
-/** 未填充那一段灰白的不透明度：留一丝底色，别糊成死白。 */
-private const val UpdateActionTrackAlpha = 0.94f
+/** Opaque enough to avoid text bleeding through the floating button over Release Notes. */
+private const val UpdateActionTrackAlpha = 0.98f
 
 /**
  * 更新页底部悬浮主按钮：胶囊 50dp，单层柔光玻璃，投影由玻璃自绘。
@@ -809,16 +828,25 @@ private fun UpdateActionButton(
             }
         }
     }
-    // 只有「还没被蓝色填到的那一段」画在玻璃之上，是灰白；蓝色部分是玻璃本色，不额外盖东西。
-    // 没填到的那段比页面底色压暗一档：蓝条压上去才有厚度，不至于跟白底糊在一起。
-    val trackColor = if (isDark) Color(0xFF34343A) else Color(0xFFE0E3E8)
-    val surface: DrawScope.() -> Unit = remember(effectsOn, fillColor, trackColor, cover) {
+    // Track color for the unfilled portion and crisp accent fill for the downloaded segment.
+    val trackColor = if (isDark) Color(0xFF2B2D34) else Color(0xFFE0E3E8)
+    val surface: DrawScope.() -> Unit = remember(effectsOn, fillColor, blue, trackColor, cover, stage, fading, mix) {
         {
-            // 无材质档没有 shader 底色，这里补一层，否则会透出背景。
-            if (!effectsOn) drawRect(fillColor)
-            if (cover < 0.999f) {
-                clipRect(left = size.width * cover.coerceIn(0f, 1f)) {
-                    drawRect(trackColor, alpha = UpdateActionTrackAlpha)
+            if (stage == UpdateActionStage.Downloading && !fading) {
+                val clamped = cover.coerceIn(0f, 1f)
+                drawRect(trackColor, alpha = UpdateActionTrackAlpha)
+                if (clamped > 0.001f) {
+                    clipRect(right = size.width * clamped) {
+                        drawRect(blue)
+                    }
+                }
+            } else {
+                // Keep a solid surface backing when effects are off or mix is transitioning.
+                drawRect(fillColor, alpha = if (effectsOn) 0.96f else 1f)
+                if (cover < 0.999f) {
+                    clipRect(left = size.width * cover.coerceIn(0f, 1f)) {
+                        drawRect(trackColor, alpha = UpdateActionTrackAlpha)
+                    }
                 }
             }
         }
@@ -994,13 +1022,32 @@ private fun changelogCardContent(
     }
 }
 
+private fun isReleaseNotesHeading(line: String): Boolean {
+    val trimmed = line.trim()
+    val lower = trimmed.lowercase()
+    return lower.startsWith("nexio schedule") ||
+        trimmed == "ภาษาไทย" ||
+        lower == "english" ||
+        lower.startsWith("source & license") ||
+        lower.startsWith("apk verification") ||
+        lower.startsWith("whats new") ||
+        lower.startsWith("what's new") ||
+        lower.startsWith("highlights") ||
+        lower.startsWith("changes") ||
+        lower.startsWith("verification") ||
+        trimmed == "มีอะไรใหม่" ||
+        trimmed == "รายละเอียดเพิ่มเติม"
+}
+
 /** 版本卡下面那张更新日志卡。 */
 @Composable
 private fun ChangelogCard(content: ChangelogCardContent) {
     val onCard = NexioTheme.colorScheme.onSurface
     val summary = NexioTheme.colorScheme.onSurfaceVariantSummary
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .widthIn(max = HeroCardMaxWidth)
+            .fillMaxWidth(),
         insideMargin = PaddingValues(0.dp),
     ) {
         Column(
@@ -1032,21 +1079,33 @@ private fun ChangelogCard(content: ChangelogCardContent) {
             Spacer(modifier = Modifier.height(13.dp))
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 content.items.forEach { item ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .padding(top = 7.dp)
-                                .size(3.dp)
-                                .clip(CircleShape)
-                                .background(summary.copy(alpha = 0.5f))
-                        )
-                        Spacer(modifier = Modifier.width(9.dp))
+                    val heading = isReleaseNotesHeading(item)
+                    if (heading) {
                         Text(
                             text = item,
-                            fontSize = 13.5.sp,
-                            lineHeight = 19.sp,
-                            color = onCard.copy(alpha = 0.88f),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 20.sp,
+                            color = onCard,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 7.dp)
+                                    .size(3.dp)
+                                    .clip(CircleShape)
+                                    .background(summary.copy(alpha = 0.5f))
+                            )
+                            Spacer(modifier = Modifier.width(9.dp))
+                            Text(
+                                text = item,
+                                fontSize = 13.5.sp,
+                                lineHeight = 19.sp,
+                                color = onCard.copy(alpha = 0.90f),
+                            )
+                        }
                     }
                 }
             }

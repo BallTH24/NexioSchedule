@@ -8,21 +8,22 @@
     android:background="@drawable/widget_card_background"
     android:paddingStart="10dp"
     android:paddingEnd="10dp"
-    android:paddingTop="6dp"
-    android:paddingBottom="6dp">
+    android:paddingTop="7dp"
+    android:paddingBottom="7dp">
 
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:gravity="start"
-        android:minWidth="40dp"
+        android:minWidth="42dp"
         android:layout_marginEnd="8dp">
 
         <TextView
             android:id="@+id/widget_item_time_start"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:includeFontPadding="true"
             android:textSize="11sp"
             android:maxLines="1"
             android:textColor="@color/widget_time_start_color"
@@ -32,6 +33,7 @@
             android:id="@+id/widget_item_time_end"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:includeFontPadding="true"
             android:textSize="11sp"
             android:maxLines="1"
             android:textColor="@color/widget_time_end_color"
@@ -41,7 +43,7 @@
     <ImageView
         android:id="@+id/widget_item_color"
         android:layout_width="4dp"
-        android:layout_height="24dp"
+        android:layout_height="26dp"
         android:layout_marginEnd="8dp"
         android:contentDescription="@null" />
 
@@ -55,6 +57,8 @@
             android:id="@+id/widget_item_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="true"
+            android:lineSpacingExtra="2dp"
             android:textSize="13sp"
             android:textStyle="bold"
             android:maxLines="1"
@@ -66,6 +70,8 @@
             android:id="@+id/widget_item_info"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="true"
+            android:lineSpacingExtra="2dp"
             android:textSize="11sp"
             android:maxLines="1"
             android:ellipsize="end"
@@ -77,6 +83,7 @@
         android:id="@+id/widget_item_now"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:includeFontPadding="true"
         android:layout_marginStart="6dp"
         android:textSize="11sp"
         android:textStyle="bold"

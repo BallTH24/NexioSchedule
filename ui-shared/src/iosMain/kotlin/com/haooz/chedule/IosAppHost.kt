@@ -680,7 +680,6 @@ internal fun AppRoute.nativeDocumentTitle(): String? = when (this) {
     AppRoute.Feedback -> FeedbackStr.title()
     AppRoute.FeedbackHistory -> FeedbackStr.historyTitle()
     AppRoute.FeedbackRoadmap -> FeedbackStr.roadmapTitle()
-    AppRoute.AppreciateAuthor -> ChromeStr.donate()
     AppRoute.PreferenceSettings -> ChromeStr.appPreferences()
     AppRoute.UpdateSettings -> ChromeStr.updateSettingsTitle()
     AppRoute.UpdatePreferences -> ChromeStr.updatePreferencesTitle()

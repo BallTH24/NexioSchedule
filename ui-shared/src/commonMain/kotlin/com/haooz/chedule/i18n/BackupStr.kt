@@ -170,7 +170,7 @@ object BackupStr {
         "CalDAV サーバーに接続してインポートまたは定期同期",
     )
     val jsonFileImport = L("JSON 文件导入", "Import JSON File", "JSON 檔案匯入", "JSON 檔案導入", "JSON ファイルをインポート")
-    val jsonFileImportSummary = L("支持拾光课程表/Nexio课程表", "Supports Shiguang Schedule/Nexio Schedule", "支援拾光課程表/Nexio課程表", "支持拾光課程表/Nexio課程表", "拾光時間割 / Nexio 時間割に対応")
+    val jsonFileImportSummary = L("支持 Nexio 课程表 JSON 及兼容格式", "Supports Nexio Schedule JSON and compatible formats", "支援 Nexio 課程表 JSON 及相容格式", "支持 Nexio 課程表 JSON 及兼容格式", "Nexio 時間割 JSON および互換形式に対応")
     val icsFileImport = L("ICS 文件导入", "Import ICS File", "ICS 檔案匯入", "ICS 檔案導入", "ICS ファイルをインポート")
     val icsFileImportSummary = L("从日程文件导入课程", "Import courses from a calendar file", "從日程檔案匯入課程", "從日程檔案導入課程", "カレンダーファイルから授業をインポート")
     val noBackupRecords = L("暂无备份记录", "No backup records yet", "暫無備份記錄", "暫無備份記錄", "バックアップ履歴はまだありません")

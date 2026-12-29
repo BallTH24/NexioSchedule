@@ -74,10 +74,10 @@ object WearableScheduleSync {
     private const val SINGLE_MESSAGE_BYTES = 16 * 1024
 
     /** 分片时每片的文本字节数；加上信封后单包稳定在 3 KB 出头。 */
-    private const val CHUNK_TEXT_BYTES = 3 * 1024
+    internal const val CHUNK_TEXT_BYTES = 3 * 1024
 
     /** Split payload envelope action compatible with NexioSchedule-for-MiBand Watch S4 (`replace_chunk`). */
-    private const val ACTION_CHUNK = "replace_chunk"
+    internal const val ACTION_CHUNK = "replace_chunk"
 
     /**
      * 推送失败后可以唤起手环端的原因。
@@ -420,6 +420,9 @@ object WearableScheduleSync {
             }
     }
 
+    /** Set when the wearable companion app reports "app not installed"; stops 30s poll spam until resume/schedule change/manual sync. */
+    private val companionNotInstalled = AtomicBoolean(false)
+
     /** 应用启动时调用一次 */
     @Synchronized
     fun init(context: Context) {
@@ -442,12 +445,22 @@ object WearableScheduleSync {
         NexioLog.i(TAG, "init ok")
     }
 
+    /** Reset backoff when the app returns to foreground and re-check the wearable node once. */
+    fun onAppResumed() {
+        if (!initialized.get()) return
+        if (companionNotInstalled.getAndSet(false)) {
+            NexioLog.i(TAG, "companion backoff reset on app resume")
+        }
+        tryResolveNode()
+    }
+
     /** 课程/课表变更后调用（可多次，内部合帧） */
     fun onScheduleChanged(reason: String = "course-change") {
         if (!initialized.get()) {
             CrashLogHelper.traceRecording("导出手环", "auto_skipped") { "reason=$reason; initialized=false" }
             return
         }
+        companionNotInstalled.set(false)
         recordPushState(reason, "stage=auto_queue")
         pendingPush.set(true)
         schedulePush(300L, reason)
@@ -469,6 +482,7 @@ object WearableScheduleSync {
         if (!initialized.get()) {
             init(context)
         }
+        companionNotInstalled.set(false)
         recordExport("manual_start") { "schedule=$scheduleName; initialized=${initialized.get()}" }
         recordPushState(REASON_MANUAL_EXPORT, "stage=manual_start; schedule=$scheduleName")
         // 弹窗副标题用这次导出的表名，不跟着用户在页面里换选中项乱跳。
@@ -918,7 +932,7 @@ object WearableScheduleSync {
      * 只能兜一句 `sendMessage failed`（真实码被吞了）。切成几 KB 一片可绕开阈值；
      * 失败时 `i/n` 还能说明「第几片死在路上」，把问题定位到一个 3 KB 窗口。
      */
-    private fun splitByUtf8Bytes(text: String, maxBytes: Int): List<String> {
+    internal fun splitByUtf8Bytes(text: String, maxBytes: Int): List<String> {
         if (text.isEmpty()) return listOf("")
         val out = ArrayList<String>()
         var start = 0
@@ -1109,7 +1123,8 @@ object WearableScheduleSync {
         return ok
     }
 
-    private fun tryResolveNode() {
+    private fun tryResolveNode(fromWatcher: Boolean = false) {
+        if (fromWatcher && companionNotInstalled.get()) return
         val api = nodeApi ?: return
         try {
             observeDiagnosticTask(api.connectedNodes)
@@ -1185,6 +1200,11 @@ object WearableScheduleSync {
                     if (msg.contains("registered")) {
                         NexioLog.i(TAG, "message listener already bound")
                         recordExport("listener_already_bound") { "node=$id; ${exceptionDetail(e)}" }
+                    } else if (msg.contains("app not installed", ignoreCase = true)) {
+                        if (companionNotInstalled.compareAndSet(false, true)) {
+                            NexioLog.i(TAG, "wearable companion app not installed; pausing 30s watcher until resume/manual sync")
+                        }
+                        recordExport("listener_companion_not_installed") { "node=$id; ${exceptionDetail(e)}" }
                     } else {
                         NexioLog.w(TAG, "bind listener fail: $msg")
                         recordExport("listener_bind_failed") { "node=$id; ${exceptionDetail(e)}" }
@@ -1199,7 +1219,7 @@ object WearableScheduleSync {
     private fun startNodeWatcher() {
         val exec = scheduler ?: Executors.newSingleThreadScheduledExecutor().also { scheduler = it }
         exec.scheduleWithFixedDelay({
-            tryResolveNode()
+            tryResolveNode(fromWatcher = true)
         }, 5, 30, TimeUnit.SECONDS)
     }
 }

@@ -44,7 +44,6 @@ import com.haooz.chedule.ui.navigation.AppNavHost
 import com.haooz.chedule.ui.navigation.AppRoute
 import com.haooz.chedule.ui.navigation.CalDavImportRoute
 import com.haooz.chedule.ui.navigation.AppRouter
-import com.haooz.chedule.ui.navigation.AppreciateAuthorRoute
 import com.haooz.chedule.ui.navigation.BackupAndMigrationRoute
 import com.haooz.chedule.ui.navigation.BackupCenterRoute
 import com.haooz.chedule.ui.navigation.ChangelogRoute
@@ -353,7 +352,6 @@ internal fun NexioIosRouteContent(router: AppRouter, route: AppRoute) {
                     UIPasteboard.generalPasteboard.string = text
                 },
             )
-            AppRoute.AppreciateAuthor -> AppreciateAuthorRoute(router)
             // 带注入的文档壳：iOS 用默认 Noop 能力，剪贴板注入 UIPasteboard
             AppRoute.PreferenceSettings -> PreferenceSettingsRoute(router)
             AppRoute.UpdateSettings -> UpdateSettingsRoute(router)

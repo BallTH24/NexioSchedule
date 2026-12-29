@@ -13,7 +13,7 @@ Week Grid &amp; Timeline views with customizable appearance, local SQLite storag
 [![Latest Release](https://img.shields.io/github/v/release/BallTH24/NexioSchedule?style=flat-square&color=blue)](https://github.com/BallTH24/NexioSchedule/releases/latest)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-black?style=flat-square)](LICENSE)
 
-**Android 8.0+ (API 26+)** · Package: `com.haooz.chedule.th` · Maintainer: [@BallTH24](https://github.com/BallTH24) · Instagram: [@ball_dev_](https://www.instagram.com/ball_dev_/)
+**Android 8.0+ (API 26+)** · Version: `v2.2.0-th` · Package: `com.haooz.chedule.th` · Website: [ballth24.github.io/NexioSchedule](https://ballth24.github.io/NexioSchedule/) · Maintainer: [@BallTH24](https://github.com/BallTH24) · Instagram: [@ball_dev_](https://www.instagram.com/ball_dev_/)
 
 </div>
 
@@ -81,6 +81,8 @@ python3 tools/check_i18n_sync.py --strict
 ## Credits &amp; Upstream Attribution
 
 - **Thailand &amp; Global Fork Maintainer**: Chitsanuphong Thongyingmak ([@BallTH24](https://github.com/BallTH24) · Instagram [@ball_dev_](https://www.instagram.com/ball_dev_/))
+- **Contributors**: [@Boat1245](https://github.com/Boat1245) (CI &amp; automation support)
+- **Website &amp; Privacy Policy**: [https://ballth24.github.io/NexioSchedule/](https://ballth24.github.io/NexioSchedule/) · [Privacy Policy](https://ballth24.github.io/NexioSchedule/privacy.html)
 - **Upstream Original App**: [HaoZai000/NexioSchedule](https://github.com/HaoZai000/NexioSchedule)
 - **Libraries**:
   - [SoftGlass](https://github.com/HaoZai000/softglass) &amp; [NexioUI](https://github.com/HaoZai000/NexioUI) by HaoZai000

@@ -291,49 +291,7 @@ fun BackupAndMigrationScreen(
             }
 
             if (mode == ScheduleDataManageMode.Import && compactImport) {
-                // pad：口令
-                item {
-                    SmallTitle(
-                        text = BackupStr.shareCodeSection(),
-                    )
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        insideMargin = PaddingValues(0.dp)
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            ArrowPreference(
-                                title = BackupStr.shareCodeImport(),
-                                summary = BackupStr.shareCodeImportSummary(),
-                                holdDownState = showShareCodeDialog,
-                                onClick = {
-                                    shareCodeInput = ""
-                                    showShareCodeDialog = true
-                                }
-                            )
-                            ArrowPreference(
-                                title = BackupStr.wakeUpCodeImport(),
-                                summary = BackupStr.wakeUpCodeImportSummary(),
-                                holdDownState = showThirdPartyCodeDialog && thirdPartySource == ThirdPartyShareSource.WakeUp,
-                                onClick = {
-                                    thirdPartySource = ThirdPartyShareSource.WakeUp
-                                    thirdPartyCodeInput = ""
-                                    showThirdPartyCodeDialog = true
-                                }
-                            )
-                            ArrowPreference(
-                                title = BackupStr.starLinkCodeImport(),
-                                summary = BackupStr.starLinkCodeImportSummary(),
-                                holdDownState = showThirdPartyCodeDialog && thirdPartySource == ThirdPartyShareSource.StarLink,
-                                onClick = {
-                                    thirdPartySource = ThirdPartyShareSource.StarLink
-                                    thirdPartyCodeInput = ""
-                                    showThirdPartyCodeDialog = true
-                                }
-                            )
-                        }
-                    }
-                }
-                // pad：文件
+                // pad: primary file & share code imports first; third-party CN share apps demoted below.
                 item {
                     SmallTitle(
                         text = BackupStr.fileSection(),
@@ -356,10 +314,9 @@ fun BackupAndMigrationScreen(
                         }
                     }
                 }
-            } else if (mode == ScheduleDataManageMode.Import) {
                 item {
                     SmallTitle(
-                        text = BackupStr.fileAndCodeSection(),
+                        text = BackupStr.shareCodeSection(),
                     )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -375,6 +332,22 @@ fun BackupAndMigrationScreen(
                                     showShareCodeDialog = true
                                 }
                             )
+                        }
+                    }
+                }
+                item {
+                    SmallTitle(
+                        text = com.haooz.chedule.i18n.L(
+                            "其他应用导入",
+                            "Other App Imports",
+                            th = "นำเข้าจากแอปอื่น",
+                        )(),
+                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             ArrowPreference(
                                 title = BackupStr.wakeUpCodeImport(),
                                 summary = BackupStr.wakeUpCodeImportSummary(),
@@ -398,7 +371,11 @@ fun BackupAndMigrationScreen(
                         }
                     }
                 }
+            } else if (mode == ScheduleDataManageMode.Import) {
                 item {
+                    SmallTitle(
+                        text = BackupStr.fileAndCodeSection(),
+                    )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         insideMargin = PaddingValues(0.dp)
@@ -413,6 +390,51 @@ fun BackupAndMigrationScreen(
                                 title = BackupStr.icsFileImport(),
                                 summary = BackupStr.icsFileImportSummary(),
                                 onClick = { pickIcsFile() }
+                            )
+                            ArrowPreference(
+                                title = BackupStr.shareCodeImport(),
+                                summary = BackupStr.shareCodeImportSummary(),
+                                holdDownState = showShareCodeDialog,
+                                onClick = {
+                                    shareCodeInput = ""
+                                    showShareCodeDialog = true
+                                }
+                            )
+                        }
+                    }
+                }
+                item {
+                    SmallTitle(
+                        text = com.haooz.chedule.i18n.L(
+                            "其他应用导入",
+                            "Other App Imports",
+                            th = "นำเข้าจากแอปอื่น",
+                        )(),
+                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ArrowPreference(
+                                title = BackupStr.wakeUpCodeImport(),
+                                summary = BackupStr.wakeUpCodeImportSummary(),
+                                holdDownState = showThirdPartyCodeDialog && thirdPartySource == ThirdPartyShareSource.WakeUp,
+                                onClick = {
+                                    thirdPartySource = ThirdPartyShareSource.WakeUp
+                                    thirdPartyCodeInput = ""
+                                    showThirdPartyCodeDialog = true
+                                }
+                            )
+                            ArrowPreference(
+                                title = BackupStr.starLinkCodeImport(),
+                                summary = BackupStr.starLinkCodeImportSummary(),
+                                holdDownState = showThirdPartyCodeDialog && thirdPartySource == ThirdPartyShareSource.StarLink,
+                                onClick = {
+                                    thirdPartySource = ThirdPartyShareSource.StarLink
+                                    thirdPartyCodeInput = ""
+                                    showThirdPartyCodeDialog = true
+                                }
                             )
                         }
                     }

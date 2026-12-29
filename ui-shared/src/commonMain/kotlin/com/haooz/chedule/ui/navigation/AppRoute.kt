@@ -67,12 +67,6 @@ sealed interface AppRoute {
         override val id: String get() = "communication"
     }
 
-
-    /** 捐赠支持（「捐赠支持」）。 */
-    data object AppreciateAuthor : AppRoute {
-        override val id: String get() = "appreciate_author"
-    }
-
     /** 备份与同步。 */
     data object ScheduleBackup : AppRoute {
         override val id: String get() = "schedule_backup"
@@ -207,7 +201,6 @@ sealed interface AppRoute {
             UpdateSettings.id -> UpdateSettings
             UpdatePreferences.id -> UpdatePreferences
             Communication.id -> Communication
-            AppreciateAuthor.id -> AppreciateAuthor
             ScheduleBackup.id -> ScheduleBackup
             ImportExport.id -> ImportExport
             AiImport.id -> AiImport

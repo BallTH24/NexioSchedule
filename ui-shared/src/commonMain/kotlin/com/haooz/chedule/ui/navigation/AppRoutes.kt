@@ -108,7 +108,6 @@ import com.haooz.chedule.i18n.SettingsStr
 import com.haooz.chedule.i18n.WeatherStr
 import com.haooz.chedule.ui.activities.AboutScreen
 import com.haooz.chedule.ui.activities.AiImportScreen
-import com.haooz.chedule.ui.activities.AppreciateAuthorScreen
 import com.haooz.chedule.ui.activities.BackupAndMigrationScreen
 import com.haooz.chedule.ui.activities.BackupBottomActionState
 import com.haooz.chedule.ui.activities.BackupCenterScreen
@@ -675,14 +674,6 @@ fun FeedbackRoadmapRoute(router: AppRouter) {
             filter = roadmapFilter,
             topExtra = 64.dp,
         )
-    }
-}
-
-/** 捐赠支持路由。 */
-@Composable
-fun AppreciateAuthorRoute(router: AppRouter) {
-    DocumentRoute(title = ChromeStr.donate(), router = router) { scrollBehavior ->
-        AppreciateAuthorScreen(scrollBehavior = scrollBehavior)
     }
 }
 

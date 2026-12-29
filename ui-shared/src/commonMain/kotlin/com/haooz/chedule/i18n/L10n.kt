@@ -18,8 +18,11 @@ class L10n(
     private val enSingular: String? = null,
     private val explicitTh: String? = null,
 ) {
+    // Plain field cache avoids both repeated catalog lookups and UnsafeLazyImpl wrapper allocations.
+    private var cachedTh: String? = null
+
     private val resolvedTh: String
-        get() = explicitTh ?: ThaiCatalog.lookup(zh, en) ?: en
+        get() = cachedTh ?: (explicitTh ?: ThaiCatalog.lookup(zh, en) ?: en).also { cachedTh = it }
 
     /** 值是否为本条目的某一语言原文（默认名匹配等基础设施用）。 */
     internal fun matchesRaw(text: String): Boolean =
