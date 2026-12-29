@@ -31,7 +31,7 @@ import com.haooz.chedule.ui.components.pageTopExtra
 import com.haooz.chedule.ui.components.text.miuix.Text as Text
 import com.haooz.chedule.ui.utils.screenWidthDp
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.haooz.chedule.ui.components.HardwareCard as Card
+import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.topappbar.CollapsibleTopAppBarDefaults
 import com.haooz.nexioui.topappbar.SharedScrollBehavior
