@@ -36,7 +36,7 @@ android {
 
     defaultConfig {
         applicationId = "com.haooz.chedule.th"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 37
         versionCode = 220
         versionName = "2.2.0-th"

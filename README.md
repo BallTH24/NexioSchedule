@@ -13,7 +13,7 @@ Week Grid &amp; Timeline views with customizable appearance, local SQLite storag
 [![Latest Release](https://img.shields.io/github/v/release/BallTH24/NexioSchedule?style=flat-square&color=blue)](https://github.com/BallTH24/NexioSchedule/releases/latest)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-black?style=flat-square)](LICENSE)
 
-**Android 8.0+ (API 26+)** · Version: `v2.2.0-th` · Package: `com.haooz.chedule.th` · Website: [ballth24.github.io/NexioSchedule](https://ballth24.github.io/NexioSchedule/) · Maintainer: [@BallTH24](https://github.com/BallTH24) · Instagram: [@ball_dev_](https://www.instagram.com/ball_dev_/)
+**Android 12+ (API 31+)** · Version: `v2.2.0-th` · Package: `com.haooz.chedule.th` · Website: [ballth24.github.io/NexioSchedule](https://ballth24.github.io/NexioSchedule/) · Maintainer: [@BallTH24](https://github.com/BallTH24) · Instagram: [@ball_dev_](https://www.instagram.com/ball_dev_/)
 
 </div>
 

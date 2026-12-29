@@ -22,6 +22,7 @@ val changelogData = listOf(
             L("升级桌面课表小部件为可滚动列表，支持显示 7 节以上课程并补充无中文预览布局", "Upgrade the course widget to a scrollable list supporting 7+ classes with localized preview layouts", th = "อัปเกรดวิดเจ็ตตารางเรียนให้เลื่อนดูรายการได้ รองรับมากกว่า 7 คาบ และเพิ่มพรีวิวแบบไม่มีข้อความจีน"),
             L("整合手表同步新版诊断与分片流程，并保留 Watch S4 双向指令兼容", "Combine updated wearable sync diagnostics and chunking with full Watch S4 bidirectional action compatibility", th = "ผสานระบบซิงก์นาฬิการุ่นใหม่เข้ากับโปรโตคอล Watch S4 พร้อมรองรับการแบ่งไฟล์และคำสั่งตอบกลับจากนาฬิกา"),
             L("关闭中国高校校园下拉页面并保留考试票签功能，同时优化更新弹窗、更新页与学校选择页对比度与平板布局", "Disable the China campus pull-down screen while keeping exam tickets, and refine Update and School Picker layouts", th = "ปิดหน้า Campus จีนโดยคงระบบตั๋วสอบไว้ และปรับคอนทราสต์กับเลย์เอาต์หน้าอัปเดต ป๊อปอัปอัปเดต และหน้าเลือกสถานศึกษา"),
+            L("最低系统要求调整为 Android 12+（API 31+），并移除旧版小部件静态预览图片", "Require Android 12+ (API 31+) and remove legacy static widget preview images", th = "ปรับความต้องการระบบเป็น Android 12+ (API 31+) และถอดภาพพรีวิววิดเจ็ตแบบเก่าออก"),
         )
     ),
     ChangelogEntry(
