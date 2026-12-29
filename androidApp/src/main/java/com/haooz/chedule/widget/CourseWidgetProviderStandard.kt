@@ -295,6 +295,28 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
             }
         }
 
+        // Bind scrollable ListView adapter (supports 7+ courses with zero empty bottom slots)
+        cardIds.forEach { views.setViewVisibility(it, View.GONE) }
+        val serviceIntent = Intent(context, CourseWidgetRemoteViewsService::class.java).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            data = android.net.Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+        }
+        if (slots.isNotEmpty()) {
+            views.setViewVisibility(R.id.widget_course_list, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_empty, View.GONE)
+            @Suppress("DEPRECATION")
+            views.setRemoteAdapter(R.id.widget_course_list, serviceIntent)
+            views.setEmptyView(R.id.widget_course_list, R.id.widget_empty)
+            views.setPendingIntentTemplate(
+                R.id.widget_course_list,
+                WidgetClickHelper.launchAndRefreshPending(context),
+            )
+        } else {
+            views.setViewVisibility(R.id.widget_course_list, View.GONE)
+            views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
+            views.setTextViewText(R.id.widget_empty_text, emptyText)
+        }
+
         // 任意位置点击 = 打开应用 + 刷新全部小部件
         views.setOnClickPendingIntent(
             R.id.widget_standard_root,
@@ -312,6 +334,8 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
             appWidgetId,
             WidgetWallpaperRender.responsiveViews(sizes.map { it to buildViews(it) }),
         )
+        @Suppress("DEPRECATION")
+        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_course_list)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {

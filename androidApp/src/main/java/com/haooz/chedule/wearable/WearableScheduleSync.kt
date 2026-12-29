@@ -7,8 +7,14 @@ import android.os.Looper
 import android.util.Log
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.repo.CourseRepository
+import com.haooz.chedule.data.util.todayLocalDate
 import com.haooz.chedule.i18n.BackupStr
 import com.haooz.chedule.i18n.L
+import com.haooz.chedule.reminder.CourseReminderHelper
+import com.haooz.chedule.reminder.IslandNotificationHelper
+import com.haooz.chedule.widget.WidgetUpdateCache
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import com.haooz.chedule.ui.components.WearableExportProgress
 import com.haooz.chedule.ui.utils.ApiCompat
 import com.haooz.chedule.ui.utils.CrashLogHelper
@@ -70,8 +76,8 @@ object WearableScheduleSync {
     /** 分片时每片的文本字节数；加上信封后单包稳定在 3 KB 出头。 */
     private const val CHUNK_TEXT_BYTES = 3 * 1024
 
-    /** 分片信封的 action；手环端见到它先攒片，收齐后按整包解析。 */
-    private const val ACTION_CHUNK = "chunk"
+    /** Split payload envelope action compatible with NexioSchedule-for-MiBand Watch S4 (`replace_chunk`). */
+    private const val ACTION_CHUNK = "replace_chunk"
 
     /**
      * 推送失败后可以唤起手环端的原因。
@@ -303,7 +309,7 @@ object WearableScheduleSync {
         append(CrashLogHelper.formatTrace())
     }
 
-    private val messageListener = OnMessageReceivedListener { _, message ->
+    private val messageListener = OnMessageReceivedListener { peerNodeId, message ->
         try {
             val text = String(message, Charsets.UTF_8)
             val json = JSONObject(text)
@@ -311,15 +317,107 @@ object WearableScheduleSync {
             if (protocol.isNotEmpty() && protocol != PROTOCOL) return@OnMessageReceivedListener
             val action = json.optString("action")
             if (action.isEmpty()) recordExport("request_format") { "action=empty; keys=${json.keys().asSequence().toList()}; bytes=${message.size}" }
-            if (action == "request" || action.isEmpty()) {
-                if (json.optBoolean("chunk", false)) receiverChunkCapable = true
-                recordExport("request") { "action=$action; chunk=${json.optBoolean("chunk", false)}; watch_chunk=$receiverChunkCapable" }
-                pushSchedule(REASON_WATCH_REQUEST)
+            when (action) {
+                "", "request" -> {
+                    if (json.optBoolean("chunk", false)) receiverChunkCapable = true
+                    recordExport("request") { "action=$action; chunk=${json.optBoolean("chunk", false)}; watch_chunk=$receiverChunkCapable" }
+                    pushSchedule(REASON_WATCH_REQUEST)
+                }
+                "cancel_class_today" -> handleWatchCancelClassToday(peerNodeId, json)
+                "snooze_reminder" -> handleWatchSnoozeReminder(peerNodeId, json)
             }
         } catch (e: Exception) {
             NexioLog.w(TAG, "handle message fail: ${e.message}")
             recordExport("request_parse_failed") { "error=${e::class.java.simpleName}: ${e.message}" }
         }
+    }
+
+    private fun handleWatchCancelClassToday(peerNodeId: String, json: JSONObject) {
+        val exec = scheduler ?: Executors.newSingleThreadScheduledExecutor().also { scheduler = it }
+        exec.execute {
+            val reqId = json.optString("reqId")
+            val courseId = json.optString("courseId").trim()
+            val courseName = json.optString("courseName").trim()
+            val dateStr = json.optString("date").trim()
+            val targetDate = runCatching { LocalDate.parse(dateStr) }.getOrNull() ?: todayLocalDate()
+            try {
+                val repo = CourseRepository.getInstance()
+                val week = repo.getLiveTeachingWeek(targetDate)
+                val totalWeeks = repo.getTotalWeeks()
+                if (week !in 1..totalWeeks) {
+                    sendActionAck(peerNodeId, "cancel_class_today", reqId, false, "Out of semester weeks")
+                    return@execute
+                }
+                val dayOfWeek = targetDate.dayOfWeek.isoDayNumber
+                val all = repo.getAllCourses()
+                val target = all.firstOrNull {
+                    courseId.isNotEmpty() && it.id == courseId && it.dayOfWeek == dayOfWeek && it.isActiveInWeek(week)
+                } ?: all.firstOrNull {
+                    courseName.isNotEmpty() && it.name == courseName && it.dayOfWeek == dayOfWeek && it.isActiveInWeek(week)
+                }
+                if (target == null) {
+                    sendActionAck(peerNodeId, "cancel_class_today", reqId, false, "Course not found on $targetDate")
+                    return@execute
+                }
+                repo.deleteCourseForWeek(target.id, week)
+                CourseReminderHelper.startReminderService(appContext)
+                IslandNotificationHelper.cancelIslandNotifications(appContext)
+                WidgetUpdateCache.updateInstalledWidgets(appContext)
+                NexioLog.i(TAG, "watch cancel_class_today: id=${target.id} name=${target.name} week=$week date=$targetDate")
+                sendActionAck(peerNodeId, "cancel_class_today", reqId, true, target.name)
+                pushSchedule("watch-cancel-today")
+            } catch (e: Exception) {
+                NexioLog.w(TAG, "watch cancel_class_today fail: ${e.message}")
+                sendActionAck(peerNodeId, "cancel_class_today", reqId, false, e.message ?: "error")
+            }
+        }
+    }
+
+    private fun handleWatchSnoozeReminder(peerNodeId: String, json: JSONObject) {
+        val exec = scheduler ?: Executors.newSingleThreadScheduledExecutor().also { scheduler = it }
+        exec.execute {
+            val reqId = json.optString("reqId")
+            val courseId = json.optString("courseId").trim()
+            val courseName = json.optString("courseName").trim()
+            val minutes = json.optInt("minutes", 10).coerceIn(1, 60)
+            try {
+                val (ok, detail) = CourseReminderHelper.snoozePreClassReminder(
+                    context = appContext,
+                    courseId = courseId,
+                    courseName = courseName,
+                    minutes = minutes,
+                )
+                sendActionAck(peerNodeId, "snooze_reminder", reqId, ok, detail, minutes)
+            } catch (e: Exception) {
+                NexioLog.w(TAG, "watch snooze_reminder fail: ${e.message}")
+                sendActionAck(peerNodeId, "snooze_reminder", reqId, false, e.message ?: "error", minutes)
+            }
+        }
+    }
+
+    private fun sendActionAck(
+        peerNodeId: String,
+        targetAction: String,
+        reqId: String,
+        ok: Boolean,
+        detail: String,
+        snoozedMinutes: Int = 0,
+    ) {
+        val api = messageApi ?: return
+        val targetNode = peerNodeId.ifBlank { nodeId } ?: return
+        val ack = JSONObject()
+            .put("protocol", PROTOCOL)
+            .put("version", 4.2)
+            .put("action", "action_ack")
+            .put("targetAction", targetAction)
+            .put("reqId", reqId)
+            .put("ok", ok)
+            .put("detail", detail)
+        if (snoozedMinutes > 0) ack.put("snoozedMinutes", snoozedMinutes)
+        api.sendMessage(targetNode, ack.toString().toByteArray(Charsets.UTF_8))
+            .addOnFailureListener { e ->
+                NexioLog.w(TAG, "send action_ack fail: ${e.message}")
+            }
     }
 
     /** 应用启动时调用一次 */
@@ -876,9 +974,12 @@ object WearableScheduleSync {
         onPart?.invoke(index, parts.size)
         val envelope = JSONObject()
             .put("protocol", PROTOCOL)
+            .put("version", 4.2)
             .put("action", ACTION_CHUNK)
-            .put("chunk", JSONObject().put("id", chunkId).put("i", index).put("n", parts.size).put("total", totalChars))
-            .put("text", parts[index])
+            .put("transferId", chunkId)
+            .put("index", index)
+            .put("total", parts.size)
+            .put("data", parts[index])
         val body = envelope.toString().toByteArray(Charsets.UTF_8)
         recordExport("chunk_send") { "reason=$reason; node=$node; id=$chunkId; i=${index + 1}/${parts.size}; bytes=${body.size}; total_chars=$totalChars" }
         val task = api.sendMessage(node, body)

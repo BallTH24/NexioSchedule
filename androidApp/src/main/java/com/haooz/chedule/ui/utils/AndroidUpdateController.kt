@@ -1,6 +1,7 @@
 package com.haooz.chedule.ui.utils
 
 import android.content.Context
+import com.haooz.chedule.data.platform.UpdateCheckResult
 import com.haooz.chedule.data.platform.UpdateController
 import com.haooz.chedule.data.platform.UpdateRelease
 import com.haooz.chedule.i18n.CommonStr
@@ -28,6 +29,9 @@ class AndroidUpdateController(private val context: Context) : UpdateController {
         val (update, release) = UpdateChecker.checkForUpdate(context, source, channel)
         return update to release?.toCore()
     }
+
+    override fun checkForUpdateResult(source: String, channel: String): UpdateCheckResult =
+        UpdateChecker.checkForUpdateResult(context, source, channel)
 
     override fun persistRelease(release: UpdateRelease) {
         UpdateChecker.persistRelease(context, release.toChecker())

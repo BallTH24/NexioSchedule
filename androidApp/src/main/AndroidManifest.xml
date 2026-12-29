@@ -218,6 +218,11 @@
                 android:resource="@xml/appwidget_course_reminder_standard" />
         </receiver>
 
+        <service
+            android:name=".widget.CourseWidgetRemoteViewsService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
+
         <receiver
             android:name=".widget.CourseReminderSmallWidgetProvider"
             android:exported="true"

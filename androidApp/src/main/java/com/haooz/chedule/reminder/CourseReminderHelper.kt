@@ -85,6 +85,7 @@ object CourseReminderHelper {
     const val EXTRA_OPEN_REMINDER_SETTINGS = "open_reminder_settings"
     // 闹钟触发时回查课表，校验课程仍存在且时间未变
     const val EXTRA_COURSE_ID = "course_id"
+    const val EXTRA_SNOOZE_FORCE = "snooze_force"
 
     const val TYPE_PRE_CLASS = 1
     const val TYPE_NEXT_DAY = 2
@@ -283,6 +284,52 @@ object CourseReminderHelper {
      * 先排期成功再记日期，避免异常或进程被杀导致当天不再重试；绕过合并窗口直接排，
      * 因广播返回后进程随时可能被回收。
      */
+    fun snoozePreClassReminder(
+        context: Context,
+        courseId: String?,
+        courseName: String?,
+        minutes: Int = 10,
+    ): Pair<Boolean, String> {
+        val mins = minutes.coerceIn(1, 60)
+        val repository = CourseRepository()
+        val courses = getTodayCourses()
+        val now = System.currentTimeMillis()
+        val target = courses.firstOrNull { !courseId.isNullOrBlank() && it.id == courseId }
+            ?: courses.firstOrNull { !courseName.isNullOrBlank() && it.name == courseName }
+            ?: courses.firstOrNull { c ->
+                val endMs = courseEndMillis(getCourseStartTime(c, repository), getCourseEndTime(c, repository))
+                endMs > now
+            }
+            ?: return false to "No upcoming class today"
+
+        val startTime = getCourseStartTime(target, repository) ?: target.customStartTime
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(LIVE_COUNTDOWN_ID)
+        manager.cancel(LIVE_STARTED_ID)
+        IslandNotificationHelper.cancelIslandNotifications(context)
+
+        val triggerAt = now + mins * 60_000L
+        val intent = Intent(context, AlarmReceiver::class.java).apply {
+            putExtra(EXTRA_REMINDER_TYPE, TYPE_PRE_CLASS)
+            putExtra(EXTRA_COURSE_NAME, target.name)
+            putExtra(EXTRA_COURSE_SECTION, target.getTimeDisplayText())
+            putExtra(EXTRA_COURSE_START_TIME, startTime)
+            putExtra(EXTRA_COURSE_ID, target.id)
+            putExtra(EXTRA_SNOOZE_FORCE, true)
+        }
+        val rc = ("snooze|" + target.id).hashCode()
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            rc,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        setCourseBoundaryAlarm(alarmManager, triggerAt, pendingIntent)
+        NexioLog.i(TAG, "snoozePreClassReminder: course=${target.name} (+${mins}m @ $triggerAt)")
+        return true to target.name
+    }
+
     fun checkAndRescheduleOnDayChange(context: Context) {
         val today = getTodayDateString()
         val prefs = AppStorage.store(PREF_DAY_CHANGE)

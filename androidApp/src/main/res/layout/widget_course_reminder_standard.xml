@@ -63,6 +63,17 @@
                 android:fontFamily="sans-serif" />
         </LinearLayout>
 
+        <!-- Scrollable course list supporting 7+ classes cleanly -->
+        <ListView
+            android:id="@+id/widget_course_list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="6dp"
+            android:scrollbars="none"
+            android:visibility="gone" />
+
         <!-- Course card 1 -->
         <LinearLayout
             android:id="@+id/widget_course1"

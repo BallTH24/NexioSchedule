@@ -10,4 +10,5 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
-    android:previewImage="@drawable/widget_today_tomorrow_preview" />
+    android:previewImage="@drawable/widget_today_tomorrow_preview"
+    android:previewLayout="@layout/widget_preview_localized" />

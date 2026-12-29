@@ -74,7 +74,7 @@ import com.haooz.chedule.ui.screens.WeatherBootstrap
 import com.haooz.chedule.ui.screens.rememberWeather
 import com.haooz.chedule.ui.theme.CourseScheduleTheme
 import com.haooz.chedule.ui.utils.AndroidScheduleFileController
-import com.haooz.chedule.ui.utils.AndroidUpdateController
+import com.haooz.chedule.ui.utils.createAppUpdateController
 import com.haooz.chedule.ui.utils.ApiCompat
 import com.haooz.chedule.ui.utils.applyThemeAwareSystemBars
 import com.haooz.chedule.ui.utils.performScheduleShare
@@ -622,6 +622,7 @@ fun AndroidCourseScheduleApp(privacyConsented: Boolean) {
                 onOpenWeather = { router.navigate(AppRoute.Weather) },
             )
         },
-        updateController = remember { AndroidUpdateController(context) },
+        updateController = remember { createAppUpdateController(context) },
+        enableUpdatePrompt = !com.haooz.chedule.BuildConfig.IS_STORE_BUILD,
     )
 }

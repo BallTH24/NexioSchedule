@@ -1754,8 +1754,9 @@ internal fun CourseScheduleAppMainContent(
                     val updatePageRouter = LocalAppRouter.current
                     UpdateDialog(
                         updateController = updateController ?: NoopUpdateController,
-                        resumeCount = state.resumeCount,
                         liquidGlassBackdrop = overlayGlassBackdrop,
+                        enabled = enableUpdatePrompt,
+                        canCheckAndShow = canCheckUpdate,
                         onShowChanged = { updateDialogShowing = it },
                         // 「前往更新」跳到更新页，下载与安装都在那边完成。
                         onGoToUpdate = {

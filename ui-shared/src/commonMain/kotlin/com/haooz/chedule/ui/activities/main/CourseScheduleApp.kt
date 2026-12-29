@@ -150,6 +150,7 @@ fun CourseScheduleApp(
     todayAssistantCard: (@Composable (TodayAssistantCardData) -> Unit)? = null,
     updateController: UpdateController? = null,
     showUpdateSettings: Boolean = true,
+    enableUpdatePrompt: Boolean = true,
     webHostFactory: WebHostFactory? = null,
     /** 选择本地 JSON 文件的能力（校园「调试功能包」用）；默认空实现点了无反应。 */
     scheduleFileController: ScheduleFileController = NoopScheduleFileController,
@@ -232,6 +233,8 @@ fun CourseScheduleApp(
         this.todayAssistantCard = todayAssistantCard
         this.updateController = updateController
         this.showUpdateSettings = showUpdateSettings
+        this.enableUpdatePrompt = enableUpdatePrompt
+        this.canCheckUpdate = privacyConsented && !showOnboarding
     }
 
     with(state) {
