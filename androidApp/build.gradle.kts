@@ -35,14 +35,26 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.haooz.chedule"
+        applicationId = "com.haooz.chedule.th"
         minSdk = 26
         targetSdk = 37
-        versionCode = 208
-        versionName = "2.0.8-1228"
+        versionCode = 220
+        versionName = "2.2.0-th"
 
         ndk {
             abiFilters += "arm64-v8a"
+        }
+    }
+
+    flavorDimensions += "dist"
+    productFlavors {
+        create("github") {
+            dimension = "dist"
+            buildConfigField("boolean", "IS_STORE_BUILD", "false")
+        }
+        create("getapps") {
+            dimension = "dist"
+            buildConfigField("boolean", "IS_STORE_BUILD", "true")
         }
     }
 
@@ -98,6 +110,10 @@ android {
     }
 }
 
+
+composeCompiler {
+    stabilityConfigurationFiles.set(listOf(rootProject.layout.projectDirectory.file("ui-shared/compose-stability.conf")))
+}
 
 // miuix 已由 NexioUI 替代；排除传递依赖，避免 R8 重复定义。
 configurations.all {
@@ -285,7 +301,7 @@ android {
 
 tasks.configureEach {
     when (name) {
-        "mergeReleaseAssets" -> dependsOn("downloadEduIndex")
+        // Thailand/Global fork uses bundled ThaiEduPresets instead of remote Gitee downloadEduIndex.
         "preBuild" -> dependsOn(buildRustJniLibs)
     }
 }

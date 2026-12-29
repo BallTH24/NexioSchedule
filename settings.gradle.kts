@@ -27,7 +27,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Nexio课程表"
+rootProject.name = "NexioSchedule"
 
 /**
  * 本地有源码时走复合构建，改库即改即测；没有源码时回落到 JitPack 坐标。
@@ -35,6 +35,7 @@ rootProject.name = "Nexio课程表"
  * Windows 文件系统不区分大小写，实际目录是 SoftGlass / NexioUI。
  */
 fun includeLocalBuild(dir: String, module: String, projectPath: String) {
+    if (!providers.gradleProperty("nexio.localLibs").isPresent) return
     val source = file(dir).takeIf { it.resolve("build.gradle.kts").exists() }
         ?: listOf("SoftGlass", "NexioUI").map(::file).firstOrNull { sibling ->
             sibling.name.equals(dir.substringAfterLast('/'), ignoreCase = true) &&
