@@ -74,7 +74,7 @@ private fun currentWordmarkRes(): WordmarkResources = when (AppLanguage.wordmark
     SystemRegion.ZH_TW -> WordmarkResources(Res.drawable.nexio_wordmark_tw_logo, Res.drawable.nexio_wordmark_tw_udf)
     SystemRegion.ZH_HK -> WordmarkResources(Res.drawable.nexio_wordmark_hk_logo, Res.drawable.nexio_wordmark_hk_udf)
     SystemRegion.JA -> WordmarkResources(Res.drawable.nexio_wordmark_jp_logo, Res.drawable.nexio_wordmark_jp_udf)
-    SystemRegion.OTHER -> WordmarkResources(Res.drawable.nexio_wordmark_en_logo, Res.drawable.nexio_wordmark_en_udf)
+    SystemRegion.TH, SystemRegion.OTHER -> WordmarkResources(Res.drawable.nexio_wordmark_en_logo, Res.drawable.nexio_wordmark_en_udf)
 }
 
 /** active=false 时整层已透明；frozen 仅停时钟，退场仍绘制最后一帧。 */

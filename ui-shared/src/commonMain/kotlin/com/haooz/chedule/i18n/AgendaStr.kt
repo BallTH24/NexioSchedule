@@ -70,6 +70,11 @@ object AgendaStr {
         "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
     )
 
+    private val thMonths = listOf(
+        "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+        "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+    )
+
     /**
      * 星期前缀：中文要「周五」，日文的「金」和英文的「Fri」自己就够，留空。
      *
@@ -79,10 +84,10 @@ object AgendaStr {
 
     /** 日期 + 星期（星期标签由调用方给出，见 `CourseEditStr.dayLabels`）。 */
     fun dateWithWeek(month: Int, day: Int, weekday: String): String {
-        val md = if (AppLanguage.resolved == AppLang.EN) {
-            "${enMonths[(month - 1).coerceIn(0, 11)]} $day"
-        } else {
-            monthDay(month, day)
+        val md = when (AppLanguage.resolved) {
+            AppLang.EN -> "${enMonths[(month - 1).coerceIn(0, 11)]} $day"
+            AppLang.TH -> "$day ${thMonths[(month - 1).coerceIn(0, 11)]}"
+            else -> monthDay(month, day)
         }
         return "$md $weekday"
     }

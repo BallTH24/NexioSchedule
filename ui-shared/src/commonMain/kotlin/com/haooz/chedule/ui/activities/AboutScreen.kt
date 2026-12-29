@@ -68,6 +68,7 @@ import com.haooz.chedule.data.platform.showToast
 import com.haooz.chedule.i18n.AboutStr
 import com.haooz.chedule.i18n.AppLanguage
 import com.haooz.chedule.i18n.CommonStr
+import com.haooz.chedule.i18n.L
 import com.haooz.chedule.i18n.LanguagePref
 import com.haooz.chedule.i18n.LanguageStore
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
@@ -505,6 +506,14 @@ fun AboutScreen(
                                                 LanguageStore.save(LanguagePref.EN)
                                             }
                                         ),
+                                        DropdownItem(
+                                            text = "ไทย",
+                                            selected = languagePref == LanguagePref.TH,
+                                            onClick = {
+                                                AppLanguage.set(LanguagePref.TH)
+                                                LanguageStore.save(LanguagePref.TH)
+                                            }
+                                        ),
                                     )
                                 )
                                 OptionDropdownMenu(
@@ -512,6 +521,52 @@ fun AboutScreen(
                                     entry = languageEntry,
                                     collapseOnSelection = true,
                                     liquidGlassBackdrop = dialogGlass,
+                                )
+                                ArrowPreference(
+                                    title = L(
+                                        "开发者（泰国与全球版）",
+                                        "Developer (TH & Global)",
+                                        "開發者（泰國與全球版）",
+                                        "開發者（泰國與全球版）",
+                                        "開発者（タイ・グローバル版）",
+                                        th = "ผู้พัฒนา (เวอร์ชันไทยและสากล)"
+                                    )(),
+                                    summary = "Chitsanuphong Thongyingmak (BallTH24)",
+                                    endActions = {
+                                        Text(
+                                            text = "GitHub",
+                                            fontSize = 14.5.sp,
+                                            color = NexioTheme.colorScheme.onSurfaceVariantActions,
+                                            textAlign = TextAlign.End,
+                                        )
+                                    },
+                                    onClick = {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        uriHandler.openUri("https://github.com/BallTH24")
+                                    }
+                                )
+                                ArrowPreference(
+                                    title = L(
+                                        "开发者 Instagram",
+                                        "Developer Instagram",
+                                        "開發者 Instagram",
+                                        "開發者 Instagram",
+                                        "開発者 Instagram",
+                                        th = "Instagram ผู้พัฒนา"
+                                    )(),
+                                    summary = "@ball_dev_",
+                                    endActions = {
+                                        Text(
+                                            text = "Instagram",
+                                            fontSize = 14.5.sp,
+                                            color = NexioTheme.colorScheme.onSurfaceVariantActions,
+                                            textAlign = TextAlign.End,
+                                        )
+                                    },
+                                    onClick = {
+                                        hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                                        uriHandler.openUri("https://www.instagram.com/ball_dev_/")
+                                    }
                                 )
                                 ArrowPreference(
                                     title = AboutStr.projectRepo(),

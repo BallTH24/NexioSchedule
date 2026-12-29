@@ -1,6 +1,7 @@
 package com.haooz.chedule.data.calendar
 
 import com.haooz.chedule.data.holiday.HolidayEntry
+import com.haooz.chedule.data.platform.DisplayLang
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.number
@@ -44,6 +45,7 @@ object DailyBriefingResolver {
         date: LocalDate,
         holidays: List<HolidayEntry>,
         todayEntries: List<HolidayEntry> = holidays,
+        includeChineseCalendar: Boolean = DisplayLang.isZh,
     ): DailyBriefing {
         val today = date.toString()
         val matching = todayEntries.filter { it.matches(today) }
@@ -67,14 +69,14 @@ object DailyBriefingResolver {
         val newYear = if (date.month.number == 1 && date.day == 1) date else LocalDate(date.year + 1, 1, 1)
         val daysToNewYear = date.daysUntil(newYear)
 
-        val lunarNewYearDate = ChineseCalendar.lunarNewYearOnOrAfter(date)
+        val lunarNewYearDate = if (includeChineseCalendar) ChineseCalendar.lunarNewYearOnOrAfter(date) else null
         val daysToLunarNewYear = lunarNewYearDate?.let { date.daysUntil(it) }
 
         return DailyBriefing(
             date = date,
-            lunar = ChineseCalendar.toLunar(date),
-            solarTermToday = ChineseCalendar.solarTermOn(date),
-            nextSolarTerm = ChineseCalendar.nextSolarTermAfter(date),
+            lunar = if (includeChineseCalendar) ChineseCalendar.toLunar(date) else null,
+            solarTermToday = if (includeChineseCalendar) ChineseCalendar.solarTermOn(date) else null,
+            nextSolarTerm = if (includeChineseCalendar) ChineseCalendar.nextSolarTermAfter(date) else null,
             holidayToday = holidayToday,
             workswapToday = matching.any { it.type == HolidayEntry.TYPE_WORKSWAP },
             nextHoliday = nextHoliday,

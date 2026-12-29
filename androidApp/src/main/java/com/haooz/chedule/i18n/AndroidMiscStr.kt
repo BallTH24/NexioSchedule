@@ -32,7 +32,14 @@ object AndroidMiscStr {
     val scheduleDataInvalid = L("课表数据无效", "Invalid schedule data", "課表資料無效", "課表數據無效", "時間割データが無効です")
     val sharedScheduleName = L("分享的课表", "Shared schedule", "分享的課表", "分享的課表", "共有された時間割")
     // 有效期用服务端返回的 expires_in 渲染（此前写死「30 分钟」，服务端一调就与实际不符）
-    val shareTextNN = L("我分享了课表「%s」\n口令：%s\n打开 Nexio课程表，用口令导入即可（%s 分钟内有效）", "I shared my schedule \"%s\"\nCode: %s\nOpen Nexio Schedule and import with this code (valid for %s minutes)", "我分享了課表「%s」\n口令：%s\n開啟 Nexio課程表，用口令匯入即可（%s 分鐘內有效）", "我分享了課表「%s」\n口令：%s\n打開 Nexio課程表，用口令導入即可（%s 分鐘內有效）", "時間割「%s」を共有しました\n共有コード：%s\nNexio 時間割を開き、コードでインポートしてください（%s 分間有効）")
+    val shareTextNN = L(
+        "我分享了课表「%s」\n口令：%s\n打开 Nexio Schedule，用口令导入即可（%s 分钟内有效）",
+        "I shared my schedule \"%s\"\nCode: %s\nOpen Nexio Schedule and import with this code (valid for %s minutes)",
+        "我分享了課表「%s」\n口令：%s\n開啟 Nexio Schedule，用口令匯入即可（%s 分鐘內有效）",
+        "我分享了課表「%s」\n口令：%s\n打開 Nexio Schedule，用口令導入即可（%s 分鐘內有效）",
+        "時間割「%s」を共有しました\n共有コード：%s\nNexio Schedule を開き、コードでインポートしてください（%s 分間有効）",
+        th = "ฉันแชร์ตารางเรียน \"%s\"\nรหัสแชร์: %s\nเปิดแอป Nexio Schedule แล้วนำเข้าด้วยรหัสนี้ (ใช้ได้ภายใน %s นาที)",
+    )
     val shareScheduleChooser = L("分享课表", "Share Schedule", "分享課表", "分享課表", "時間割を共有")
     val scheduleEmptyNoShareN = L("「%s」课表为空，无法分享", "\"%s\" is empty and cannot be shared", "「%s」課表為空，無法分享", "「%s」課表為空，無法分享", "「%s」の時間割は空のため共有できません")
     val generatingShareCode = L("正在生成分享口令…", "Generating share code…", "正在生成分享口令…", "正在生成分享口令…", "共有コードを生成中…")

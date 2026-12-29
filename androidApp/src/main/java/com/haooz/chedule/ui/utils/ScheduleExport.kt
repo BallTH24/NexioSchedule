@@ -8,8 +8,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.media.MediaScannerConnection
 import android.os.Build
@@ -19,7 +22,9 @@ import android.text.TextPaint
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.google.gson.GsonBuilder
+import com.haooz.chedule.R
 import com.haooz.chedule.data.platform.ApiEndpoints
+import com.haooz.chedule.data.platform.DisplayLang
 import com.haooz.chedule.data.platform.showToast
 import com.haooz.chedule.data.repo.CourseRepository
 import com.haooz.chedule.i18n.AndroidMiscStr
@@ -184,46 +189,114 @@ object ShareCodeApi {
 }
 
 /**
- * 课表分享卡片：在模板图的白色口令框内绘制趣味口令。
- *
- * 模板 1417×1417，口令框约 (121, 600) – (1296, 775)。
+ * Procedural share card generator (1417x1417) rendered cleanly in TH/EN without Chinese bitmap text.
  */
 object ShareImageGenerator {
-    private const val TEMPLATE_ASSET = "share_card_template.png"
+    private const val CARD_SIZE = 1417
     private const val CODE_BOX_LEFT = 121f
     private const val CODE_BOX_TOP = 600f
     private const val CODE_BOX_RIGHT = 1296f
     private const val CODE_BOX_BOTTOM = 775f
 
-    /** 在模板上绘制口令，返回完整位图 */
+    /** Draw localized TH/EN share card with system typeface for full Thai glyph rendering. */
     fun generateCard(context: Context, code: String): Bitmap? {
         return try {
-            val template = context.assets.open(TEMPLATE_ASSET).use { input ->
-                BitmapFactory.decodeStream(input)
-            } ?: return null
-            val bitmap = template.copy(Bitmap.Config.ARGB_8888, true) ?: return null
+            val isThai = DisplayLang.tag == "th"
+            val bitmap = Bitmap.createBitmap(CARD_SIZE, CARD_SIZE, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.rgb(255, 248, 236))
 
+            // App icon badge (top-left)
+            val iconDrawable = ContextCompat.getDrawable(context, R.mipmap.nexio_schedule)
+            if (iconDrawable != null) {
+                val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                }
+                canvas.drawRoundRect(RectF(88f, 70f, 238f, 220f), 40f, 40f, badgePaint)
+                iconDrawable.setBounds(104, 86, 222, 204)
+                iconDrawable.draw(canvas)
+            }
+
+            // Title: "Nexio Schedule" with soft gradient
+            val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 84f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                shader = LinearGradient(
+                    276f, 0f, 980f, 0f,
+                    intArrayOf(Color.rgb(236, 114, 186), Color.rgb(79, 134, 247)),
+                    null,
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawText("Nexio Schedule", 276f, 174f, titlePaint)
+
+            // Header prompt
+            val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(28, 28, 30)
+                textSize = if (isThai) 64f else 66f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            }
+            val headerText = if (isThai) "รหัสแชร์ตารางเรียน:" else "Share code:"
+            canvas.drawText(headerText, 121f, 540f, headerPaint)
+
+            // Rounded white code box
+            val boxRect = RectF(CODE_BOX_LEFT, CODE_BOX_TOP, CODE_BOX_RIGHT, CODE_BOX_BOTTOM)
+            val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+            }
+            canvas.drawRoundRect(boxRect, 42f, 42f, boxPaint)
+
+            // Code text centered inside box (never modifies actual share code string)
             val boxWidth = CODE_BOX_RIGHT - CODE_BOX_LEFT
             val boxHeight = CODE_BOX_BOTTOM - CODE_BOX_TOP
             val centerX = (CODE_BOX_LEFT + CODE_BOX_RIGHT) / 2f
             val centerY = (CODE_BOX_TOP + CODE_BOX_BOTTOM) / 2f
 
-            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            val codePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.rgb(28, 28, 30)
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 textAlign = Paint.Align.CENTER
-                // 先按高度给上限，再按字数收缩，保证 8 字左右居中且不溢出
-                val heightCap = boxHeight * 0.52f
-                val widthCap = if (code.length > 0) boxWidth / (code.length * 0.95f) else heightCap
+                val heightCap = boxHeight * 0.50f
+                val widthCap = if (code.isNotEmpty()) (boxWidth - 80f) / (code.length * 0.85f) else heightCap
                 textSize = minOf(heightCap, widthCap).coerceAtLeast(36f)
             }
-
             val bounds = Rect()
-            paint.getTextBounds(code, 0, code.length, bounds)
-            // 垂直居中
-            val textCenterY = centerY - bounds.exactCenterY()
-            canvas.drawText(code, centerX, textCenterY, paint)
+            codePaint.getTextBounds(code, 0, code.length, bounds)
+            canvas.drawText(code, centerX, centerY - bounds.exactCenterY(), codePaint)
+
+            // Expiry note
+            val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(120, 120, 126)
+                textSize = if (isThai) 46f else 44f
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            }
+            val noteText = if (isThai) "(รหัสนี้ใช้ได้ภายใน 30 นาที)" else "(Valid for 30 minutes)"
+            canvas.drawText(noteText, 121f, 868f, notePaint)
+
+            // Bottom slogan
+            val sloganLine1 = if (isThai) "จัดตารางเรียนทุกวัน" else "Organize every class day"
+            val sloganLine2 = if (isThai) "ได้อย่างเป็นระเบียบ" else "cleanly and effortlessly"
+            val sloganPaint1 = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(28, 28, 30)
+                textSize = if (isThai) 60f else 56f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            }
+            val sloganPaint2 = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(42, 134, 248)
+                textSize = if (isThai) 60f else 56f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            }
+            canvas.drawText(sloganLine1, 121f, 1185f, sloganPaint1)
+            canvas.drawText(sloganLine2, 121f, 1272f, sloganPaint2)
+
+            // Subtle package attribution
+            val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(142, 142, 147)
+                textSize = 30f
+                textAlign = Paint.Align.RIGHT
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            }
+            canvas.drawText("com.haooz.chedule.th", 1296f, 1342f, footerPaint)
 
             bitmap
         } catch (_: Exception) {
