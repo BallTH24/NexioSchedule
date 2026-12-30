@@ -89,6 +89,7 @@ import com.haooz.chedule.weather.floorDiv
 import com.haooz.chedule.weather.splitAlertSource
 import com.haooz.chedule.weather.localHourMinute
 import com.haooz.chedule.weather.weekdayIndex
+import com.haooz.chedule.weather.windPowerDisplay
 import com.haooz.chedule.weather.windPowerFromKmh
 import com.haooz.chedule.weather.weatherTextDisplay
 import com.haooz.softglass.backdrop.backdrops.LayerBackdrop
@@ -1226,7 +1227,7 @@ private fun HourlyStrip(points: List<HourPoint>) {
                         val prob = point.precipProb
                         val hasRain = prob != null && prob >= 20
                         Text(
-                            text = if (hasRain) "$prob%" else point.windPower,
+                            text = if (hasRain) "$prob%" else windPowerDisplay(point.windPower),
                             fontSize = 11.sp,
                             color = if (hasRain) accent else secondary,
                             maxLines = 1,

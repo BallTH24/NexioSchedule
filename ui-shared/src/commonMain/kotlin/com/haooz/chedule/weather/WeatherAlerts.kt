@@ -11,11 +11,11 @@ internal fun alertLevelWord(alert: WeatherAlert): String =
 
 /** 等级词的展示文本；内部等级词保留中文用于颜色匹配，这里只做显示翻译。 */
 internal fun alertLevelLabel(level: String): String = when (level) {
-    "红色" -> L("红色", "Red", "紅色", "紅色", "赤")()
-    "橙色" -> L("橙色", "Orange", "橙色", "橙色", "オレンジ")()
-    "黄色" -> L("黄色", "Yellow", "黃色", "黃色", "黄色")()
-    "蓝色" -> L("蓝色", "Blue", "藍色", "藍色", "青色")()
-    "白色" -> L("白色", "White", "白色", "白色", "白")()
+    "红色" -> L("红色", "Red", "紅色", "紅色", "赤", th = "สีแดง")()
+    "橙色" -> L("橙色", "Orange", "橙色", "橙色", "オレンジ", th = "สีส้ม")()
+    "黄色" -> L("黄色", "Yellow", "黃色", "黃色", "黄色", th = "สีเหลือง")()
+    "蓝色" -> L("蓝色", "Blue", "藍色", "藍色", "青色", th = "สีน้ำเงิน")()
+    "白色" -> L("白色", "White", "白色", "白色", "白", th = "สีขาว")()
     else -> level
 }
 
@@ -23,7 +23,7 @@ internal fun alertLevelLabel(level: String): String = when (level) {
 internal fun alertKind(alert: WeatherAlert): String {
     val kind = alert.type.trim().removeSuffix("预警").removeSuffix("信号").trim()
     return when {
-        kind.isEmpty() -> L("气象", "Weather", "氣象", "氣象", "気象")()
+        kind.isEmpty() -> L("气象", "Weather", "氣象", "氣象", "気象", th = "สภาพอากาศ")()
         kind.length <= 6 -> kind
         else -> kind.take(6)
     }
@@ -35,15 +35,15 @@ internal fun alertHeadline(alert: WeatherAlert): String {
     val signal = if (pub >= 0) alert.detail.indexOf("预警信号", pub + 2) else -1
     if (signal > pub + 2) {
         val body = alert.detail.substring(pub + 2, signal).trim()
-        if (body.isNotBlank() && body.length <= 16 && body.none { it.isWhitespace() }) return L("%s预警", "%s alert", "%s預警", "%s預警", "%s警報")(body)
+        if (body.isNotBlank() && body.length <= 16 && body.none { it.isWhitespace() }) return L("%s预警", "%s alert", "%s預警", "%s預警", "%s警報", th = "แจ้งเตือน%s")(body)
     }
     val level = alertLevelWord(alert)
     val kind = alert.type.trim().removeSuffix("预警").removeSuffix("信号")
         .takeIf { it.isNotBlank() && it.length <= 12 && it.any { c -> c.code in 0x4E00..0x9FFF } }
     return when {
-        kind != null -> L("%s%s预警", "%s %s alert", "%s%s預警", "%s%s預警", "%s%s警報")(kind, level)
-        level.isNotEmpty() -> L("%s预警", "%s alert", "%s預警", "%s預警", "%s警報")(level)
-        else -> alert.title.trim().ifBlank { L("气象预警", "Weather alert", "氣象預警", "氣象預警", "気象警報")() }
+        kind != null -> L("%s%s预警", "%s %s alert", "%s%s預警", "%s%s預警", "%s%s警報", th = "แจ้งเตือน%s %s")(kind, level)
+        level.isNotEmpty() -> L("%s预警", "%s alert", "%s預警", "%s預警", "%s警報", th = "แจ้งเตือน%s")(level)
+        else -> alert.title.trim().ifBlank { L("气象预警", "Weather alert", "氣象預警", "氣象預警", "気象警報", th = "แจ้งเตือนสภาพอากาศ")() }
     }
 }
 

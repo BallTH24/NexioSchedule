@@ -85,4 +85,75 @@ class WeatherFusionTest {
         assertEquals("静风", windPowerFromKmh(0.4))
         assertEquals("3级", windPowerFromKmh(15.0))
     }
+
+    @Test
+    fun windDisplayLocalizesInThaiAndEnglish() {
+        val previous = AppLanguage.pref
+        try {
+            AppLanguage.init(LanguagePref.TH)
+            assertEquals("ลมเหนือ", windDirDisplay("北风"))
+            assertEquals("ลมตะวันออกเฉียงเหนือ", windDirDisplay("东北风"))
+            assertEquals("ลมตะวันออก", windDirDisplay("东风"))
+            assertEquals("ลมตะวันออกเฉียงใต้", windDirDisplay("东南风"))
+            assertEquals("ลมใต้", windDirDisplay("南风"))
+            assertEquals("ลมตะวันตกเฉียงใต้", windDirDisplay("西南风"))
+            assertEquals("ลมตะวันตก", windDirDisplay("西风"))
+            assertEquals("ลมตะวันตกเฉียงเหนือ", windDirDisplay("西北风"))
+            assertEquals("ลมสงบ", windDirDisplay("静风"))
+            assertEquals("ลมสงบ", windDirDisplay("无风"))
+            assertEquals("ทิศลมไม่แน่นอน", windDirDisplay("无持续风向"))
+            assertEquals("ลมหมุน", windDirDisplay("旋转风"))
+            assertEquals("ลมสงบ", windPowerDisplay("静风"))
+            assertEquals("ลมสงบ", windPowerDisplay("无风"))
+            assertEquals("ลมอ่อน", windPowerDisplay("微风"))
+            assertEquals("ระดับ 3", windPowerDisplay("3级"))
+            assertEquals("ระดับ 4-5", windPowerDisplay("4-5级"))
+
+            AppLanguage.init(LanguagePref.EN)
+            assertEquals("N Wind", windDirDisplay("北风"))
+            assertEquals("NE Wind", windDirDisplay("东北风"))
+            assertEquals("E Wind", windDirDisplay("东风"))
+            assertEquals("SE Wind", windDirDisplay("东南风"))
+            assertEquals("S Wind", windDirDisplay("南风"))
+            assertEquals("SW Wind", windDirDisplay("西南风"))
+            assertEquals("W Wind", windDirDisplay("西风"))
+            assertEquals("NW Wind", windDirDisplay("西北风"))
+            assertEquals("Calm", windDirDisplay("静风"))
+            assertEquals("Calm", windDirDisplay("无风"))
+            assertEquals("Variable Wind", windDirDisplay("无持续风向"))
+            assertEquals("Swirling Wind", windDirDisplay("旋转风"))
+            assertEquals("Calm", windPowerDisplay("静风"))
+            assertEquals("Light Breeze", windPowerDisplay("微风"))
+            assertEquals("Force 3", windPowerDisplay("3级"))
+
+            // Raw Chinese keys remain intact for compass angle lookup.
+            assertEquals(0, windDegFromName("北风"))
+            assertEquals(45, windDegFromName("东北风"))
+            assertEquals(225, windDegFromName("西南风"))
+        } finally {
+            AppLanguage.init(previous)
+        }
+    }
+
+    @Test
+    fun mergePreservesSourceUtcOffsetForThailand() {
+        val place = WeatherPlace(latitude = 13.7563, longitude = 100.5018, name = "Bangkok")
+        // 2026-11-03 17:59:00 UTC -> 00:59 in UTC+7 (25_200), 01:59 in UTC+8 (28_800)
+        val nowEpoch = daysFromCivil(2026, 11, 3) * 86_400L + 17 * 3600L + 59 * 60L
+        val srcTh = SourceData(
+            id = "OPEN-METEO",
+            label = "Open-Meteo",
+            weight = 0.85,
+            now = WeatherNow(tempC = 28.0),
+            utcOffsetSec = 25_200,
+        )
+        val mergedTh = WeatherFusion.merge(place, listOf(srcTh), nowEpoch, nowEpoch * 1000L)
+        assertEquals(25_200, mergedTh?.utcOffsetSec)
+        assertEquals("00:59", localHourMinute(nowEpoch, mergedTh!!.utcOffsetSec))
+
+        val srcNoOffset = srcTh.copy(utcOffsetSec = null)
+        val mergedFallback = WeatherFusion.merge(place, listOf(srcNoOffset), nowEpoch, nowEpoch * 1000L)
+        assertEquals(28_800, mergedFallback?.utcOffsetSec)
+        assertEquals("01:59", localHourMinute(nowEpoch, mergedFallback!!.utcOffsetSec))
+    }
 }

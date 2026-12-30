@@ -37,6 +37,8 @@ import com.haooz.chedule.ui.components.text.material.Text
 import com.haooz.chedule.weather.WeatherSnapshot
 import com.haooz.chedule.weather.localHourMinute
 import com.haooz.chedule.weather.windDegFromName
+import com.haooz.chedule.weather.windDirDisplay
+import com.haooz.chedule.weather.windPowerDisplay
 import com.haooz.chedule.weather.windPowerFromKmh
 import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import kotlin.math.PI
@@ -131,15 +133,19 @@ internal fun readingOf(snapshot: WeatherSnapshot, kind: DetailMetric): MetricRea
             "°",
             WeatherStr.feelsCaption(now.feelsLikeC),
         )
-        DetailMetric.Wind -> MetricReading(
-            now.windDir.ifBlank { WeatherStr.wind() },
-            now.windPower.ifBlank { windPowerFromKmh(now.windSpeedKmh) }.ifBlank { "—" },
-            // 瓦片只放方位与风级；面板里要看走势（km/h），所以把风速写进这句解读
-            caption = listOf(
-                now.windDir,
-                now.windSpeedKmh?.let { "${trimNum(it)} ${WeatherStr.unitKmh()}" }.orEmpty(),
-            ).filter { it.isNotBlank() }.joinToString(" · "),
-        )
+        DetailMetric.Wind -> {
+            val localizedWindDir = windDirDisplay(now.windDir)
+            val rawWindPower = now.windPower.ifBlank { windPowerFromKmh(now.windSpeedKmh) }
+            MetricReading(
+                localizedWindDir.ifBlank { WeatherStr.wind() },
+                windPowerDisplay(rawWindPower).ifBlank { "—" },
+                // 瓦片只放方位与风级；面板里要看走势（km/h），所以把风速写进这句解读
+                caption = listOf(
+                    localizedWindDir,
+                    now.windSpeedKmh?.let { "${trimNum(it)} ${WeatherStr.unitKmh()}" }.orEmpty(),
+                ).filter { it.isNotBlank() }.joinToString(" · "),
+            )
+        }
         DetailMetric.Pressure -> MetricReading(
             WeatherStr.pressure(),
             now.pressureHpa?.toString() ?: "—",
@@ -153,7 +159,12 @@ internal fun readingOf(snapshot: WeatherSnapshot, kind: DetailMetric): MetricRea
         )
         DetailMetric.Sun -> {
             val sun = sunState(snapshot)
-            MetricReading(WeatherStr.sunset(), sun.text, caption = sun.caption)
+            val beforeSunrise = sun.caption == WeatherStr.sunrise()
+            MetricReading(
+                label = if (beforeSunrise) WeatherStr.sunrise() else WeatherStr.sunset(),
+                value = sun.text,
+                caption = if (beforeSunrise) "" else sun.caption,
+            )
         }
     }
 }
@@ -703,27 +714,36 @@ private fun SunTile(
                 }
             }
             SunArc(sun.progress, Modifier.fillMaxWidth().height(44.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                SunClock(WeatherStr.sunrise(), sun.rise)
-                SunClock(WeatherStr.sunset(), sun.set)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SunClock(WeatherStr.sunrise(), sun.rise, Modifier.weight(1f), Alignment.Start)
+                SunClock(WeatherStr.sunset(), sun.set, Modifier.weight(1f), Alignment.End)
             }
         }
     }
 }
 
 @Composable
-private fun SunClock(label: String, clock: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun SunClock(
+    label: String,
+    clock: String,
+    modifier: Modifier = Modifier,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+) {
+    Column(modifier = modifier, horizontalAlignment = horizontalAlignment) {
         Text(
             text = label,
             fontSize = 11.sp,
             color = NexioTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.width(3.dp))
         Text(
             text = clock.ifBlank { "—" },
             fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
             color = NexioTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.9f),
             maxLines = 1,
         )
