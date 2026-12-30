@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haooz.chedule.data.WIDGET_WALLPAPER_BLUR_DEFAULT
@@ -60,6 +61,8 @@ import com.haooz.chedule.data.WidgetAppearance
 import com.haooz.chedule.data.WidgetWallpaperCrop
 import com.haooz.chedule.data.WidgetWallpaperStore
 import com.haooz.chedule.data.appearance.ThemeMode
+import com.haooz.chedule.data.repo.CourseRepository
+import com.haooz.chedule.data.repo.WidgetCourseListMode
 import com.haooz.chedule.data.updateWidgetCropForGesture
 import com.haooz.chedule.i18n.CommonStr
 import com.haooz.chedule.i18n.SchedStr
@@ -71,6 +74,7 @@ import com.haooz.chedule.ui.screens.SheetCloseButton
 import com.haooz.chedule.ui.screens.SliderItem
 import com.haooz.chedule.ui.utils.AppMaterialSettings
 import com.haooz.chedule.ui.utils.isAppDarkTheme
+import com.haooz.chedule.ui.utils.isIosPlatform
 import com.haooz.nexioui.blurbottomsheet.BlurBottomSheet
 import com.haooz.nexioui.blurbottomsheet.BlurBottomSheetTablet
 import com.haooz.nexioui.dropdown.computeDragTransform
@@ -208,6 +212,14 @@ fun WidgetCustomizeOverlay(
     val originalAppearance = remember(wallpaperKey) {
         WidgetWallpaperStore.loadAppearance(wallpaperKey)
     }
+    val widgetRepo = remember { CourseRepository() }
+    val showListModeOption = !isIosPlatform && request.page == 0
+    val originalListMode = remember(showListModeOption) {
+        if (showListModeOption) widgetRepo.getWidgetListMode() else WidgetCourseListMode.AUTO
+    }
+    var listMode by remember(showListModeOption) {
+        mutableStateOf(originalListMode)
+    }
     // 首帧就得有图：页面刚加载过，缓存里已经有了，同步取一份。
     // 交给 LaunchedEffect 会晚一帧 —— 表现就是「进浮层闪一下无壁纸」。
     var wallpaper by remember(wallpaperKey) {
@@ -288,6 +300,7 @@ fun WidgetCustomizeOverlay(
         themeMode = originalThemeMode
         autoTheme = storedThemeMode == ThemeMode.FOLLOW_WALLPAPER
         appearance = originalAppearance
+        listMode = originalListMode
         wallpaperDirty = false
     }
     fun cancel() {
@@ -314,6 +327,9 @@ fun WidgetCustomizeOverlay(
             }
             WidgetWallpaperStore.saveThemeMode(wallpaperKey, themeMode)
             WidgetWallpaperStore.saveAppearance(wallpaperKey, appearance)
+            if (showListModeOption) {
+                widgetRepo.setWidgetListMode(listMode)
+            }
             saving = false
             close(onApply)
         }
@@ -575,6 +591,9 @@ fun WidgetCustomizeOverlay(
                 themeMode = it
                 autoTheme = false
             },
+            showListModeOption = showListModeOption,
+            listMode = listMode,
+            onListModeChange = { listMode = it },
             appearance = appearance,
             onAppearanceChange = { appearance = it },
             hasWallpaper = wallpaper != null,
@@ -712,6 +731,9 @@ private fun WidgetCustomizeSheet(
     visible: Boolean,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    showListModeOption: Boolean,
+    listMode: WidgetCourseListMode,
+    onListModeChange: (WidgetCourseListMode) -> Unit,
     appearance: WidgetAppearance,
     onAppearanceChange: (WidgetAppearance) -> Unit,
     /** 没有壁纸时「壁纸模糊」没意义，直接禁用（右侧显示「需设置壁纸」） */
@@ -782,6 +804,59 @@ private fun WidgetCustomizeSheet(
                     }
                 }
             }
+            if (showListModeOption) {
+                SheetCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        Text(
+                            text = SchedStr.widgetListMode(),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = NexioTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(start = 2.dp, bottom = 10.dp)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            WidgetListModeOptions.forEach { option ->
+                                val selected = listMode == option
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(ContinuousCapsule())
+                                        .background(
+                                            if (selected) NexioTheme.colorScheme.primary
+                                            else NexioTheme.colorScheme.surfaceContainerHighest
+                                        )
+                                        .clickable(
+                                            interactionSource = null,
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = { onListModeChange(option) }
+                                        )
+                                        .padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = widgetListModeLabel(option),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = if (selected) Color.White
+                                        else NexioTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             SheetCard {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     SliderItem(
@@ -822,9 +897,9 @@ private fun WidgetCustomizeSheet(
             }
         }
     }
-    // 主题档位、字号/模糊与壁纸有无决定面板像素
-    val contentRecordKey = remember(themeMode, appearance, hasWallpaper) {
-        listOf(themeMode, appearance, hasWallpaper)
+    // 主题档位、列表样式、字号/模糊与壁纸有无决定面板像素
+    val contentRecordKey = remember(themeMode, showListModeOption, listMode, appearance, hasWallpaper) {
+        listOf(themeMode, showListModeOption, listMode, appearance, hasWallpaper)
     }
     val contentMustRecord: () -> Boolean = remember(contentScroll) {
         { contentScroll.isScrollInProgress }
@@ -869,6 +944,18 @@ private val WidgetThemeOptions = listOf(
 private fun widgetThemeLabel(mode: ThemeMode): String = when (mode) {
     ThemeMode.FOLLOW_APP -> SchedStr.followSystem()
     else -> mode.label
+}
+
+private val WidgetListModeOptions = listOf(
+    WidgetCourseListMode.AUTO,
+    WidgetCourseListMode.STRETCH,
+    WidgetCourseListMode.SCROLLABLE,
+)
+
+private fun widgetListModeLabel(mode: WidgetCourseListMode): String = when (mode) {
+    WidgetCourseListMode.AUTO -> SchedStr.widgetListModeAuto()
+    WidgetCourseListMode.STRETCH -> SchedStr.widgetListModeStretch()
+    WidgetCourseListMode.SCROLLABLE -> SchedStr.widgetListModeScrollable()
 }
 
 /** 字号倍率可调区间：80%~150%，按整数百分比调节 */

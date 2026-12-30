@@ -401,6 +401,7 @@ class CourseRepository private constructor() : PeriodTimeSource {
         /** 主界面风格：`默认` 或 `沉浸`（沉浸 = 隐藏底部导航，设置入口收进右上角菜单）。 */
         internal const val KEY_MAIN_UI_STYLE = "main_ui_style"
         internal const val KEY_WIDGET_PADDING_MODE = "widget_padding_mode"
+        internal const val KEY_WIDGET_LIST_MODE = "widget_list_mode"
         internal const val SCHEDULE_KEY_PREFIX = "schedule_"
 
         /** 新表默认值：第 1 周、20 周。 */
@@ -1551,6 +1552,16 @@ class CourseRepository private constructor() : PeriodTimeSource {
     /** 设置今日课程/课程提醒标准版小组件的 padding 档位（0=标准, 1=4×6, 2=4×7, 3=4×6无字, 4=4×7无字） */
     fun setWidgetPaddingMode(mode: Int) {
         prefs.edit { putInt(KEY_WIDGET_PADDING_MODE, mode) }
+    }
+
+    /** Layout mode for the standard Android course reminder widget (`AUTO` / `STRETCH` / `SCROLLABLE`). */
+    fun getWidgetListMode(): WidgetCourseListMode =
+        WidgetCourseListMode.fromStorageValue(
+            prefs.getInt(KEY_WIDGET_LIST_MODE, WidgetCourseListMode.AUTO.storageValue)
+        )
+
+    fun setWidgetListMode(mode: WidgetCourseListMode) {
+        prefs.edit { putInt(KEY_WIDGET_LIST_MODE, mode.storageValue) }
     }
 
     fun getIslandNotification(): Boolean {

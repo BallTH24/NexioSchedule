@@ -304,6 +304,10 @@ internal fun registerThaiPart1(put: (String, String, String) -> Unit) {
     put("4×6 无字", "4×6 No Text", "4×6 ไม่มีข้อความ")
     put("4×7 无字", "4×7 No Text", "4×7 ไม่มีข้อความ")
     put("小组件适应布局", "Widget Layout", "เลย์เอาต์วิดเจ็ต")
+    put("课程列表样式", "Widget list layout", "รูปแบบรายการวิดเจ็ต")
+    put("自动（推荐）", "Auto", "อัตโนมัติ (แนะนำ)")
+    put("拉伸填满", "Full height", "ยืดเต็มกรอบ")
+    put("可滚动列表", "Scrollable list", "รายการเลื่อนได้")
     // AgendaStr
     put("日程", "Event", "กิจกรรม")
     put("添加日程", "New event", "เพิ่มกิจกรรม")

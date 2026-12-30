@@ -41,6 +41,15 @@ object WidgetUpdateCache {
     fun updateInstalledWidgets(context: Context) {
         if (hasProviderWidgets(context, CourseWidgetProviderStandard::class.java)) {
             CourseWidgetProviderStandard.updateAllWidgets(context)
+            try {
+                val am = AppWidgetManager.getInstance(context)
+                val ids = am.getAppWidgetIds(ComponentName(context, CourseWidgetProviderStandard::class.java))
+                if (ids.isNotEmpty()) {
+                    @Suppress("DEPRECATION")
+                    am.notifyAppWidgetViewDataChanged(ids, com.haooz.chedule.R.id.widget_course_list)
+                }
+            } catch (_: Exception) {
+            }
         }
         if (hasProviderWidgets(context, CourseReminderSmallWidgetProvider::class.java)) {
             CourseReminderSmallWidgetProvider.updateAllWidgets(context)

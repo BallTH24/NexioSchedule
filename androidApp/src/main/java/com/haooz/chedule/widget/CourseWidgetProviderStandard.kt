@@ -15,6 +15,8 @@ import com.haooz.chedule.data.model.Course
 import com.haooz.chedule.data.model.CourseTimeResolver
 import com.haooz.chedule.data.repo.CourseRepository
 import com.haooz.chedule.data.repo.ScheduleWeekContent
+import com.haooz.chedule.data.repo.selectWidgetDisplayCourses
+import com.haooz.chedule.data.repo.shouldUseWidgetListView
 import com.haooz.chedule.data.util.CourseTimeSpan
 import com.haooz.chedule.i18n.AndroidWidgetStr
 import com.haooz.chedule.i18n.CommonStr
@@ -170,11 +172,19 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
                 } else false
             }
         }
-        // Hybrid layout (same on phone & tablet):
-        // - Fit within rowCount (up to 5): use full-height layout_weight cards (unused slots hidden GONE -> no empty black box!).
-        // - Overflow (> rowCount): switch to scrollable ListView matching the same full-size card metrics.
-        val useListView = allRemainingCourses.size > rowCount
-        val displayCourses = allRemainingCourses
+        val listMode = repository.getWidgetListMode()
+        val useListView = shouldUseWidgetListView(
+            mode = listMode,
+            courseCount = allRemainingCourses.size,
+            rowCount = rowCount,
+            maxStretchSlots = cardIds.size,
+        )
+        val displayCourses = selectWidgetDisplayCourses(
+            mode = listMode,
+            courses = allRemainingCourses,
+            rowCount = rowCount,
+            maxStretchSlots = cardIds.size,
+        )
 
         data class CourseSlot(
             val id: String,
@@ -204,7 +214,8 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
 
         val paddingMode = repository.getWidgetPaddingMode()
         val signature = buildString {
-            append(dark).append('|').append(paddingMode).append('|').append(rowCount).append('|').append(useListView)
+            append(dark).append('|').append(paddingMode).append('|').append(rowCount)
+            append('|').append(listMode.storageValue).append('|').append(useListView)
             append('|').append(titleText).append('|').append(weekText)
             append('|').append(WidgetWallpaperRender.signaturePart(WidgetWallpaperStore.KEY_TODAY))
             append('|').append(WidgetMonetColors.signature(monet))
