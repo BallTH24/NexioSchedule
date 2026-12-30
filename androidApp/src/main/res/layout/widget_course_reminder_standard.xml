@@ -63,14 +63,14 @@
                 android:fontFamily="sans-serif" />
         </LinearLayout>
 
-        <!-- Scrollable course list supporting 7+ classes cleanly -->
+        <!-- Scrollable course list used when remaining courses exceed fixed card slots -->
         <ListView
             android:id="@+id/widget_course_list"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:divider="@android:color/transparent"
-            android:dividerHeight="6dp"
+            android:dividerHeight="8dp"
             android:scrollbars="none"
             android:visibility="gone" />
 
@@ -144,7 +144,8 @@
                     android:textSize="14dp"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="@color/widget_name_color"
-                    android:singleLine="true"
+                    android:includeFontPadding="true"
+                    android:maxLines="1"
                     android:ellipsize="end" />
 
                 <TextView
@@ -152,6 +153,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:includeFontPadding="true"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textSize="12dp"
@@ -239,7 +241,8 @@
                     android:textSize="14dp"
                     android:textColor="@color/widget_name_color"
                     android:fontFamily="sans-serif-medium"
-                    android:singleLine="true"
+                    android:includeFontPadding="true"
+                    android:maxLines="1"
                     android:ellipsize="end" />
 
                 <TextView
@@ -247,6 +250,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:includeFontPadding="true"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textSize="12dp"
@@ -334,7 +338,8 @@
                     android:textSize="14dp"
                     android:textColor="@color/widget_name_color"
                     android:fontFamily="sans-serif-medium"
-                    android:singleLine="true"
+                    android:includeFontPadding="true"
+                    android:maxLines="1"
                     android:ellipsize="end" />
 
                 <TextView
@@ -342,6 +347,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:includeFontPadding="true"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textSize="12dp"
@@ -429,7 +435,8 @@
                     android:textSize="14dp"
                     android:textColor="@color/widget_name_color"
                     android:fontFamily="sans-serif-medium"
-                    android:singleLine="true"
+                    android:includeFontPadding="true"
+                    android:maxLines="1"
                     android:ellipsize="end" />
 
                 <TextView
@@ -437,6 +444,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:includeFontPadding="true"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textSize="12dp"
@@ -524,7 +532,8 @@
                     android:textSize="14dp"
                     android:textColor="@color/widget_name_color"
                     android:fontFamily="sans-serif-medium"
-                    android:singleLine="true"
+                    android:includeFontPadding="true"
+                    android:maxLines="1"
                     android:ellipsize="end" />
 
                 <TextView
@@ -532,6 +541,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:includeFontPadding="true"
                     android:maxLines="1"
                     android:ellipsize="end"
                     android:textSize="12dp"

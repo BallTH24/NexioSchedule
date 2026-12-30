@@ -158,8 +158,8 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
         val rowCount = widgetRowCount(appWidgetManager.getAppWidgetOptions(appWidgetId))
         // ColorOS 拉伸到 3/4 格会把整份内容（字号与间距）一起缩小，按 1.2 倍反补偿
         val contentScale = if (rowCount >= 3 && WidgetTextSizes.isColorOs) COLOR_OS_CONTENT_SCALE else 1f
-        val displayCourses = if (showTomorrow) {
-            targetCourses.take(rowCount)
+        val allRemainingCourses = if (showTomorrow) {
+            targetCourses
         } else {
             todayCourses.filter { course ->
                 val end = getCourseEndTime(course, repository) ?: return@filter false
@@ -168,8 +168,13 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
                     val endMinutes = (endParts[0].toIntOrNull() ?: 0) * 60 + (endParts[1].toIntOrNull() ?: 0)
                     endMinutes > currentMinutes
                 } else false
-            }.take(rowCount)
+            }
         }
+        // Hybrid layout (same on phone & tablet):
+        // - Fit within rowCount (up to 5): use full-height layout_weight cards (unused slots hidden GONE -> no empty black box!).
+        // - Overflow (> rowCount): switch to scrollable ListView matching the same full-size card metrics.
+        val useListView = allRemainingCourses.size > rowCount
+        val displayCourses = allRemainingCourses
 
         data class CourseSlot(
             val id: String,
@@ -199,7 +204,7 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
 
         val paddingMode = repository.getWidgetPaddingMode()
         val signature = buildString {
-            append(dark).append('|').append(paddingMode).append('|').append(rowCount)
+            append(dark).append('|').append(paddingMode).append('|').append(rowCount).append('|').append(useListView)
             append('|').append(titleText).append('|').append(weekText)
             append('|').append(WidgetWallpaperRender.signaturePart(WidgetWallpaperStore.KEY_TODAY))
             append('|').append(WidgetMonetColors.signature(monet))
@@ -255,29 +260,37 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
 
         if (slots.isEmpty()) {
             cardIds.forEach { views.setViewVisibility(it, View.GONE) }
+            views.setViewVisibility(R.id.widget_course_list, View.GONE)
             views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
             views.setTextViewText(R.id.widget_empty_text, emptyText)
+        } else if (useListView) {
+            // Overflow (> rowCount): use scrollable ListView with full-size row layout.
+            cardIds.forEach { views.setViewVisibility(it, View.GONE) }
+            val serviceIntent = Intent(context, CourseWidgetRemoteViewsService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                data = android.net.Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+            }
+            views.setViewVisibility(R.id.widget_course_list, View.VISIBLE)
+            views.setViewVisibility(R.id.widget_empty, View.GONE)
+            @Suppress("DEPRECATION")
+            views.setRemoteAdapter(R.id.widget_course_list, serviceIntent)
+            views.setEmptyView(R.id.widget_course_list, R.id.widget_empty)
+            views.setPendingIntentTemplate(
+                R.id.widget_course_list,
+                WidgetClickHelper.launchAndRefreshPending(context),
+            )
         } else {
+            // Fits within rowCount (1..5): stretch fixed layout_weight cards to fill full height;
+            // hide unused slots (GONE) so no empty dark box ever appears at slot #3+.
+            views.setViewVisibility(R.id.widget_course_list, View.GONE)
             views.setViewVisibility(R.id.widget_empty, View.GONE)
             cardIds.indices.forEach { index ->
-                val visible = index < rowCount
-                views.setViewVisibility(cardIds[index], if (visible) View.VISIBLE else View.GONE)
-                if (!visible) return@forEach
                 val slot = slots.getOrNull(index)
                 if (slot == null) {
-                    // 空卡位：只清内容、藏色条，不再塞占位位图，避免灰色竖杆/矩形残留
-                    views.setTextViewText(nameIds[index], "")
-                    views.setTextViewText(startIds[index], "")
-                    views.setTextViewText(endIds[index], "")
-                    views.setTextViewText(infoIds[index], "")
-                    views.setViewVisibility(colorIds[index], View.GONE)
-                    views.setViewVisibility(nowIds[index], View.GONE)
-                    WidgetWallpaperRender.applyCardBackground(
-                        views, cardIds[index], WidgetWallpaperStore.KEY_TODAY, dark,
-                        active = false, monet = monet,
-                    )
+                    views.setViewVisibility(cardIds[index], View.GONE)
                     return@forEach
                 }
+                views.setViewVisibility(cardIds[index], View.VISIBLE)
                 views.setTextViewText(nameIds[index], slot.name)
                 views.setTextViewText(startIds[index], slot.start)
                 views.setTextViewText(endIds[index], slot.end)
@@ -293,28 +306,6 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
                     active = slot.remaining != null, monet = monet,
                 )
             }
-        }
-
-        // Bind scrollable ListView adapter (supports 7+ courses with zero empty bottom slots)
-        cardIds.forEach { views.setViewVisibility(it, View.GONE) }
-        val serviceIntent = Intent(context, CourseWidgetRemoteViewsService::class.java).apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            data = android.net.Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
-        }
-        if (slots.isNotEmpty()) {
-            views.setViewVisibility(R.id.widget_course_list, View.VISIBLE)
-            views.setViewVisibility(R.id.widget_empty, View.GONE)
-            @Suppress("DEPRECATION")
-            views.setRemoteAdapter(R.id.widget_course_list, serviceIntent)
-            views.setEmptyView(R.id.widget_course_list, R.id.widget_empty)
-            views.setPendingIntentTemplate(
-                R.id.widget_course_list,
-                WidgetClickHelper.launchAndRefreshPending(context),
-            )
-        } else {
-            views.setViewVisibility(R.id.widget_course_list, View.GONE)
-            views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
-            views.setTextViewText(R.id.widget_empty_text, emptyText)
         }
 
         // 任意位置点击 = 打开应用 + 刷新全部小部件
@@ -334,8 +325,10 @@ class CourseWidgetProviderStandard : AppWidgetProvider() {
             appWidgetId,
             WidgetWallpaperRender.responsiveViews(sizes.map { it to buildViews(it) }),
         )
-        @Suppress("DEPRECATION")
-        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_course_list)
+        if (useListView) {
+            @Suppress("DEPRECATION")
+            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_course_list)
+        }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {

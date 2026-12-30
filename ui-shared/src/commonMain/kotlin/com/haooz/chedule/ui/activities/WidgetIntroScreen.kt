@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -692,6 +693,7 @@ private fun WidgetPreviewSmall2x2(
                     fontWeight = FontWeight.Medium,
                     color = nameColor,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
                 )
 
@@ -869,9 +871,9 @@ private fun WidgetReminderCardPreview(
                 modifier = Modifier.weight(1f).padding(start = 10.dp),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = nameColor, maxLines = 1)
+                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = nameColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(time, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = timeColor, fontFamily = FontFamily.SansSerif, maxLines = 1)
-                Text(info, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = infoColor, fontFamily = FontFamily.SansSerif, maxLines = 1)
+                Text(info, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = infoColor, fontFamily = FontFamily.SansSerif, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -982,9 +984,9 @@ private fun TodayTomorrowCardPreview(
                     .background(barColor, com.haooz.softglass.shape.ContinuousRoundedRectangle(2.dp))
             )
             Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = nameColor, maxLines = 1)
+                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = nameColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(time, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = timeColor, fontFamily = FontFamily.SansSerif, maxLines = 1)
-                Text(info, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = infoColor, fontFamily = FontFamily.SansSerif, maxLines = 1)
+                Text(info, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = infoColor, fontFamily = FontFamily.SansSerif, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             }
         }
@@ -1031,8 +1033,8 @@ private fun CourseCardPreview(
             Box(modifier = Modifier.width(4.dp).height(32.dp).background(barColor, com.haooz.softglass.shape.ContinuousRoundedRectangle(2.dp)))
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = nameColor, maxLines = 1)
-                Text(info, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = infoColor, fontFamily = FontFamily.SansSerif)
+                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = nameColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(info, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = infoColor, fontFamily = FontFamily.SansSerif, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (remaining != null) {
                 Spacer(modifier = Modifier.width(8.dp))

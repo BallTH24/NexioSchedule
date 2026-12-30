@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.haooz.chedule.R
+import com.haooz.chedule.data.WidgetWallpaperStore
 import com.haooz.chedule.data.model.Course
 import com.haooz.chedule.data.model.CourseTimeResolver
 import com.haooz.chedule.data.repo.CourseRepository
@@ -70,6 +71,16 @@ private class CourseListViewsFactory(
         } else {
             views.setViewVisibility(R.id.widget_item_now, View.GONE)
         }
+        val dark = WidgetWallpaperRender.resolveDark(context, WidgetWallpaperStore.KEY_TODAY)
+        val monet = WidgetMonetColors.palette(context, dark)
+        WidgetWallpaperRender.applyCardBackground(
+            views,
+            R.id.widget_list_item_root,
+            WidgetWallpaperStore.KEY_TODAY,
+            dark,
+            active = item.remainingMinutes != null,
+            monet = monet,
+        )
         views.setOnClickFillInIntent(R.id.widget_list_item_root, Intent())
         return views
     }
