@@ -454,6 +454,8 @@ fun SettingsScreen(
     showSearch: Boolean = true,
     /** 直接指定列表顶部内边距。 */
     listTopPaddingOverride: Dp? = null,
+    /** 直接指定列表横向内边距（平板左栏对称边距用）。 */
+    horizontalPaddingOverride: Dp? = null,
     /** 由外壳持有，滚动中给采样层补录用 */
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -501,7 +503,7 @@ fun SettingsScreen(
     }
     val isDark = isAppDarkTheme()
     val isTablet = isTabletWidth()
-    val tabletHorizontalPadding = if (isTablet) 20.dp else 16.dp
+    val tabletHorizontalPadding = horizontalPaddingOverride ?: if (isTablet) 20.dp else 16.dp
     val nativeChromeInset = LocalHostNavigation.current
         ?.takeIf { it.showsNativeTabBar && !isTablet }
         ?.bottomBarInset?.toFloat()?.dp

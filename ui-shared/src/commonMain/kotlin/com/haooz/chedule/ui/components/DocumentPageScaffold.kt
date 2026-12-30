@@ -30,7 +30,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
+import top.yukonga.miuix.kmp.shader.isRuntimeShaderSupported
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -226,10 +229,23 @@ fun DocumentPageScaffold(
                 }
 
                 // 顶栏独立成层：页面级模糊糊不到标题，共用一层又会把页内浮层一起糊掉。
+                val shaderOk = remember { isRuntimeShaderSupported() }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(topBarBlur)
+                        .then(
+                            if (!shaderOk) {
+                                Modifier.background(
+                                    Brush.verticalGradient(
+                                        0f to backgroundColor,
+                                        0.72f to backgroundColor.copy(alpha = 0.94f),
+                                        0.90f to backgroundColor.copy(alpha = 0.65f),
+                                        1f to Color.Transparent,
+                                    )
+                                )
+                            } else Modifier
+                        )
                 ) {
                     ProgressiveBlurTopBar(
                         backdrop = liquidGlassBackdrop,
@@ -240,6 +256,8 @@ fun DocumentPageScaffold(
                             barHeight + (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() -
                                 nativeBarInset).coerceAtLeast(0.dp)
                         } else Dp.Unspecified,
+                        blurAlpha = if (shaderOk) 1f else 0f,
+                        useFakeProgressiveBlur = !shaderOk,
                         topInsetAdjustment = nativeBarInset,
                         noTopStatusBar = hostVerticalBarEdge(),
                     ) {

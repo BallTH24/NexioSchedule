@@ -42,7 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.shader.isRuntimeShaderSupported
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
@@ -253,40 +255,57 @@ fun AboutScreen(
 
     // 材质出现时机与全站统一（滚过 10dp）；那套 340dp 进度只留给背景动效
     val material = rememberTopBarMaterialState(scrollBehavior)
+    val aboutBackground = NexioTheme.colorScheme.background
+    val shaderOk = remember { isRuntimeShaderSupported() }
     Scaffold(
         modifier = Modifier.consumeWindowInsets(PaddingValues(top = nativeBarInset)),
         topBar = {
             // 内嵌到 pad 设置页右栏时，About 仍自绘顶栏糊层/遮罩/标题，仅隐藏返回按钮
-            ProgressiveBlurTopBar(
-                backdrop = liquidGlassBackdrop,
-                topInsetAdjustment = nativeBarInset,
-                noTopStatusBar = hostVerticalBarEdge(),
-                // 无材质档没有模糊层：遮罩跟着返回按钮的材质一起出现
-                maskAlpha = material.alpha,
-            ) {
-                CollapsibleTopAppBar(
-                    title = AboutStr.aboutApp(),
-                    largeTitle = AboutStr.aboutApp(),
-                    showLargeTitle = false,
-                    showSmallTitle = scrollProgress > 0.5f,
-                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                    scrollBehavior = scrollBehavior,
-                    materialState = material,
-                    contentPadding = {},
-                    startAction = if (embedded || nativeChrome != null) null else { backdropAlpha, shadowAlpha ->
-                        IconButton(
-                            onClick = { onBack() },
-                            backdrop = liquidGlassBackdrop,
-                            icon = NexioIcons.ChevronBackward,
-                            contentDescription = CommonStr.back(),
-                            performHapticFeedback = false,
-                            iconSize = 24.dp,
-                            iconOffset = DpOffset(x = (-2).dp, y = 0.dp),
-                            backdropAlpha = backdropAlpha,
-                            shadowAlpha = shadowAlpha,
+            Box(
+                modifier = if (!shaderOk) {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            0f to aboutBackground,
+                            0.72f to aboutBackground.copy(alpha = 0.94f),
+                            0.90f to aboutBackground.copy(alpha = 0.65f),
+                            1f to Color.Transparent,
                         )
-                    },
-                )
+                    )
+                } else Modifier
+            ) {
+                ProgressiveBlurTopBar(
+                    backdrop = liquidGlassBackdrop,
+                    topInsetAdjustment = nativeBarInset,
+                    noTopStatusBar = hostVerticalBarEdge(),
+                    blurAlpha = if (shaderOk) 1f else 0f,
+                    useFakeProgressiveBlur = !shaderOk,
+                    // 无材质档没有模糊层：遮罩跟着返回按钮的材质一起出现
+                    maskAlpha = material.alpha,
+                ) {
+                    CollapsibleTopAppBar(
+                        title = AboutStr.aboutApp(),
+                        largeTitle = AboutStr.aboutApp(),
+                        showLargeTitle = false,
+                        showSmallTitle = scrollProgress > 0.5f,
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        scrollBehavior = scrollBehavior,
+                        materialState = material,
+                        contentPadding = {},
+                        startAction = if (embedded || nativeChrome != null) null else { backdropAlpha, shadowAlpha ->
+                            IconButton(
+                                onClick = { onBack() },
+                                backdrop = liquidGlassBackdrop,
+                                icon = NexioIcons.ChevronBackward,
+                                contentDescription = CommonStr.back(),
+                                performHapticFeedback = false,
+                                iconSize = 24.dp,
+                                iconOffset = DpOffset(x = (-2).dp, y = 0.dp),
+                                backdropAlpha = backdropAlpha,
+                                shadowAlpha = shadowAlpha,
+                            )
+                        },
+                    )
+                }
             }
         }
     ) { innerPadding ->
