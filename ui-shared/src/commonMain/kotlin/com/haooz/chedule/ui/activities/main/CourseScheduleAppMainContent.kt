@@ -469,9 +469,10 @@ internal fun CourseScheduleAppMainContent(
         }
         // 设置页 morph 的实时背景层：背景缩放 + 四周镜像 + 整屏模糊，进度只在绘制期读
         LiveMirroredMorphBackdrop(
-            // Perf (A3): disable shrink and blur so DrawScope.record and 4-edge mirror are skipped.
-            shrink = { 1f },
-            blurRadiusPx = { 0f },
+            shrink = { minOf(settingsBackgroundScale.value, expandBackgroundScale.value) },
+            blurRadiusPx = {
+                maxOf(settingsPageBlurRadius.value, managePageBlurRadius.value) * density.density
+            },
             backgroundColor = NexioTheme.colorScheme.surface,
             dimAlpha = { maxOf(settingsBackgroundDimAlpha.value, expandBackgroundDimAlpha.value) },
             dimColor = if (appSettingDark) Color(0xFF2C2C2C) else Color.Black,
