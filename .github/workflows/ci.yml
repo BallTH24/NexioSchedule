@@ -89,7 +89,7 @@ jobs:
 
       # Debug builds skip R8, so minifyReleaseWithR8 catches missing keep rules even without a keystore.
       - name: R8 (release minify)
-        run: ./gradlew :androidApp:minifyReleaseWithR8
+        run: ./gradlew :androidApp:minifyGithubReleaseWithR8 :androidApp:minifyGetappsReleaseWithR8
 
       # Print tail of assemble.log as annotations when the build fails.
       - name: Digest failure
