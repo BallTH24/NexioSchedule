@@ -27,11 +27,14 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.haooz.chedule.data.caldav.escapeIcsText
+import com.haooz.chedule.data.caldav.foldIcsLine
+import com.haooz.chedule.data.caldav.formatIcsLocation
 import com.haooz.chedule.data.backup.NoopScheduleFileController
 import com.haooz.chedule.data.backup.ScheduleFileController
 import com.haooz.chedule.data.backup.encodeBackupJson
 import com.haooz.chedule.data.backup.parseFullScheduleJson
-import com.haooz.chedule.data.backup.parseIcsFile
+import com.haooz.chedule.data.caldav.parseIcsFile
 import com.haooz.chedule.data.holiday.HolidayBeforeCourseExclusion
 import com.haooz.chedule.data.holiday.HolidayCourseExclusion
 import com.haooz.chedule.data.holiday.HolidayEndCourseExclusion
@@ -47,6 +50,7 @@ import com.haooz.chedule.data.util.formatIcsTimestamp
 import com.haooz.chedule.data.util.plusDays
 import com.haooz.chedule.i18n.BackupStr
 import com.haooz.chedule.i18n.CommonStr
+import com.haooz.chedule.i18n.ImportStr
 import com.haooz.nexioui.dropdown.OptionDropdownMenu
 import com.haooz.nexioui.cardexpand.CardExpand
 import com.haooz.chedule.ui.components.NoopWatchSyncController
@@ -123,7 +127,9 @@ fun BackupAndMigrationScreen(
     /** 口令分享导出（上传 + 出图 + 系统分享，Android 专有，宿主注入）。 */
     onShareSchedule: (scheduleName: String, onSharingChanged: (Boolean) -> Unit) -> Unit = { _, _ -> },
     /** 导出到手环（Android 专有；未连接/不支持时返回 null） */
-    onExportToWearable: suspend (scheduleName: String) -> String? = { null },
+    onExportToWearable: suspend (scheduleName: String) -> Unit = {},
+    /** 把失败弹窗里的日志复制到系统剪切板；各端注入，未注入时灰框不可点 */
+    onCopyToClipboard: ((String) -> Unit)? = null,
     /** 导出到手表（蓝牙）：扫描 + 分片推送，宿主注入；未注入的平台走占位实现 */
     watchSyncController: WatchSyncController = NoopWatchSyncController,
     /** 同步到系统日历（Android 专有；未实现的平台保持默认值 → 点按只提示不支持） */
@@ -165,6 +171,9 @@ fun BackupAndMigrationScreen(
 
     var showShareExportConfirmDialog by remember { mutableStateOf(false) }
     var isSharingExport by remember { mutableStateOf(false) }
+    // 导出到手环：进度弹窗不在这里渲染 —— 它挂在 App 根部（WearableScheduleSync.exportProgress），
+    // 这样切到别的界面、甚至离开本页，确认框也弹得出来。这里只留一个防连点的闸。
+    var wearableExporting by remember { mutableStateOf(false) }
     // 导出到手表：面板常驻挂载（靠 show 驱动），发送途中切走也不会中断传输
     var showWatchSyncSheet by remember { mutableStateOf(false) }
 
@@ -195,7 +204,7 @@ fun BackupAndMigrationScreen(
                 showToast(BackupStr.fileReadFailed())
                 return@openTextFile
             }
-            val (success, message, data) = parseIcsFile(text)
+            val (success, message, data) = parseIcsFile(text, emptyMessage = ImportStr.icsNoEvents())
             if (success && data != null) {
                 pendingImportData = data
                 pendingImportScheduleName = BackupStr.icsImportedScheduleName()
@@ -263,52 +272,26 @@ fun BackupAndMigrationScreen(
                         }
                     }
                 }
-            }
-
-            if (mode == ScheduleDataManageMode.Import && compactImport) {
-                // pad：口令
+                // 教务系统导入下方另起一张独立卡片：CalDAV 导入走独立设置页，不与上面两条共用一张卡
                 item {
-                    SmallTitle(
-                        text = BackupStr.shareCodeSection(),
-                    )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         insideMargin = PaddingValues(0.dp)
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            ArrowPreference(
-                                title = BackupStr.shareCodeImport(),
-                                summary = BackupStr.shareCodeImportSummary(),
-                                holdDownState = showShareCodeDialog,
-                                onClick = {
-                                    shareCodeInput = ""
-                                    showShareCodeDialog = true
-                                }
-                            )
-                            ArrowPreference(
-                                title = BackupStr.wakeUpCodeImport(),
-                                summary = BackupStr.wakeUpCodeImportSummary(),
-                                holdDownState = showThirdPartyCodeDialog && thirdPartySource == ThirdPartyShareSource.WakeUp,
-                                onClick = {
-                                    thirdPartySource = ThirdPartyShareSource.WakeUp
-                                    thirdPartyCodeInput = ""
-                                    showThirdPartyCodeDialog = true
-                                }
-                            )
-                            ArrowPreference(
-                                title = BackupStr.starLinkCodeImport(),
-                                summary = BackupStr.starLinkCodeImportSummary(),
-                                holdDownState = showThirdPartyCodeDialog && thirdPartySource == ThirdPartyShareSource.StarLink,
-                                onClick = {
-                                    thirdPartySource = ThirdPartyShareSource.StarLink
-                                    thirdPartyCodeInput = ""
-                                    showThirdPartyCodeDialog = true
-                                }
-                            )
-                        }
+                        val calDavRouter = LocalAppRouter.current
+                        ArrowPreference(
+                            title = BackupStr.calDavImport(),
+                            summary = BackupStr.calDavImportSummary(),
+                            onClick = {
+                                calDavRouter.navigate(AppRoute.CalDavImport)
+                            }
+                        )
                     }
                 }
-                // pad：文件
+            }
+
+            if (mode == ScheduleDataManageMode.Import && compactImport) {
+                // pad: primary file & share code imports first; third-party CN share apps demoted below.
                 item {
                     SmallTitle(
                         text = BackupStr.fileSection(),
@@ -331,10 +314,9 @@ fun BackupAndMigrationScreen(
                         }
                     }
                 }
-            } else if (mode == ScheduleDataManageMode.Import) {
                 item {
                     SmallTitle(
-                        text = BackupStr.fileAndCodeSection(),
+                        text = BackupStr.shareCodeSection(),
                     )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -350,6 +332,22 @@ fun BackupAndMigrationScreen(
                                     showShareCodeDialog = true
                                 }
                             )
+                        }
+                    }
+                }
+                item {
+                    SmallTitle(
+                        text = com.haooz.chedule.i18n.L(
+                            "其他应用导入",
+                            "Other App Imports",
+                            th = "นำเข้าจากแอปอื่น",
+                        )(),
+                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             ArrowPreference(
                                 title = BackupStr.wakeUpCodeImport(),
                                 summary = BackupStr.wakeUpCodeImportSummary(),
@@ -373,7 +371,11 @@ fun BackupAndMigrationScreen(
                         }
                     }
                 }
+            } else if (mode == ScheduleDataManageMode.Import) {
                 item {
+                    SmallTitle(
+                        text = BackupStr.fileAndCodeSection(),
+                    )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         insideMargin = PaddingValues(0.dp)
@@ -388,6 +390,51 @@ fun BackupAndMigrationScreen(
                                 title = BackupStr.icsFileImport(),
                                 summary = BackupStr.icsFileImportSummary(),
                                 onClick = { pickIcsFile() }
+                            )
+                            ArrowPreference(
+                                title = BackupStr.shareCodeImport(),
+                                summary = BackupStr.shareCodeImportSummary(),
+                                holdDownState = showShareCodeDialog,
+                                onClick = {
+                                    shareCodeInput = ""
+                                    showShareCodeDialog = true
+                                }
+                            )
+                        }
+                    }
+                }
+                item {
+                    SmallTitle(
+                        text = com.haooz.chedule.i18n.L(
+                            "其他应用导入",
+                            "Other App Imports",
+                            th = "นำเข้าจากแอปอื่น",
+                        )(),
+                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ArrowPreference(
+                                title = BackupStr.wakeUpCodeImport(),
+                                summary = BackupStr.wakeUpCodeImportSummary(),
+                                holdDownState = showThirdPartyCodeDialog && thirdPartySource == ThirdPartyShareSource.WakeUp,
+                                onClick = {
+                                    thirdPartySource = ThirdPartyShareSource.WakeUp
+                                    thirdPartyCodeInput = ""
+                                    showThirdPartyCodeDialog = true
+                                }
+                            )
+                            ArrowPreference(
+                                title = BackupStr.starLinkCodeImport(),
+                                summary = BackupStr.starLinkCodeImportSummary(),
+                                holdDownState = showThirdPartyCodeDialog && thirdPartySource == ThirdPartyShareSource.StarLink,
+                                onClick = {
+                                    thirdPartySource = ThirdPartyShareSource.StarLink
+                                    thirdPartyCodeInput = ""
+                                    showThirdPartyCodeDialog = true
+                                }
                             )
                         }
                     }
@@ -529,12 +576,16 @@ fun BackupAndMigrationScreen(
                                         title = BackupStr.exportToWearable(),
                                         summary = BackupStr.exportToWearableSummary(),
                                         onClick = {
+                                            // 正在导出时忽略重复点击：弹窗还在，再发一包只会排队
+                                            if (wearableExporting) return@ArrowPreference
+                                            wearableExporting = true
                                             scope.launch {
-                                                val path = onExportToWearable(selectedExportSchedule)
-                                                if (path != null) {
-                                                    showToast(BackupStr.wearableExportSuccessN(path), longDuration = true)
-                                                } else {
-                                                    showToast(BackupStr.wearableExportFailed())
+                                                try {
+                                                    // 首帧「准备中」由 exportToWearable 自己写进全局状态，
+                                                    // 这里不再抢着置位，免得两个来源打架。
+                                                    onExportToWearable(selectedExportSchedule)
+                                                } finally {
+                                                    wearableExporting = false
                                                 }
                                             }
                                         }
@@ -592,6 +643,8 @@ fun BackupAndMigrationScreen(
         }
     )
 
+    // 导出到手环的进度/确认弹窗不在这里 —— 它挂在 App 根部（MainActivity），
+    // 这样用户离开本页、在任意界面都能看到「手环已重连，是否继续发送」。
     // 导出到手表：蓝牙扫描 + 分片推送。常驻挂载，关闭只切 show，避免传输被组合销毁打断
     WatchSyncSheet(
         show = showWatchSyncSheet,
@@ -920,7 +973,12 @@ internal fun icsEffectiveDatesForCourse(
 internal fun icsEventUid(courseId: String, teachingWeek: Int, date: LocalDate): String =
     "$courseId-$teachingWeek-${date.toString().replace("-", "")}@nexio-schedule"
 
-/** 一条待写进系统日历的课程事件；时间按「生效日 + 节次」算好，与 ICS 导出同源。 */
+/**
+ * 一条待写进系统日历的课程事件；时间与地点都按「生效日 + 节次」算好。
+ *
+ * ICS 导出与「同步到日历」（Android 系统日历 / 鸿蒙 calendarManager）共用同一份事件生成，
+ * [location] 统一为标准化 `地点｜教师`（仅教师 `｜教师`、仅地点 `地点`），两边完全一致。
+ */
 data class ScheduleCalendarEvent(
     val uid: String,
     val title: String,
@@ -928,14 +986,6 @@ data class ScheduleCalendarEvent(
     val description: String,
     val start: LocalDateTime,
     val end: LocalDateTime,
-    /** 原始教室/教师：LOCATION 那一个字段塞不下「教室本身带空格」的情况，
-     *  ICS 导出时会另写 X-NEXIO-* 扩展属性，导入侧优先读它们。 */
-    val classroom: String = "",
-    val teacher: String = "",
-    /** 自定义时间的课（不按节次走）。ICS 里节次信息会丢，必须单独带出去，
-     *  否则再导入时会退化成「按时间映射节次」，跨午夜课尤其会算错。 */
-    val customStartTime: String? = null,
-    val customEndTime: String? = null,
 )
 
 /** 「同步到日历」的结果。未实现的平台恒为 [Unsupported]。 */
@@ -1000,25 +1050,16 @@ fun buildScheduleCalendarEvents(scheduleName: String): List<ScheduleCalendarEven
             events += ScheduleCalendarEvent(
                 uid = icsEventUid(course.id, week, actualDate),
                 title = course.name,
-                // LOCATION 的兼容约定见 IcsCodec 的解析：前导空格 = 仅教师；
-                // 尾随/无空格 = 仅教室；中间空格 = 教室 + 教师。
-                location = when {
-                    course.classroom.isNotBlank() && course.teacher.isNotBlank() ->
-                        "${course.classroom} ${course.teacher}"
-                    course.classroom.isNotBlank() -> course.classroom
-                    course.teacher.isNotBlank() -> " ${course.teacher}"
-                    else -> ""
-                },
-                description = CommonStr.weekN(week),
+                // 统一 LOCATION 规范：`地点｜教师`（仅教师为 `｜教师`，仅地点为 `地点`），
+                // 不再用前导/尾随空格表达，也无需额外扩展属性。
+                location = formatIcsLocation(course.classroom, course.teacher),
+                // 备注写入 ICS DESCRIPTION / 系统日历备注，导入侧按同一口径读回课程备注
+                description = course.noteForWeek(week),
                 start = LocalDateTime(actualDate, startTime),
                 end = LocalDateTime(
                     if (crossesMidnight) actualDate.plusDays(1) else actualDate,
                     endTime,
                 ),
-                classroom = course.classroom,
-                teacher = course.teacher,
-                customStartTime = course.customStartTime.takeIf { course.hasValidCustomTime() },
-                customEndTime = course.customEndTime.takeIf { course.hasValidCustomTime() },
             )
         }
     }
@@ -1028,36 +1069,26 @@ fun buildScheduleCalendarEvents(scheduleName: String): List<ScheduleCalendarEven
 /** 组装 ICS 文本（`DTSTART/DTEND` 用 [LocalDateTime] + [formatIcsTimestamp]）。 */
 private fun buildExportIcs(scheduleName: String): String? {
     val events = buildScheduleCalendarEvents(scheduleName) ?: return null
+    val lines = ArrayList<String>()
+    lines += "BEGIN:VCALENDAR"
+    lines += "VERSION:2.0"
+    lines += "PRODID:-//Nexio Schedule//Course Schedule//CN"
+    lines += "CALSCALE:GREGORIAN"
+    lines += "METHOD:PUBLISH"
 
-    return buildString {
-        appendLine("BEGIN:VCALENDAR")
-        appendLine("VERSION:2.0")
-        appendLine("PRODID:-//Nexio Schedule//Course Schedule//CN")
-        appendLine("CALSCALE:GREGORIAN")
-        appendLine("METHOD:PUBLISH")
-
-        for ((uid, title, location, description, start, end, classroom, teacher, customStartTime, customEndTime) in events) {
-            appendLine("BEGIN:VEVENT")
-            appendLine("UID:$uid")
-            appendLine("DTSTART:${start.formatIcsTimestamp()}")
-            appendLine("DTEND:${end.formatIcsTimestamp()}")
-            appendLine("RRULE:FREQ=WEEKLY;COUNT=1")
-            appendLine("SUMMARY:$title")
-            if (location.isNotBlank()) appendLine("LOCATION:$location")
-            // 扩展属性：LOCATION 一个字段表达不了「教室本身含空格」，这里带上原值，
-            // 导入侧优先用它们。别的日历 App 会忽略 X- 前缀属性。
-            if (classroom.isNotBlank()) appendLine("X-NEXIO-CLASSROOM:$classroom")
-            if (teacher.isNotBlank()) appendLine("X-NEXIO-TEACHER:$teacher")
-            // 自定义时间的课：节次信息在 ICS 里不存在，不单独带出去的话再导入会退化成
-            // 「按钟点映射节次」，跨午夜课（DTEND 在次日）更是直接对不上。
-            if (!customStartTime.isNullOrBlank() && !customEndTime.isNullOrBlank()) {
-                appendLine("X-NEXIO-CUSTOM-START:$customStartTime")
-                appendLine("X-NEXIO-CUSTOM-END:$customEndTime")
-            }
-            appendLine("DESCRIPTION:$description")
-            appendLine("END:VEVENT")
-        }
-
-        appendLine("END:VCALENDAR")
+    for ((uid, title, location, description, start, end) in events) {
+        lines += "BEGIN:VEVENT"
+        lines += "UID:$uid"
+        lines += "DTSTART:${start.formatIcsTimestamp()}"
+        lines += "DTEND:${end.formatIcsTimestamp()}"
+        lines += "RRULE:FREQ=WEEKLY;COUNT=1"
+        lines += "SUMMARY:${escapeIcsText(title)}"
+        if (location.isNotBlank()) lines += "LOCATION:${escapeIcsText(location)}"
+        if (description.isNotBlank()) lines += "DESCRIPTION:${escapeIcsText(description)}"
+        lines += "END:VEVENT"
     }
+
+    lines += "END:VCALENDAR"
+    // RFC 5545：CRLF 换行；长行按 75 字节折行；TEXT 值需转义逗号/分号/反斜杠/换行。
+    return lines.joinToString("\r\n") { foldIcsLine(it) } + "\r\n"
 }

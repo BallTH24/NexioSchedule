@@ -30,6 +30,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.haooz.chedule.data.backup.BackupFileController
 import com.haooz.chedule.data.backup.BackupFileInfo
+import com.haooz.chedule.data.backup.FULL_BACKUP_PREFIX
+import com.haooz.chedule.data.backup.PRE_RESTORE_BACKUP_PREFIX
 import com.haooz.chedule.data.backup.BackupInfo
 import com.haooz.chedule.data.backup.BackupPayload
 import com.haooz.chedule.data.backup.BackupResult
@@ -223,18 +225,18 @@ private fun BackupInfo.toRecord() = BackupRecord(
 
 /** 课表名可能含路径分隔符，直接拼进文件名会写失败或写到意外位置。 */
 private fun sanitizeFileName(name: String): String =
-    name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "课表" }
+    name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifEmpty { "schedule" }
 
-/** 备份文件名；时间戳格式与旧版逐字一致，改动会让历史备份列不出来。 */
+/** New backup filename uses NexioBackup_ prefix; legacy 全部备份_ remains readable via parseBackupFileBaseName. */
 private fun backupFileName(scope: BackupScope, scheduleName: String): String {
     val timestamp = nowLocalDateTime().formatCompactStamp()
-    return if (scope == BackupScope.All) "全部备份_$timestamp.json"
-    else "${sanitizeFileName(scheduleName.ifEmpty { "课表" })}_$timestamp.json"
+    return if (scope == BackupScope.All) "$FULL_BACKUP_PREFIX$timestamp.json"
+    else "${sanitizeFileName(scheduleName.ifEmpty { "schedule" })}_$timestamp.json"
 }
 
-/** 恢复前快照沿用「全部备份」前缀，目录扫描才会当成全量备份。 */
+/** Pre-restore snapshot keeps recognizable full-backup prefix. */
 private fun snapshotFileName(): String =
-    "全部备份_恢复前_${nowLocalDateTime().formatCompactStamp()}.json"
+    "$PRE_RESTORE_BACKUP_PREFIX${nowLocalDateTime().formatCompactStamp()}.json"
 
 /** 全量备份里的课表名来自 `schedule_<名>_courses` 键。 */
 private fun fullScheduleNames(data: Map<String, Any>): Set<String> =

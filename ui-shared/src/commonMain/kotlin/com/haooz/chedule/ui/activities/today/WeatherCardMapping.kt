@@ -2,7 +2,6 @@ package com.haooz.chedule.ui.activities.today
 
 import com.haooz.chedule.i18n.L
 import com.haooz.chedule.weather.WeatherSnapshot
-import com.haooz.chedule.weather.windDirDisplay
 import kotlin.math.roundToInt
 
 /**
@@ -42,6 +41,6 @@ private fun shortNotice(snapshot: WeatherSnapshot): String {
     }
     if (parts.isNotEmpty()) return parts.joinToString(" ")
     return snapshot.nowcast?.headline?.takeIf { it.isNotBlank() }
-        ?: windDirDisplay(snapshot.now.windDir).takeIf { it.isNotBlank() }
+        ?: snapshot.now.windDir.takeIf { it.isNotBlank() }
         ?: ""
 }

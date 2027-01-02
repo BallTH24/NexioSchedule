@@ -110,11 +110,12 @@ fun WebDavSettingsScreen(
     val snapshotEnabled = BackupCenterPrefs.snapshotBeforeRestore &&
         backupFileController !== NoopBackupFileController
 
-    var serverUrl by remember { mutableStateOf(webDavManager.serverUrl) }
+    var serverUrl by remember { mutableStateOf(webDavManager.serverUrl.ifBlank { "" }) }
     // 远端备份目录：可任意层级/任意名字；留空 = 直接放服务器根目录
     var remotePath by remember { mutableStateOf(webDavManager.remotePath) }
     var username by remember { mutableStateOf(webDavManager.username) }
     var password by remember { mutableStateOf(webDavManager.password) }
+    var passwordFocused by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf("") }
 
     val saveConfig = {
@@ -404,6 +405,8 @@ fun WebDavSettingsScreen(
                                     hint = MiscStr.requiredHint(),
                                     singleLine = true,
                                     textAlign = TextAlign.End,
+                                    password = !passwordFocused,
+                                    onFocusChanged = { passwordFocused = it },
                                     textStyle = TextStyle(
                                         fontSize = 17.sp,
                                         fontWeight = FontWeight.Medium
@@ -447,22 +450,14 @@ fun WebDavSettingsScreen(
                     ) {
                         Column {
                             Text(
-                                text = com.haooz.chedule.i18n.L(
-                                    "WebDAV 配置示例：",
-                                    "WebDAV Server Setup:",
-                                    th = "การตั้งค่า WebDAV มาตรฐานสากล:",
-                                )(),
+                                text = MiscStr.nutstoreStepsTitle(),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = NexioTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = com.haooz.chedule.i18n.L(
-                                    "支持 Nextcloud、ownCloud、Synology NAS 或任何标准 WebDAV 服务\n① 填入完整 WebDAV 地址（如 https://cloud.example.com/remote.php/dav/files/user/）\n② 使用应用专用密码（App Password）登录",
-                                    "Supports Nextcloud, ownCloud, Synology NAS, or any standard WebDAV endpoint.\n1. Enter your full WebDAV URL (e.g. https://cloud.example.com/remote.php/dav/files/user/)\n2. Sign in with an App Password if 2FA is enabled",
-                                    th = "รองรับ Nextcloud, ownCloud, Synology NAS หรือเซิร์ฟเวอร์ WebDAV มาตรฐานทั่วไป\n1. กรอก URL ของ WebDAV (เช่น https://cloud.example.com/remote.php/dav/files/user/)\n2. ใช้รหัสผ่านแอป (App Password) หากบัญชีเปิด 2FA",
-                                )(),
+                                text = MiscStr.nutstoreStepsDetail(),
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
                                 color = NexioTheme.colorScheme.onSurfaceVariantActions

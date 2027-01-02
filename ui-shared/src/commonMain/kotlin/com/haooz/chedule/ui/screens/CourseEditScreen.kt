@@ -3,7 +3,6 @@ package com.haooz.chedule.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
@@ -34,10 +33,12 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.Icon
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.TransformOrigin
@@ -65,8 +66,6 @@ import com.haooz.chedule.data.repo.CourseConflictHint
 import com.haooz.chedule.i18n.CommonStr
 import com.haooz.chedule.i18n.CourseEditStr
 import com.haooz.chedule.i18n.NoteStr
-import com.haooz.chedule.ui.components.cardRevealLayer
-import com.haooz.chedule.ui.components.rememberCardRevealState
 import com.haooz.chedule.ui.components.text.material.Text
 import com.haooz.chedule.ui.utils.CourseSorting
 import com.haooz.chedule.ui.utils.LocalNativeDocumentChrome
@@ -75,8 +74,9 @@ import com.haooz.chedule.ui.utils.NativeDocumentEditorChrome
 import com.haooz.chedule.ui.utils.NativeDocumentEditorEffect
 import com.haooz.chedule.ui.utils.PredictiveBackSettings
 import com.haooz.chedule.ui.utils.ScreenCornerRadiiPx
+import com.haooz.nexioui.motion.MorphExitFreeze
+import com.haooz.nexioui.motion.MorphTransition
 import com.haooz.nexioui.motion.TransitionLayerSnapshot
-import com.haooz.chedule.ui.utils.blockTouchPassThrough
 import com.haooz.chedule.ui.utils.hostVerticalBarEdge
 import com.haooz.chedule.ui.utils.isAppDarkTheme
 import com.haooz.nexioui.motion.morphSnapshotBackground
@@ -92,7 +92,7 @@ import com.haooz.nexioui.icon.extended.Add
 import com.haooz.nexioui.icon.extended.ChevronBackward
 import com.haooz.nexioui.icon.extended.Delete
 import com.haooz.nexioui.iconbutton.IconButton
-import com.haooz.nexioui.motion.morphClip
+import com.haooz.nexioui.motion.MorphOverlayPage
 import com.haooz.nexioui.motion.rememberMorphTransition
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.progressiveblurtopbar.ProgressiveBlurTopBar
@@ -114,43 +114,31 @@ import com.haooz.softglass.shape.continuousClip
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
-import androidx.compose.ui.graphics.Color as ComposeColor
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop as liquidGlassLayerBackdrop
 
-// ===================== Course Grouping Helpers =====================
-
-data class CourseGroupKey(
+// 列表排序键：每条课程算一次，比较器不再逐次解析时间字符串。
+// 课程记录按条展示、不按时间配置聚合：同槽位但教室/教师不同的课要分别可见可改。
+private data class CourseRecordSortKey(
+    val course: Course,
+    val scheduled: Boolean,
     val dayOfWeek: Int,
+    val startMinutes: Int,
     val startSection: Int,
     val endSection: Int,
-    val weekType: Int,
     val startWeek: Int,
     val endWeek: Int,
-    val selectedWeeks: List<Int> = emptyList(),
-    // 自定义时间的课程按实际起止时间分组，避免同名师不同时段被误合并
-    val isCustomTime: Boolean = false,
-    val customStartTime: String? = null,
-    val customEndTime: String? = null
-) {
-    // 包含全部区分字段，避免 LazyStaggeredGrid key 冲突
-    fun uniqueKey(): String = buildString {
-        append(dayOfWeek).append('_')
-        append(startSection).append('_')
-        append(endSection).append('_')
-        append(weekType).append('_')
-        append(startWeek).append('_')
-        append(endWeek).append('_')
-        if (selectedWeeks.isNotEmpty()) append(selectedWeeks)
-        if (isCustomTime) {
-            append("_t_").append(customStartTime).append('-').append(customEndTime)
-        }
-    }
+) : Comparable<CourseRecordSortKey> {
+    override fun compareTo(other: CourseRecordSortKey): Int = compareValuesBy(
+        this, other,
+        { if (it.scheduled) 0 else 1 },
+        { it.dayOfWeek },
+        { it.startMinutes },
+        { it.startSection },
+        { it.endSection },
+        { it.startWeek },
+        { it.endWeek },
+    )
 }
-
-data class CourseGroup(
-    val key: CourseGroupKey,
-    val courses: List<Course>
-)
 
 // ===================== CourseEditScreen =====================
 
@@ -170,6 +158,9 @@ fun CourseEditScreen(
     cardAlpha: Float = 0.12f,
     onBackStart: () -> Unit,
     onBack: () -> Unit,
+    /** 非空时把 morph 算好的背景缩放/模糊转进宿主的这两个值（主界面模糊也读它们）。 */
+    backgroundScale: Animatable<Float, AnimationVector1D>? = null,
+    backgroundBlur: Animatable<Float, AnimationVector1D>? = null,
     onCourseUpdated: (Course) -> Unit = { _ -> },
     onCourseAdded: (Course) -> Unit = { _ -> },
     onDeleteCourse: (String) -> Unit = { _ -> },
@@ -185,8 +176,18 @@ fun CourseEditScreen(
     contentTopPadding: androidx.compose.ui.unit.Dp? = null,
     /** false = 先停在起点卡态，等宿主持源卡藏掉、整页快照上屏后再放行展开 */
     morphStarted: Boolean = true,
+    /** 可选的一次性放行信号（如 `{ session.started }`）：非空时在协程里收集，放行不触发本页重组 */
+    morphStartSignal: (() -> Boolean)? = null,
     /** 学期总周数，传给课程编辑弹窗生成周次格子 */
     totalWeeks: Int = 20,
+    /** 形变控制器创建后回传宿主：用于把多个并行形变的背景进度合成一份（缩放取更高、模糊取更高）。 */
+    onMorph: (MorphTransition) -> Unit = {},
+    /** 并行形变时源卡在共享背景里的显示缩放（1 为原始页面坐标），让起点/落点对齐背景里的源卡。 */
+    cardSourceScale: () -> Float = { 1f },
+    /** 本次形变对应的课程源卡 id，动画期间隐藏。 */
+    morphSourceIds: Set<Any> = emptySet(),
+    /** 退出途中被源卡点击反向续开；宿主借此撤回退出态。 */
+    onReopen: () -> Unit = {},
 ) {
     // 弹窗默认跟随自身玻璃层；内嵌时由外层指定全屏层
     val dialogGlass: GlassBackdrop? = dialogBackdrop ?: liquidGlassBackdrop
@@ -209,6 +210,9 @@ fun CourseEditScreen(
 
     val hapticFeedback = LocalHapticFeedback.current
 
+    // 退出意图：收起开始置 true（隐藏原生栏、挡住重复关闭）；收起途中被点回续开时由 morph 回调撤回。
+    var exiting by remember { mutableStateOf(false) }
+
     val morph = rememberMorphTransition(
         cardLeft = cardLeft,
         cardTop = cardTop,
@@ -220,26 +224,44 @@ fun CourseEditScreen(
         startCornerRadiusDp = 16f,
         onBackStart = onBackStart,
         onBack = onBack,
+        onReopen = {
+            exiting = false
+            onReopen()
+        },
         embedded = embedded,
-        autoStart = morphStarted,
+        autoStart = morphStartSignal != null || morphStarted,
+        autoStartSignal = morphStartSignal,
         predictiveBackEnabled = { PredictiveBackSettings.enabled },
+        sourceScale = cardSourceScale,
+        sourceIds = morphSourceIds,
     )
+
+    // 把控制器交给宿主做并行背景合成；控制器每帧新建包装实例，但内部 state 稳定
+    SideEffect { onMorph(morph) }
+
+    // 背景模糊/缩放由 morph 统一驱动，这里只做转接。
+    if (backgroundScale != null && backgroundBlur != null) {
+        LaunchedEffect(morph) {
+            snapshotFlow { morph.backgroundScale.value to morph.backgroundBlur.value }
+                .collect { [scale, blur] ->
+                    backgroundScale.snapTo(scale)
+                    backgroundBlur.snapTo(blur * 12f)
+                }
+        }
+    }
 
     // ---- UI State ----
     val isDark = isAppDarkTheme()
-    var listScrollY by remember { mutableIntStateOf(0) }
     val scrollBehavior = rememberSharedScrollBehavior()
 
-    var deletingGroupId by remember { mutableStateOf<String?>(null) }
+    var deletingCourseId by remember { mutableStateOf<String?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var pendingDeleteGroup by remember { mutableStateOf<CourseGroup?>(null) }
-    var pendingDeleteCourseIds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var pendingDeleteCourse by remember { mutableStateOf<Course?>(null) }
 
     var showAddCourseSheet by remember { mutableStateOf(false) }
     var showEditCourseSheet by remember { mutableStateOf(false) }
     val nativeChrome = if (embedded) null else LocalNativeDocumentChrome.current
     val nativeBarInset = (nativeChrome?.barInset ?: 0.0).dp
-    var exiting by remember { mutableStateOf(false) }
 
     fun closeEditor() {
         if (exiting) return
@@ -248,29 +270,29 @@ fun CourseEditScreen(
     }
 
     if (!embedded) {
-        NativeDocumentEditorEffect(
-            if (exiting) null else NativeDocumentEditorChrome(
-                title = courseName,
-                cancel = NativeDocumentAction("chevron.backward", CommonStr.back(), enabled = !showAddCourseSheet && !showEditCourseSheet) { closeEditor() },
-                save = NativeDocumentAction("plus", CourseEditStr.addCourse(), enabled = !showAddCourseSheet && !showEditCourseSheet) {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                    showAddCourseSheet = true
-                },
-            )
+        // 原生栏单独成组读 exiting：收起/续开切换只重组这一小块，不重走整张编辑页（列表/颜色/弹窗）
+        CourseEditNativeChrome(
+            exiting = { exiting },
+            title = courseName,
+            actionEnabled = !showAddCourseSheet && !showEditCourseSheet,
+            onCancel = { closeEditor() },
+            onSave = {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
+                showAddCourseSheet = true
+            },
         )
     }
-    var editingGroup by remember { mutableStateOf<CourseGroup?>(null) }
+    var editingCourse by remember { mutableStateOf<Course?>(null) }
     // 待添加课程（弹窗关闭后再添加，触发淡入动画）
     var pendingAddCourse by remember { mutableStateOf<Course?>(null) }
 
     // 动画结束后执行删除
-    LaunchedEffect(deletingGroupId) {
-        val courseIds = pendingDeleteCourseIds
-        if (deletingGroupId != null && courseIds.isNotEmpty()) {
+    LaunchedEffect(deletingCourseId) {
+        val courseId = deletingCourseId
+        if (courseId != null) {
             delay(300.milliseconds)
-            courseIds.forEach { onDeleteCourse(it) }
-            pendingDeleteCourseIds = emptyList()
-            deletingGroupId = null
+            onDeleteCourse(courseId)
+            deletingCourseId = null
         }
     }
 
@@ -309,44 +331,14 @@ fun CourseEditScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawBehind {
-                val alpha = morph.state.value.bgAlpha
-                drawRect(
-                    if (isDark) ComposeColor(0xFF2C2C2C).copy(alpha = alpha)
-                    else ComposeColor.Black.copy(alpha = alpha)
-                )
-            }
-            // 只挡下层穿透、不 consume，避免内部列表/控件滑不动
-            .blockTouchPassThrough()
+    MorphOverlayPage(
+        morph = morph,
+        modifier = Modifier.fillMaxSize(),
+        snapshot = cardSnapshot,
+        sourceShape = ContinuousRoundedRectangle(16.dp),
+        // 快照里垫的是页面底色（surface）：源底色与它一致，圆角边才不会合成出一圈色差
+        backgroundColor = cardColor.copy(alpha = cardAlpha).compositeOver(NexioTheme.colorScheme.surface),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val s = morph.state.value
-                    clip = false
-                    transformOrigin = TransformOrigin(s.anchorX, 0.5f)
-                    scaleX = s.scale
-                    scaleY = s.scale
-                    translationX = s.translationX
-                    translationY = s.translationY
-                }
-                .morphClip(morph)
-                .morphSnapshotBackground(
-                    morph, cardSnapshot, cardColor.copy(alpha = cardAlpha).compositeOver(NexioTheme.colorScheme.surface),
-                    sourceShape = ContinuousRoundedRectangle(16.dp),
-                    // 快照里垫的是页面底色（surface）：源底色与它一致，圆角边才不会合成出一圈色差
-                    sourceBackground = NexioTheme.colorScheme.surface,
-                )
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = morph.state.value.contentAlpha }
-            ) {
                 Scaffold(
                     modifier = Modifier.consumeWindowInsets(PaddingValues(top = nativeBarInset)),
                     topBar = {
@@ -403,9 +395,9 @@ fun CourseEditScreen(
                     // 课程数据/颜色/删除态进指纹，改动补录一帧。
                     val gridState = rememberLazyStaggeredGridState()
                     val recordKey = remember(
-                        courses, sectionTimes, selectedColor, deletingGroupId, isDark,
+                        courses, sectionTimes, selectedColor, deletingCourseId, isDark,
                     ) {
-                        listOf(courses, sectionTimes, selectedColor, deletingGroupId, isDark)
+                        listOf(courses, sectionTimes, selectedColor, deletingCourseId, isDark)
                     }
                     val mustRecord: () -> Boolean = remember(gridState, scrollBehavior) {
                         var lastIndex = -1
@@ -425,7 +417,7 @@ fun CourseEditScreen(
                             lastContentOffset = contentOffset
                             // 收拢动画在 AnimatedVisibility 内部，读不到进度值，只能在删除窗口内持续补录；
                             // isScrollInProgress 兜住越界回弹这类不改位移值的滚动帧。
-                            moved || gridState.isScrollInProgress || deletingGroupId != null
+                            moved || gridState.isScrollInProgress || deletingCourseId != null
                         }
                     }
                     Box(
@@ -445,52 +437,30 @@ fun CourseEditScreen(
                             )
                     ) {
                         Card(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(NexioTheme.colorScheme.surface),
+                            modifier = Modifier.fillMaxSize(),
+                            // 整页底色与页面表面一致，外层 morphClip 已按屏幕圆角裁形，这里无需再叠一层 G2 裁切
+                            cornerRadius = 0.dp,
                             insideMargin = PaddingValues(0.dp),
                             colors = CardDefaults.defaultColors(
                                 color = NexioTheme.colorScheme.surface,
                                 contentColor = NexioTheme.colorScheme.onSurface
                             )
                         ) {
-                        // 同一门课的多个时段排序：未排时间的沉底 → 周一→周日 → 实际上课时刻 → 节次 → 周次。
-                        // 不排会沿用 groupBy 插入序（= 数据库添加顺序），视觉上是乱的。
-                        val courseGroups = remember(courses, sectionTimes) {
-                            courses.groupBy { course ->
-                                CourseGroupKey(
+                        val sortedCourses = remember(courses, sectionTimes) {
+                            courses.map { course ->
+                                CourseRecordSortKey(
+                                    course = course,
+                                    scheduled = CourseSorting.hasScheduledTime(course),
                                     dayOfWeek = course.dayOfWeek,
+                                    startMinutes = CourseSorting.startMinutesOf(course, sectionTimes),
                                     startSection = course.startSection,
                                     endSection = course.endSection,
-                                    weekType = course.weekType,
                                     startWeek = course.startWeek,
                                     endWeek = course.endWeek,
-                                    selectedWeeks = course.selectedWeeks,
-                                    isCustomTime = course.isCustomTime,
-                                    customStartTime = course.customStartTime,
-                                    customEndTime = course.customEndTime
                                 )
-                            }.map { [key, groupCourses] ->
-                                CourseGroup(key = key, courses = groupCourses)
-                            }.sortedWith(
-                                compareBy(
-                                    { if (CourseSorting.hasScheduledTime(it.courses.first())) 0 else 1 },
-                                    { it.key.dayOfWeek },
-                                    { CourseSorting.startMinutesOf(it.courses.first(), sectionTimes) },
-                                    { it.key.startSection },
-                                    { it.key.endSection },
-                                    { it.key.startWeek },
-                                    { it.key.endWeek }
-                                )
-                            )
+                            }.sortedBy { it }.map { it.course }
                         }
 
-                            LaunchedEffect(gridState) {
-                                snapshotFlow { gridState.firstVisibleItemScrollOffset }
-                                    .collect { offset ->
-                                        listScrollY = offset
-                                    }
-                            }
                             LazyVerticalStaggeredGrid(
                                 state = gridState,
                                 columns = StaggeredGridCells.Fixed(1),
@@ -515,12 +485,21 @@ fun CourseEditScreen(
                                 item(key = "color_picker", span = StaggeredGridItemSpan.FullLine) {
                                     val allColors = remember { Course.courseColors }
                                     val colorColumns = 6
-                                    val totalItems =
-                                        remember(allColors) { allColors.size + 1 } // +1 for custom color button
-                                    val colorRows = remember(
-                                        totalItems,
-                                        colorColumns
-                                    ) { (totalItems + colorColumns - 1) / colorColumns }
+                                    val colorRows = (allColors.size + 1 + colorColumns - 1) / colorColumns
+                                    val colorScheme = NexioTheme.colorScheme
+                                    val primaryColor = colorScheme.primary
+                                    val swatchAlpha = if (isDark) 0.22f else 0.16f
+                                    val customIdleColor = if (isDark) Color(0xFF363636) else colorScheme.surface
+                                    val customHintColor = colorScheme.onSurfaceVariantSummary
+                                    val ringProgress = remember { Animatable(1f) }
+                                    val lastRingColor = remember { longArrayOf(selectedColor) }
+                                    LaunchedEffect(selectedColor) {
+                                        if (lastRingColor[0] != selectedColor) {
+                                            lastRingColor[0] = selectedColor
+                                            ringProgress.snapTo(0f)
+                                            ringProgress.animateTo(1f, tween(200))
+                                        }
+                                    }
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
                                         insideMargin = PaddingValues(top = 14.dp),
@@ -530,7 +509,7 @@ fun CourseEditScreen(
                                                 text = CourseEditStr.courseColor(),
                                                 fontSize = 17.sp,
                                                 fontWeight = FontWeight.Medium,
-                                                color = NexioTheme.colorScheme.onSurface,
+                                                color = colorScheme.onSurface,
                                                 modifier = Modifier.padding(
                                                     start = 16.dp,
                                                     bottom = 10.dp
@@ -549,112 +528,90 @@ fun CourseEditScreen(
                                                 ) {
                                                     for (col in 0 until colorColumns) {
                                                         val colorIndex = row * colorColumns + col
-                                                        if (colorIndex < allColors.size) {
-                                                            val color = allColors[colorIndex]
-                                                            val isSelected = color == selectedColor
-                                                            val primaryColor =
-                                                                NexioTheme.colorScheme.primary
-                                                            val borderAlpha by animateFloatAsState(
-                                                                targetValue = if (isSelected) 1f else 0f,
-                                                                animationSpec = tween(durationMillis = 200),
-                                                                label = "borderAlpha"
-                                                            )
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .weight(1f)
-                                                                    .aspectRatio(1f)
-                                                                    .pointerInput(Unit) {
-                                                                        detectTapGestures {
-                                                                            selectedColor = color
-                                                                        }
-                                                                    },
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                // 选中态：外圈主题色描边，内部填课程色
+                                                        when {
+                                                            colorIndex < allColors.size -> {
+                                                                val color = allColors[colorIndex]
+                                                                val isSelected = color == selectedColor
                                                                 Box(
                                                                     modifier = Modifier
-                                                                        .fillMaxSize()
-                                                                        .continuousBorder(
-                                                                            width = 2.dp,
-                                                                            color = primaryColor.copy(
-                                                                                alpha = borderAlpha
-                                                                            ),
-                                                                            cornerRadius = 12.dp
-                                                                        )
-                                                                        .padding(4.dp)
-                                                                        .continuousClip(8.dp)
-                                                                        .background(
-                                                                            Color(color).copy(
-                                                                                alpha = if (isDark) 0.22f else 0.16f
-                                                                            )
-                                                                        )
-                                                                )
-                                                            }
-                                                        } else if (colorIndex == allColors.size) {
-                                                            val isCustomColor =
-                                                                selectedColor !in allColors
-                                                            val hintColor =
-                                                                NexioTheme.colorScheme.onSurfaceVariantSummary
-                                                            val primaryColor =
-                                                                NexioTheme.colorScheme.primary
-                                                            val customBorderAlpha by animateFloatAsState(
-                                                                targetValue = if (isCustomColor) 1f else 0f,
-                                                                animationSpec = tween(durationMillis = 200),
-                                                                label = "customBorderAlpha"
-                                                            )
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .weight(1f)
-                                                                    .aspectRatio(1f)
-                                                                    .pointerInput(Unit) {
-                                                                        detectTapGestures {
-                                                                            customColor = Color(
-                                                                                selectedColor
-                                                                            )
-                                                                            showColorDialog = true
-                                                                        }
-                                                                    },
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                // 选中态：外圈主题色描边
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .fillMaxSize()
-                                                                        .continuousBorder(
-                                                                            width = 2.dp,
-                                                                            color = primaryColor.copy(
-                                                                                alpha = customBorderAlpha
-                                                                            ),
-                                                                            cornerRadius = 12.dp
-                                                                        )
-                                                                        .padding(4.dp)
-                                                                        .continuousClip(8.dp)
-                                                                        .background(
-                                                                            if (isCustomColor) Color(
-                                                                                selectedColor
-                                                                            ).copy(
-                                                                                alpha = if (isDark) 0.22f else 0.16f
-                                                                            )
-                                                                            else if (isDark) Color(
-                                                                                0xFF363636
-                                                                            ) else NexioTheme.colorScheme.surface
-                                                                        ),
+                                                                        .weight(1f)
+                                                                        .aspectRatio(1f)
+                                                                        .pointerInput(Unit) {
+                                                                            detectTapGestures {
+                                                                                selectedColor = color
+                                                                            }
+                                                                        },
                                                                     contentAlignment = Alignment.Center
                                                                 ) {
-                                                                    if (!isCustomColor) {
-                                                                        Icon(
-                                                                            imageVector = NexioIcons.Add,
-                                                                            contentDescription = CourseEditStr.customColorLabel(),
-                                                                            modifier = Modifier.size(
-                                                                                18.dp
+                                                                    // 选中态：外圈主题色描边，内部填课程色。
+                                                                    // 未选中的格子线宽为 0，绘制期直接跳过路径构建。
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .fillMaxSize()
+                                                                            .continuousBorder(
+                                                                                width = { if (isSelected) 2.dp else 0.dp },
+                                                                                color = { primaryColor.copy(alpha = ringProgress.value) },
+                                                                                cornerRadius = 12.dp
+                                                                            )
+                                                                            .padding(4.dp)
+                                                                            .continuousClip(8.dp)
+                                                                            .background(
+                                                                                Color(color).copy(alpha = swatchAlpha)
+                                                                            )
+                                                                    )
+                                                                }
+                                                            }
+                                                            colorIndex == allColors.size -> {
+                                                                val isCustomColor = selectedColor !in allColors
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .weight(1f)
+                                                                        .aspectRatio(1f)
+                                                                        .pointerInput(Unit) {
+                                                                            detectTapGestures {
+                                                                                customColor = Color(
+                                                                                    selectedColor
+                                                                                )
+                                                                                showColorDialog = true
+                                                                            }
+                                                                        },
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    // 选中态：外圈主题色描边
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .fillMaxSize()
+                                                                            .continuousBorder(
+                                                                                width = { if (isCustomColor) 2.dp else 0.dp },
+                                                                                color = { primaryColor.copy(alpha = ringProgress.value) },
+                                                                                cornerRadius = 12.dp
+                                                                            )
+                                                                            .padding(4.dp)
+                                                                            .continuousClip(8.dp)
+                                                                            .background(
+                                                                                if (isCustomColor) Color(
+                                                                                    selectedColor
+                                                                                ).copy(alpha = swatchAlpha)
+                                                                                else customIdleColor
                                                                             ),
-                                                                            tint = hintColor
-                                                                        )
+                                                                        contentAlignment = Alignment.Center
+                                                                    ) {
+                                                                        if (!isCustomColor) {
+                                                                            Icon(
+                                                                                imageVector = NexioIcons.Add,
+                                                                                contentDescription = CourseEditStr.customColorLabel(),
+                                                                                modifier = Modifier.size(
+                                                                                    18.dp
+                                                                                ),
+                                                                                tint = customHintColor
+                                                                            )
+                                                                        }
                                                                     }
                                                                 }
                                                             }
-                                                        } else {
-                                                            Spacer(modifier = Modifier.weight(1f))
+                                                            else -> {
+                                                                Spacer(modifier = Modifier.weight(1f))
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -664,31 +621,23 @@ fun CourseEditScreen(
                                 }
 
                                 items(
-                                    items = courseGroups,
-                                    key = { it.key.uniqueKey() },
-                                    contentType = { "CourseGroupCard" }
-                                ) { group ->
-                                    val groupKey = group.key.uniqueKey()
-                                    val isDeleting = deletingGroupId == groupKey
+                                    items = sortedCourses,
+                                    key = { it.id },
+                                    contentType = { "CourseRecordCard" }
+                                ) { course ->
+                                    val isDeleting = deletingCourseId == course.id
 
-                                    // 入场由 CardReveal 负责，这里只管删除时的收拢（同一条 spring）
                                     AnimatedVisibility(
                                         visible = !isDeleting,
                                         enter = EnterTransition.None,
                                         exit = shrinkVertically(CardExpandDefaults.HeightSpring) +
                                             fadeOut(tween(CardExpandDefaults.FadeMillis)),
                                     ) {
-                                        // 入场统一走 CardRevealSpec；收拢退场仍由外面的 AnimatedVisibility 负责
-                                        val cardReveal = rememberCardRevealState()
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .cardRevealLayer(cardReveal)
-                                        ) {
-                                            CourseGroupCard(
-                                                group = group,
-                                                onEdit = { g ->
-                                                    editingGroup = g
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            CourseRecordCard(
+                                                course = course,
+                                                onEdit = {
+                                                    editingCourse = it
                                                     showEditCourseSheet = true
                                                 }
                                             )
@@ -701,7 +650,7 @@ fun CourseEditScreen(
                                                     hapticFeedback.performHapticFeedback(
                                                         HapticFeedbackType.Confirm
                                                     )
-                                                    pendingDeleteGroup = group
+                                                    pendingDeleteCourse = course
                                                     showDeleteDialog = true
                                                 },
                                                 colors = if (isDark) ButtonDefaults.buttonColors(
@@ -783,7 +732,7 @@ fun CourseEditScreen(
                     OverlayDialog(
                         title = CourseEditStr.deleteCourse(),
                         summary = CourseEditStr.deleteCourseConfirm(
-                            pendingDeleteGroup?.courses?.firstOrNull()?.name ?: ""
+                            pendingDeleteCourse?.name ?: ""
                         ),
                         show = showDeleteDialog,
                         liquidGlassBackdrop = dialogGlass,
@@ -808,9 +757,8 @@ fun CourseEditScreen(
                                 onClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
                                     showDeleteDialog = false
-                                    pendingDeleteGroup?.let { group ->
-                                        pendingDeleteCourseIds = group.courses.map { it.id }
-                                        deletingGroupId = group.key.uniqueKey()
+                                    pendingDeleteCourse?.let { course ->
+                                        deletingCourseId = course.id
                                     }
                                 },
                                 textColor = Color(0xFFF44336),
@@ -836,15 +784,15 @@ fun CourseEditScreen(
 
                     AddEditCourseBottomSheet(
                         show = showEditCourseSheet,
-                        courses = editingGroup?.courses ?: emptyList(),
+                        courses = listOfNotNull(editingCourse),
                         liquidGlassBackdrop = dialogGlass,
-                        editCourse = editingGroup?.courses?.first(),
+                        editCourse = editingCourse,
                         onDismissRequest = {
                             showEditCourseSheet = false
-                            editingGroup = null
+                            editingCourse = null
                         },
                         onConfirm = { updatedCourse ->
-                            editingGroup?.courses?.forEach { old ->
+                            editingCourse?.let { old ->
                                 onCourseUpdated(
                                     old.copy(
                                         classroom = updatedCourse.classroom,
@@ -873,7 +821,7 @@ fun CourseEditScreen(
                                 )
                             }
                             showEditCourseSheet = false
-                            editingGroup = null
+                            editingCourse = null
                         },
                         getConflictHints = { dow, ss, es, weeks, excludeIds, startTime, endTime ->
                             getConflictHints(dow, ss, es, weeks, excludeIds, startTime, endTime)
@@ -882,40 +830,41 @@ fun CourseEditScreen(
                         totalWeeks = totalWeeks,
                     )
                 }
-            }
-        }
     }
 }
 
-// ===================== Course Group Card =====================
+// ===================== Course Record Card =====================
+
+/** 周几文案按需取：只查当前这一天，不再为每张卡构建并求值整张 7 项表。 */
+@Composable
+private fun weekdayLabel(dayOfWeek: Int): String = when (dayOfWeek) {
+    1 -> CommonStr.weekdayMon()
+    2 -> CommonStr.weekdayTue()
+    3 -> CommonStr.weekdayWed()
+    4 -> CommonStr.weekdayThu()
+    5 -> CommonStr.weekdayFri()
+    6 -> CommonStr.weekdaySat()
+    7 -> CommonStr.weekdaySun()
+    else -> ""
+}
 
 @Composable
-private fun CourseGroupCard(
-    group: CourseGroup,
-    onEdit: (CourseGroup) -> Unit
+private fun CourseRecordCard(
+    course: Course,
+    onEdit: (Course) -> Unit
 ) {
-    val course = group.courses.first()
-    val dayLabels = listOf(
-        "",
-        CommonStr.weekdayMon(),
-        CommonStr.weekdayTue(),
-        CommonStr.weekdayWed(),
-        CommonStr.weekdayThu(),
-        CommonStr.weekdayFri(),
-        CommonStr.weekdaySat(),
-        CommonStr.weekdaySun(),
-    )
+    val dayLabel = if (course.dayOfWeek in 1..7) weekdayLabel(course.dayOfWeek) else ""
     val weekText = course.weekTextLocalized().ifEmpty { CommonStr.notSet() }
     val sectionText = course.timeDisplayTextLocalized().ifEmpty { CommonStr.notSet() }
     // 这里只认「所有周」那条备注：编辑表单里改的也是它
     val noteText = course.note
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // 分组标题用「周几 + 时间」而非周次：列表按时段排序，
+        // 卡片标题用「周几 + 时间」而非周次：列表按时段排序，
         // 周次作标题会连续重名、看不出是哪天的课
         SmallTitle(
             text = if (course.dayOfWeek in 1..7) {
-                "${dayLabels[course.dayOfWeek]} $sectionText"
+                "$dayLabel $sectionText"
             } else {
                 CourseEditStr.notSetTime()
             }
@@ -923,7 +872,7 @@ private fun CourseGroupCard(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            onClick = { onEdit(group) }
+            onClick = { onEdit(course) }
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -936,19 +885,16 @@ private fun CourseGroupCard(
                         text = CourseEditStr.location(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NexioTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        color = NexioTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = course.classroom.ifBlank { CommonStr.notSet() },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(0.8f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        textAlign = TextAlign.End
                     )
                 }
 
@@ -968,19 +914,16 @@ private fun CourseGroupCard(
                         text = CourseEditStr.teacher(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NexioTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        color = NexioTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = course.teacher.ifBlank { CommonStr.notSet() },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(0.8f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        textAlign = TextAlign.End
                     )
                 }
 
@@ -997,13 +940,12 @@ private fun CourseGroupCard(
                             text = NoteStr.noteLabel(),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
-                            color = NexioTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            color = NexioTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.weight(1f))
                         Text(
                             text = noteText,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(0.8f),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
                             color = NexioTheme.colorScheme.primary,
@@ -1026,19 +968,16 @@ private fun CourseGroupCard(
                         text = CourseEditStr.classTime(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NexioTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        color = NexioTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.weight(1f))
                     Text(
-                        text = if (course.dayOfWeek > 0) "${dayLabels[course.dayOfWeek]} $sectionText" else sectionText,
-                        modifier = Modifier.weight(1f),
+                        text = if (course.dayOfWeek > 0) "$dayLabel $sectionText" else sectionText,
+                        modifier = Modifier.fillMaxWidth(0.8f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        textAlign = TextAlign.End
                     )
                 }
 
@@ -1053,35 +992,50 @@ private fun CourseGroupCard(
                         text = CourseEditStr.classWeeks(),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
-                        color = NexioTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        color = NexioTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = weekText,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(0.8f),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Medium,
                         color = NexioTheme.colorScheme.onSurfaceVariantActions,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        textAlign = TextAlign.End
                     )
                 }
             }
         }
-
-        if (group.courses.size > 1) {
-            Text(
-                text = CourseEditStr.coursesShareConfig(group.courses.size),
-                fontSize = 12.sp,
-                color = NexioTheme.colorScheme.onSurface.copy(alpha = 0.5f),
-                modifier = Modifier.padding(start = 32.dp, top = 4.dp)
-            )
-        }
     }
 }
 
-// ===================== Course Group Card + Delete (Tablet) =====================
+// ===================== Course Record Card + Delete (Tablet) =====================
 
 
+
+
+/** 编辑页原生栏：把对 [exiting] 状态的读取隔离在此处，避免每次收起/续开都重组整张编辑页。 */
+@Composable
+private fun CourseEditNativeChrome(
+    exiting: () -> Boolean,
+    title: String,
+    actionEnabled: Boolean,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+) {
+    NativeDocumentEditorEffect(
+        if (exiting()) {
+            null
+        } else {
+            NativeDocumentEditorChrome(
+                title = title,
+                cancel = NativeDocumentAction("chevron.backward", CommonStr.back(), enabled = actionEnabled) {
+                    onCancel()
+                },
+                save = NativeDocumentAction("plus", CourseEditStr.addCourse(), enabled = actionEnabled) {
+                    onSave()
+                },
+            )
+        }
+    )
+}

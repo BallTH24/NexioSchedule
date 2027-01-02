@@ -171,7 +171,6 @@ class NativeDocumentHostTest {
             AppRoute.Feedback to "应用内反馈",
             AppRoute.FeedbackHistory to "我的反馈",
             AppRoute.FeedbackRoadmap to "开发进度",
-            AppRoute.AppreciateAuthor to "捐赠支持",
             AppRoute.PreferenceSettings to "应用个性化",
             AppRoute.UpdateSettings to "更新",
             AppRoute.AiImport to "AI 文本导入",

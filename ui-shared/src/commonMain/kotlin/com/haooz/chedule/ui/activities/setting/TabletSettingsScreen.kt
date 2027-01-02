@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -30,7 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.shader.isRuntimeShaderSupported
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +49,7 @@ import com.haooz.chedule.ui.activities.ScheduleDataManageMode
 import com.haooz.chedule.ui.components.LocalPageStartPadding
 import com.haooz.chedule.ui.components.TabletNavIconRailWidth
 import com.haooz.chedule.ui.components.TabletNavSideInset
+import com.haooz.chedule.ui.components.TabletNavSideState
 import com.haooz.chedule.ui.components.tabletNavChromeTitleSlot
 import com.haooz.chedule.ui.components.tabletNavExpandedWidthDp
 import com.haooz.chedule.ui.components.text.material.Text
@@ -55,8 +60,8 @@ import com.haooz.chedule.ui.navigation.AiEduPreviewRoute
 import com.haooz.chedule.ui.navigation.AiFeaturesRoute
 import com.haooz.chedule.ui.navigation.AiImportRoute
 import com.haooz.chedule.ui.navigation.AppRoute
+import com.haooz.chedule.ui.navigation.CalDavImportRoute
 import com.haooz.chedule.ui.navigation.AppRouter
-import com.haooz.chedule.ui.navigation.AppreciateAuthorRoute
 import com.haooz.chedule.ui.navigation.BackupAndMigrationRoute
 import com.haooz.chedule.ui.navigation.BackupCenterRoute
 import com.haooz.chedule.ui.navigation.ChangelogRoute
@@ -133,7 +138,6 @@ private fun DefaultTabletSettingsPaneRouteContent(router: AppRouter, route: AppR
         AppRoute.Changelog -> ChangelogRoute(router)
         AppRoute.License -> LicenseRoute(router)
         AppRoute.PrivacyPolicy -> PrivacyPolicyRoute(router)
-        AppRoute.AppreciateAuthor -> AppreciateAuthorRoute(router)
         AppRoute.Communication -> CommunicationRoute(router)
         AppRoute.Feedback -> FeedbackRoute(router)
         AppRoute.FeedbackHistory -> FeedbackHistoryRoute(router)
@@ -148,6 +152,7 @@ private fun DefaultTabletSettingsPaneRouteContent(router: AppRouter, route: AppR
         AppRoute.WebDavSettings -> WebDavSettingsRoute(router)
         AppRoute.AiImport -> AiImportRoute(router)
         AppRoute.EducationalImport -> EducationalImportRoute(router)
+        AppRoute.CalDavImport -> CalDavImportRoute(router)
         AppRoute.ImportExport -> BackupAndMigrationRoute(
             router = router,
             mode = ScheduleDataManageMode.Import,
@@ -165,6 +170,7 @@ private fun DefaultTabletSettingsPaneRouteContent(router: AppRouter, route: AppR
         AppRoute.Settings,
         AppRoute.Weather,
         AppRoute.WebImport,
+        AppRoute.CampusCookieCapture,
         AppRoute.AiEduImport,
         -> Box(Modifier.fillMaxSize())
     }
@@ -173,6 +179,7 @@ private fun DefaultTabletSettingsPaneRouteContent(router: AppRouter, route: AppR
 /** 左栏固定标题；右栏标题由页面自带，避免重影。 */
 @Composable
 fun TabletSettingsChromeOverlay() {
+    if (TabletNavSideState.topBarMode) return
     val statusBar = mainWindowTopInset()
     val collapsedH = CollapsibleTopAppBarDefaults.CollapsedHeight
     val titleColor = NexioTheme.colorScheme.onSurface
@@ -223,23 +230,42 @@ fun TabletSettingsChromeOverlay() {
 private fun mainWindowTopInset(): Dp =
     WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
 
-private val TabletPaneBlurHeight: Dp
-    @Composable get() = 80.dp + mainWindowTopInset()
-
-/** 左栏顶部糊层，采样本栏 backdrop。 */
+/** 左栏顶部糊层，采样本栏 backdrop；含搜索框时高度必须覆盖搜索框，API 31 以下加渐变遮罩避免文字穿透状态栏。 */
 @Composable
 private fun TabletPaneTopChrome(
     backdrop: GlassBackdrop?,
+    hasSearch: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val maskHeight = TabletPaneBlurHeight
-    Box(modifier = modifier.fillMaxWidth().height(maskHeight)) {
+    val surfaceColor = NexioTheme.colorScheme.surface
+    val shaderOk = remember { isRuntimeShaderSupported() }
+    val maskHeight = mainWindowTopInset() +
+        CollapsibleTopAppBarDefaults.CollapsedHeight +
+        (if (hasSearch) SettingsSearchBarBlockHeight + 16.dp else 28.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(maskHeight)
+            .then(
+                if (!shaderOk) {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            0f to surfaceColor,
+                            0.72f to surfaceColor.copy(alpha = 0.94f),
+                            0.90f to surfaceColor.copy(alpha = 0.65f),
+                            1f to Color.Transparent,
+                        )
+                    )
+                } else Modifier
+            )
+    ) {
         if (backdrop != null) {
             ProgressiveBlurTopBar(
                 backdrop = backdrop,
                 modifier = Modifier.fillMaxSize(),
                 height = maskHeight,
-                blurAlpha = 1f,
+                blurAlpha = if (shaderOk) 1f else 0f,
+                useFakeProgressiveBlur = !shaderOk,
                 content = {},
             )
         }
@@ -397,7 +423,9 @@ fun TabletSettingsScreen(
     }
 
     val paneSurface = NexioTheme.colorScheme.surface
-    val chromeTop = mainWindowTopInset() +
+    val isTopBarCapsule = TabletNavSideState.topBarMode
+    val topBarInset = mainWindowTopInset()
+    val chromeTop = (if (isTopBarCapsule) 0.dp else topBarInset) +
         CollapsibleTopAppBarDefaults.CollapsedHeight + 12.dp
     // 浮层采样层：页级 backdrop 只录一栏，浮层压在两栏上会一半采样到空层
     val overlayDialogBackdrop = rememberLayerBackdrop {
@@ -405,8 +433,8 @@ fun TabletSettingsScreen(
         drawContent()
     }
 
-    // 底色铺满，内容避让侧栏
-    Box(Modifier.fillMaxSize()) {
+    // 底色铺满，内容避让侧栏；收成顶部胶囊时让出胶囊高度避免压住右栏标题与卡片
+    Box(Modifier.fillMaxSize().background(paneSurface)) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -414,6 +442,13 @@ fun TabletSettingsScreen(
             .then(
                 if (AppMaterialSettings.isNoneTier()) Modifier
                 else Modifier.layerBackdrop(overlayDialogBackdrop, alwaysRecord = true)
+            )
+            .then(
+                if (isTopBarCapsule) {
+                    Modifier
+                        .padding(top = topBarInset + CollapsibleTopAppBarDefaults.CollapsedHeight)
+                        .consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                } else Modifier
             )
             .then(LocalPageStartPadding.current)
     ) {
@@ -469,6 +504,7 @@ fun TabletSettingsScreen(
                             selectedRoute = paneRouter.routes.firstOrNull(),
                             searchState = leftSearchState,
                             showSearch = searchVisible,
+                            horizontalPaddingOverride = 16.dp,
                             listTopPaddingOverride = chromeTop +
                                     (if (searchVisible) SettingsSearchBarBlockHeight else 0.dp),
                         )
@@ -476,6 +512,7 @@ fun TabletSettingsScreen(
                 }
                 TabletPaneTopChrome(
                     backdrop = leftPaneBackdrop,
+                    hasSearch = searchVisible,
                     modifier = Modifier.align(Alignment.TopStart),
                 )
                 // 搜索框画在糊层之上
@@ -484,7 +521,7 @@ fun TabletSettingsScreen(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .offset(
-                                y = mainWindowTopInset() +
+                                y = (if (isTopBarCapsule) 0.dp else topBarInset) +
                                     CollapsibleTopAppBarDefaults.CollapsedHeight
                             )
                             .fillMaxWidth()
@@ -492,6 +529,7 @@ fun TabletSettingsScreen(
                         SettingsSearchHeader(
                             state = leftSearchState,
                             backdrop = leftPaneBackdrop,
+                            deferBackToStack = paneDepth > 1,
                         )
                     }
                 }
@@ -515,6 +553,17 @@ fun TabletSettingsScreen(
                     TabletPaneNavHost(paneRouter) { route -> paneContent(paneRouter, route) }
                 }
             }
+        }
+
+        // 左侧栏与设置列的分界线（非顶部胶囊模式下显示，对称区分三栏）
+        if (!isTopBarCapsule) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(dividerColor)
+            )
         }
 
         // 分界线画在 Row 之上，画在栏内会被糊层糊掉

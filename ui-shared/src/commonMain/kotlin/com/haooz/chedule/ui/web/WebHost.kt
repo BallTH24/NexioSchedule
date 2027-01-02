@@ -44,6 +44,7 @@ class WebHostConfig(
      * 只给 AI 教务导入开：它需要看页面自己打了哪些接口；
      */
     val netRecorderEnabled: Boolean = false,
+    val singleWindowSignIn: Boolean = false,
 )
 
 /**
@@ -106,6 +107,8 @@ interface WebHost {
      */
     fun currentHostOrNull(): String?
 
+    fun currentPageUrl(): String? = null
+
     /** 在页面里执行 JS（导入脚本靠它注入） */
     fun evaluateJavascript(js: String)
 
@@ -121,6 +124,15 @@ interface WebHost {
 
     /** 告知导入桥「往哪个课表导」（对应 `window.currentTableId`） */
     fun setImportTableId(tableId: String)
+
+    /**
+     * 获取 Cookie 请求头串（`name=value; name2=value2`），用于调试/登录态抓取。
+     * @param url 目标地址（按其域名取 Cookie）；null 时取当前页面地址
+     * @param onResult 取不到返回 null；回调在主线程
+     */
+    fun currentCookies(url: String?, onResult: (String?) -> Unit) {
+        onResult(null)
+    }
 }
 
 /**

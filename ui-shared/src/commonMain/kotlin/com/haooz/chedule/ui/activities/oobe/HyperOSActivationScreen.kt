@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.haooz.nexioui.motion.morphSourceExclusion
 import com.haooz.chedule.i18n.AppLanguage
 import com.haooz.chedule.i18n.CommonStr
 import com.haooz.chedule.i18n.L10n
@@ -207,14 +208,13 @@ private val QuartOutEasing = Easing { t ->
 /** 语言页列表项：显示名 + 应用语言偏好。ROM 原版有二十多种，这里只列应用实际支持的四项。 */
 private data class HyperOSLanguage(val label: L10n, val pref: LanguagePref)
 
-/** 语言列表（优先展示泰语和英语，其余语种排在后面）。 */
+/** 语言列表（应用支持的语种，顺序与 ROM 一级列表一致）。 */
 private val Languages = listOf(
-    HyperOSLanguage(CommonStr.english, LanguagePref.EN),
-    HyperOSLanguage(CommonStr.thai, LanguagePref.TH),
     HyperOSLanguage(CommonStr.simplifiedChinese, LanguagePref.ZH),
     HyperOSLanguage(CommonStr.traditionalChineseTw, LanguagePref.ZH_TW),
     HyperOSLanguage(CommonStr.traditionalChineseHk, LanguagePref.ZH_HK),
     HyperOSLanguage(CommonStr.japanese, LanguagePref.JA),
+    HyperOSLanguage(CommonStr.english, LanguagePref.EN),
 )
 
 /** 玻璃降级底色与形变起点共用，语言卡片沿用 Provision 浅色材质。 */
@@ -235,6 +235,9 @@ data class LanguageCardSource(
     val cornerRadius: androidx.compose.ui.unit.Dp,
     val snapshot: TransitionLayerSnapshot?,
 )
+
+/** 选中的语言卡作为形变源时的排除 id：宿主拍语言页背景快照时整笔跳过这一行。 */
+internal const val OOBE_LANGUAGE_CARD_SOURCE_ID = "oobe-language-card"
 
 /**
  * 欢迎页 + 语言页（HyperOS 激活流）：圆形玻璃按钮形变长大成语言首项卡片，返回时原路收回。
@@ -694,7 +697,12 @@ fun HyperOSActivationScreen(
                                 val rowTop = (listTop + CardHeight + (CardHeight + CardGap) * (index - 1)).toPx()
                                 val entryTop = (screenH - 168.8.dp).toPx()
                                 translationY = (entryTop - rowTop) * (1f - moveT)
-                            },
+                            }
+                            // 选中卡是语言页 → 设置页形变的源：录背景快照期间整行跳过
+                            .then(
+                                if (isSelected) morphSourceExclusion(OOBE_LANGUAGE_CARD_SOURCE_ID)
+                                else Modifier
+                            ),
                     )
                 }
             }

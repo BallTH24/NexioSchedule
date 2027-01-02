@@ -1,11 +1,8 @@
 package com.haooz.chedule.ui.activities.main
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -62,11 +59,11 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -88,8 +85,6 @@ import com.haooz.chedule.data.repo.CourseRepository
 import com.haooz.chedule.i18n.ChromeStr
 import com.haooz.chedule.i18n.CommonStr
 import com.haooz.chedule.i18n.SchedStr
-import com.haooz.chedule.ui.screens.CourseExpandRequest
-import com.haooz.chedule.ui.screens.ExpandAxisMode
 import com.haooz.chedule.ui.activities.classschedule.AppMinuteClock
 import com.haooz.chedule.ui.activities.classschedule.LandRippleSpec
 import com.haooz.chedule.ui.activities.classschedule.LocalAppMinuteClock
@@ -102,26 +97,29 @@ import com.haooz.chedule.ui.activities.classschedule.nowMinuteOfDay
 import com.haooz.chedule.ui.activities.today.TodayCardCornerRadius
 import com.haooz.chedule.ui.activities.today.TodayPageChrome
 import com.haooz.chedule.ui.activities.today.TodayScreen
-import com.haooz.chedule.ui.components.HorizontalPageSwitch
-import com.haooz.chedule.ui.components.PageSwitchState
-import com.haooz.chedule.ui.components.SoftGlassSurface
-import com.haooz.chedule.ui.components.WALLPAPER_BRIGHTNESS_SETTLE_MS
 import com.haooz.chedule.ui.components.BackToNowFloatingButton
+import com.haooz.chedule.ui.components.HorizontalPageSwitch
 import com.haooz.chedule.ui.components.LiquidNavigationRail
 import com.haooz.chedule.ui.components.LocalChromeStartInset
 import com.haooz.chedule.ui.components.LocalPageStartPadding
+import com.haooz.chedule.ui.activities.today.LocalMainContentCovered
+import com.haooz.chedule.ui.components.PageSwitchState
 import com.haooz.chedule.ui.components.PublishNativeBottomBar
 import com.haooz.chedule.ui.components.ScheduleBottomBar
-import com.haooz.chedule.ui.components.scheduleBottomBarHeight
 import com.haooz.chedule.ui.components.ShareImportDialog
+import com.haooz.chedule.ui.components.SoftGlassSurface
 import com.haooz.chedule.ui.components.TabletNavSamplingTracker
 import com.haooz.chedule.ui.components.TabletNavSideState
 import com.haooz.chedule.ui.components.UpdateDialog
+import com.haooz.chedule.ui.components.WALLPAPER_BRIGHTNESS_SETTLE_MS
+import com.haooz.chedule.ui.components.scheduleBottomBarHeight
 import com.haooz.chedule.ui.components.tabletNavExpandSampleTrack
 import com.haooz.chedule.ui.components.tabletNavRailStartPadding
 import com.haooz.chedule.ui.navigation.AppRoute
 import com.haooz.chedule.ui.navigation.LocalAppRouter
 import com.haooz.chedule.ui.navigation.LocalMainLayerRedrawSignal
+import com.haooz.chedule.ui.screens.CourseExpandRequest
+import com.haooz.chedule.ui.screens.ExpandAxisMode
 import com.haooz.chedule.ui.screens.ShiftScheduleScreen
 import com.haooz.chedule.ui.screens.TabletCourseManagePane
 import com.haooz.chedule.ui.screens.TabletSwitchSchedulePane
@@ -129,49 +127,56 @@ import com.haooz.chedule.ui.theme.AppNexioTheme
 import com.haooz.chedule.ui.theme.rememberAppThemeColors
 import com.haooz.chedule.ui.utils.AppMaterialSettings
 import com.haooz.chedule.ui.utils.CourseCardSource
+import com.haooz.chedule.ui.utils.CourseCardSourceKey
 import com.haooz.chedule.ui.utils.FeatureLog
 import com.haooz.chedule.ui.utils.LocalCourseCardCaptures
-import com.haooz.chedule.ui.utils.captureCourseCards
-import com.haooz.chedule.ui.utils.courseCardRects
-import com.haooz.chedule.ui.utils.rememberCourseCardCaptures
 import com.haooz.chedule.ui.utils.LocalForcedDarkTheme
 import com.haooz.chedule.ui.utils.LocalHostNavigation
-import com.haooz.chedule.ui.utils.LocalNativeTopBarHost
 import com.haooz.chedule.ui.utils.LocalNativeBottomBarHost
+import com.haooz.chedule.ui.utils.LocalNativeTopBarHost
 import com.haooz.chedule.ui.utils.NativeTopBarGroup
 import com.haooz.chedule.ui.utils.NativeTopBarHost
 import com.haooz.chedule.ui.utils.NativeTopBarMenuItem
 import com.haooz.chedule.ui.utils.NativeTopBarState
-import com.haooz.chedule.ui.utils.hostVerticalBarEdge
 import com.haooz.chedule.ui.utils.ScreenCornerRadiiPx
 import com.haooz.chedule.ui.utils.TodayViewMode
-import com.haooz.nexioui.window.addScreenCornerRect
 import com.haooz.chedule.ui.utils.bottomFloatingPadding
 import com.haooz.chedule.ui.utils.buildShareScheduleMap
+import com.haooz.chedule.ui.utils.captureCourseCards
+import com.haooz.chedule.ui.utils.hostVerticalBarEdge
+import com.haooz.chedule.ui.utils.selectCourseCardCaptures
+import com.haooz.chedule.ui.utils.rememberCourseCardCaptures
+import com.haooz.nexioui.button.ButtonDefaults
+import com.haooz.nexioui.button.FlatTextButton
+import com.haooz.nexioui.numberpicker.NumberPicker
+import com.haooz.nexioui.overlaydialog.NexioPopupHost
+import com.haooz.nexioui.overlaydialog.OverlayDialog
+import com.haooz.nexioui.overscroll.LocalOverScrollState
+import com.haooz.nexioui.scaffold.Scaffold
+import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.nexioui.topappbar.CollapsibleTopAppBarDefaults.CollapsedHeight
+import com.haooz.nexioui.window.addScreenCornerRect
 import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.backdrop.backdrops.LayerBackdrop
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop
 import com.haooz.softglass.backdrop.drawBackdrop
 import com.haooz.softglass.backdrop.effects.colorControls
 import com.haooz.softglass.platform.isRenderEffectSupported
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import com.haooz.nexioui.button.ButtonDefaults
-import com.haooz.nexioui.topappbar.CollapsibleTopAppBarDefaults.CollapsedHeight
-import com.haooz.nexioui.numberpicker.NumberPicker
-import com.haooz.nexioui.scaffold.Scaffold
-import com.haooz.nexioui.button.FlatTextButton
-import com.haooz.nexioui.overlaydialog.NexioPopupHost
-import com.haooz.nexioui.overlaydialog.OverlayDialog
-
-import com.haooz.nexioui.theme.NexioTheme
-import com.haooz.nexioui.overscroll.LocalOverScrollState
+import com.haooz.nexioui.motion.LiveMirroredMorphBackdrop
 
 /** 其余弹窗退场动画最长约 320ms；延迟 420ms 摘采样层，那时屏幕上已无玻璃 */
 private const val OVERLAY_GLASS_RELEASE_DELAY_MS = 420L
+
+private const val BACK_TO_NOW_BUD_OUT_DAMPING = 0.75f
+private const val BACK_TO_NOW_BUD_OUT_STIFFNESS = 10.8f * 10.8f
+private const val BACK_TO_NOW_BUD_BACK_DAMPING = 0.92f
+private const val BACK_TO_NOW_BUD_BACK_STIFFNESS = 18f * 18f
 
 /**
  * 主内容层：整屏 Box（模糊/裁切/快照录制）+ Scaffold + 各页内容。
@@ -215,6 +220,10 @@ internal fun CourseScheduleAppMainContent(
         }
         // 每张课程卡的真实屏幕位置（course.id -> Rect）
         val courseCardCaptures = rememberCourseCardCaptures()
+        val captureViewport = remember(windowInfo.containerSize) {
+            val size = windowInfo.containerSize
+            Rect(0f, 0f, size.width.toFloat(), size.height.toFloat())
+        }
         val expandGeneration = remember { intArrayOf(0) }
         // 网格卡片的实际圆角（与 CourseCard 内的算法一致）
         val cardCornerRadiusDp =
@@ -263,14 +272,21 @@ internal fun CourseScheduleAppMainContent(
                 viewModel.agendaItems.value.firstOrNull { it.id == card.id }?.let { card.id to it }
             }.toMap()
             val ids = courses.map { it.id }
-            val shots = captureCourseCards(courseCardCaptures, ids, anchor, sourceTag)
+            val captures = selectCourseCardCaptures(
+                courseCardCaptures, ids, anchor, sourceTag, captureViewport,
+            )
+            val shots = captureCourseCards(captures)
             if (generation != expandGeneration[0]) return
-            val sourceAnchors = courseCardRects(courseCardCaptures, ids, anchor, sourceTag)
-            expandedCardRequest = CourseExpandRequest(
+            val sourceAnchors = captures.mapValues { (_, capture) ->
+                capture.boundsInRoot(captureViewport) ?: capture.rect
+            }.filterValues { it.width > 0f && it.height > 0f }
+            addExpandedCardOverlay(CourseExpandRequest(
                 courses = courses,
                 anchor = anchor,
                 viewingWeek = week,
                 sourceAnchors = sourceAnchors,
+                sourceScope = captures.values.firstOrNull()?.scope,
+                sourceCaptures = captures,
                 cardShots = shots,
                 // 层序照搬源界面：展开就是「刚才看到的那一叠」原样摊开，
                 // 不因为点了哪张就把它提到最上面。
@@ -279,36 +295,31 @@ internal fun CourseScheduleAppMainContent(
                 axisMode = axisMode,
                 cardContentAlignment = displayAppearance.cardContentAlignment,
                 agendas = agendas,
-            )
+            ))
         }
 
-        /** 展开期间要藏起来的源卡 id */
-        val sourceHideIds = expandedCardRequest
-            ?.sourceAnchors
-            ?.filter { (_, rect) -> rect.width > 0f && rect.height > 0f }
-            ?.keys
-            ?: emptySet()
-        var lateHideIds by remember { mutableStateOf(emptySet<String>()) }
-        LaunchedEffect(sourceHideIds) {
-            if (sourceHideIds.isEmpty()) {
-                lateHideIds = emptySet()
+        /** 展开期间要藏起来的源卡：按展开时的页面作用域收口，只藏那一周/那一天那张 */
+        val sourceHideKeys = expandedCardOverlays.flatMap { entry ->
+            val request = entry.request
+            val scope = request.sourceScope ?: return@flatMap emptyList()
+            request.sourceAnchors.keys.map { id -> CourseCardSourceKey(scope, id) }
+        }.toSet()
+        var lateHideKeys by remember { mutableStateOf(emptySet<CourseCardSourceKey>()) }
+        LaunchedEffect(sourceHideKeys) {
+            if (sourceHideKeys.isEmpty()) {
+                lateHideKeys = emptySet()
             } else {
                 withFrameNanos { }
-                lateHideIds = sourceHideIds
+                lateHideKeys = sourceHideKeys
             }
         }
-        /** 展开：比请求晚一帧 关闭：**必须同帧生效**/
-        val hiddenSourceIds = if (sourceHideIds.isEmpty()) emptySet() else lateHideIds
-
+        /** 展开：比请求晚一帧 关闭：**必须同帧生效** */
+        val hiddenSourceKeys = if (sourceHideKeys.isEmpty()) emptySet() else lateHideKeys.intersect(sourceHideKeys)
 
         // 下层实时模糊半径（dp）：长按菜单优先，其次设置页/展开 morph；与宿主口径一致
         fun currentBackdropBlurDp(): Float =
-            if (shortcutMenuBlurRadius.value > 0.01f) shortcutMenuBlurRadius.value
-            // 宿主已压系统 material（iOS）时不叠第二层；长按菜单不走宿主，仍走上面那支
-            else if (hostNavigation?.ownsDetailBackdropBlur == true) 0f
-            // 快照层已自己模糊
-            else if (settingsBackgroundSnapshot != null) 0f
-            else managePageBlurRadius.value
+            // 课程展开 morph 的整屏模糊由外层 LiveMirroredMorphBackdrop 负责，这里只管长按菜单
+            if (shortcutMenuBlurRadius.value > 0.01f) shortcutMenuBlurRadius.value else 0f
 
         /**
          * 松手后按落点写库并收尾浮层。必须在周页落定后调（[CourseScheduleAppState.awaitWeekLanding]），
@@ -337,7 +348,7 @@ internal fun CourseScheduleAppMainContent(
                 geometryIsCurrent
             ) {
                 // 列→数据坐标：几何用列，写库用数据坐标
-                val (targetDay, targetWeek) = dataPositionForColumn(target.first)
+                val [targetDay, targetWeek] = dataPositionForColumn(target.first)
                 val sectionSpan = source.endSection - source.startSection
                 val targetStart = target.second
                 val targetEnd = targetStart + sectionSpan
@@ -380,7 +391,6 @@ internal fun CourseScheduleAppMainContent(
                 dismissFloatingCard()
             }
         }
-
         LaunchedEffect(mainTabPosition, weekPageState, todayPageState) {
             snapshotFlow {
                 Triple(mainTabPosition.currentPage, weekPageState.currentPage, todayPageState.currentPage)
@@ -390,13 +400,29 @@ internal fun CourseScheduleAppMainContent(
             }
         }
         LaunchedEffect(expandedCardRequest == null) {
-            // 展开时由浮层按形变进度逐帧推半径（见 onProgress）；这里只管
+            // 展开时由浮层 morph 实时背景状态推送（见 onBackdrop）；这里只管
             // 被动关闭（切页、外部置空）时的兜底复位。
             if (expandedCardRequest == null) {
-                managePageBlurRadius.animateTo(
-                    0f,
-                    animationSpec = tween(180, easing = FastOutSlowInEasing),
-                )
+                coroutineScope {
+                    launch {
+                        managePageBlurRadius.animateTo(
+                            0f,
+                            animationSpec = tween(180, easing = FastOutSlowInEasing),
+                        )
+                    }
+                    launch {
+                        expandBackgroundScale.animateTo(
+                            1f,
+                            animationSpec = tween(180, easing = FastOutSlowInEasing),
+                        )
+                    }
+                    launch {
+                        expandBackgroundDimAlpha.animateTo(
+                            0f,
+                            animationSpec = tween(180, easing = FastOutSlowInEasing),
+                        )
+                    }
+                }
             }
         }
 
@@ -409,13 +435,22 @@ internal fun CourseScheduleAppMainContent(
             todayPageState,
             mainTabPosition,
         ) {
+            var lastWeekSettled = -1
+            var lastTodaySettled = -1
             {
+                // 落页瞬间补录一帧（draw 期读 settledPage，不进组合）
+                val ws = weekPageState.settledPage
+                val ts = todayPageState.settledPage
+                val settledChanged = ws != lastWeekSettled || ts != lastTodaySettled
+                lastWeekSettled = ws
+                lastTodaySettled = ts
                 chromeBarNavSampling.moved() ||
                         scheduleScrollState.isScrollInProgress ||
                         todayListScrollInProgress.value ||
                         weekPageState.isAnimating ||
                         todayPageState.isAnimating ||
-                        mainTabPosition.isAnimating
+                        mainTabPosition.isAnimating ||
+                        settledChanged
             }
         }
 
@@ -427,14 +462,21 @@ internal fun CourseScheduleAppMainContent(
                         showSwitchSchedule ||
                         showCustomizePage ||
                         shortcutMenuBlurRadius.value > 0.01f ||
-                        // 宿主接管模糊时该半径不产生 renderEffect，别为此白开全屏离屏层
-                        (managePageBlurRadius.value > 0.01f &&
-                                hostNavigation?.ownsDetailBackdropBlur != true) ||
                         cutoutMainScale.value != 1f ||
                         customizeExitScale.value != 1f ||
                         sheetOffsetY.value != 0f
             }
         }
+        // 设置页 morph 的实时背景层：背景缩放 + 四周镜像 + 整屏模糊，进度只在绘制期读
+        LiveMirroredMorphBackdrop(
+            shrink = { minOf(settingsBackgroundScale.value, expandBackgroundScale.value) },
+            blurRadiusPx = {
+                maxOf(settingsPageBlurRadius.value, managePageBlurRadius.value) * density.density
+            },
+            backgroundColor = NexioTheme.colorScheme.surface,
+            dimAlpha = { maxOf(settingsBackgroundDimAlpha.value, expandBackgroundDimAlpha.value) },
+            dimColor = if (appSettingDark) Color(0xFF2C2C2C) else Color.Black,
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -451,13 +493,14 @@ internal fun CourseScheduleAppMainContent(
                             val exitScale = if (isCustomizeExiting) customizeExitScale.value else 1f
                             val cutoutScale = cutoutMainScale.value
                             // 退出搭配页且开洞激活时只用 cutoutScale；否则叠加退出缩放，避免闪烁
-                            val effectiveScale = if (isCustomizeExiting && isWindowCutoutActive) {
+                            val baseScale = if (isCustomizeExiting && isWindowCutoutActive) {
                                 cutoutScale
                             } else {
                                 exitScale * cutoutScale
                             }
-                            scaleX = effectiveScale
-                            scaleY = effectiveScale
+                            // 设置页 morph 的缩放/镜像/整屏模糊由外层 LiveMirroredMorphBackdrop 负责
+                            scaleX = baseScale
+                            scaleY = baseScale
                             // 与 CustomizeScheduleScreen 共享同一 Animatable，像素级同帧
                             val sheetScale = cutoutMainScale.value
                             val sheetScaleProg =
@@ -481,6 +524,7 @@ internal fun CourseScheduleAppMainContent(
                 .then(
                     // 下层不再缩放，无需按缩放重裁圆角；仅搭配页退出时裁成屏幕圆角
                     Modifier.drawWithContent {
+                        if (settingsMorphCoversMain) return@drawWithContent
                         val animClipPx =
                             if (isCustomizeExiting) screenCornerRadius else ScreenCornerRadiiPx.Zero
                         if (animClipPx.maxRadius > 0f) {
@@ -505,10 +549,6 @@ internal fun CourseScheduleAppMainContent(
                         hostNavigation?.updateDetailBackgroundBlur(
                             maxOf(managePageBlurRadius.value, settingsPageBlurRadius.value)
                         )
-                        // 快照层已盖住主内容，动画期间跳过整棵树的重绘与玻璃重采样
-                        if (settingsBackgroundSnapshot != null) {
-                            return@drawWithContent
-                        }
                         if (showSwitchSchedule &&
                             !switchPreparingLayer &&
                             mainSnapshotRequester.lastRecordedToken == mainSnapshotToken
@@ -539,8 +579,6 @@ internal fun CourseScheduleAppMainContent(
             ).asPaddingValues().calculateLeftPadding(LocalLayoutDirection.current)
             // 右侧避让量：右下角竖排的原生 tab bar 占的空间（折叠屏 iPhone 折叠态）。
             val titleEndPadding = (hostNav?.rightSafeAreaInset ?: 0.0).toFloat().dp
-            // 原生右上角按钮的唯一发布点：今日/课表各一组，跟随主 pager 平移；
-            // 按钮位移只在这里读，重组不外溢到整页
             val nativeBarHost = LocalNativeTopBarHost.current
             if (hostNav != null) {
                 SideEffect {
@@ -680,13 +718,12 @@ internal fun CourseScheduleAppMainContent(
                                         // 设置临时改为从圆钮 morph 进全屏页，不再走路由滑动
                                         onOpenSettings = { openSettingsMorph() },
                                         onSettingsBounds = { settingsButtonRect = it },
-                                        hideSettingsButton = settingsButtonHidden,
                                         pressFrozen = { settingsPressFrozen },
                                         liquidGlassBackdrop = chromeBackdrop,
                                         settingsLayer = settingsButtonLayer,
                                         // 按冻结后、进形变前那一帧才录按钮本体
                                         recordSettingsSnapshot = {
-                                            settingsPressFrozen && !settingsMorphActive && !settingsButtonHidden
+                                            settingsPressFrozen && !settingsMorphActive
                                         },
                                     )
                                 }
@@ -890,7 +927,6 @@ internal fun CourseScheduleAppMainContent(
                                 )
                             }
                         }
-
                         Box(modifier = Modifier.fillMaxSize()) {
                             // 页内内容与顶栏同速，但共享壁纸固定在窗口上，要让糊层自己跟踪横移。
                             val barSampleTrack: () -> Float = remember(mainTabSwipe, showSharedWallpaperLayer) {
@@ -1008,7 +1044,7 @@ internal fun CourseScheduleAppMainContent(
                                                                     )
                                                                 }
                                                             },
-                                                            expandedCourseIds = hiddenSourceIds,
+                                                            hiddenSourceKeys = hiddenSourceKeys,
                                                             pageState = todayPageState,
                                                             jumpNeighbor = todayJumpNeighbor,
                                                             navBarStyle = navBarStyle,
@@ -1086,7 +1122,6 @@ internal fun CourseScheduleAppMainContent(
                                                 }
                                             }
                                         }
-
                                         1 -> {
                                             // 内容避让右侧安全区；壁纸/页面背景仍铺到屏幕边缘
                                             Box(Modifier.fillMaxSize().then(pageInsetModifier)) {
@@ -1138,7 +1173,7 @@ internal fun CourseScheduleAppMainContent(
                                                                         )
                                                                     }
                                                                 },
-                                                                expandedCourseIds = hiddenSourceIds,
+                                                                hiddenSourceKeys = hiddenSourceKeys,
                                                                 onEmptyLongPress = { day, section, centerX, cellTopY, width, _, addDay, addWeek ->
                                                                     shortcutMenuCourse = null
                                                                     emptyCellMenuTarget =
@@ -1172,7 +1207,7 @@ internal fun CourseScheduleAppMainContent(
                                                                         setOf(course.id to currentWeek)
                                                                     draggedCardCourse = course
                                                                     draggedWeek = currentWeek
-                                                                    // 跨午休/晚修课以整课视觉几何为锚点，避免长按在分段卡片上时中心偏移
+                                                                    // 跨午休/晚修课整卡连续绘制，锚点取整课视觉几何（含分界缝与虚拟行高）
                                                                     val geom = gridGeometry
                                                                     val anchorCenter: Offset
                                                                     val anchorSize: Offset
@@ -1199,13 +1234,11 @@ internal fun CourseScheduleAppMainContent(
                                                                         anchorCenter = when {
                                                                             measuredAnchor ->
                                                                             Offset(left, top)
-
                                                                             bounds != null && bounds.size >= 3 ->
                                                                                 Offset(
                                                                                     left,
                                                                                     bounds[2] + topRel + fullH / 2f
                                                                                 )
-
                                                                             else ->
                                                                                 Offset(left, top)
                                                                         }
@@ -1231,7 +1264,7 @@ internal fun CourseScheduleAppMainContent(
                                                                             ) ?: course.dayOfWeek
                                                                         } else {
                                                                             geom?.dayBounds?.entries
-                                                                                ?.firstOrNull { (_, b) ->
+                                                                                ?.firstOrNull { [_, b] ->
                                                                                     b.size >= 2 && left >= b[0] && left <= b[1]
                                                                                 }?.key ?: course.dayOfWeek
                                                                         }
@@ -1397,7 +1430,6 @@ internal fun CourseScheduleAppMainContent(
                                                 }
                                             }
                                         }
-
                                         2 -> {
                                             // 设置页始终跟应用主题，不被壁纸锁深色
                                             val settingsDark = appSettingDark
@@ -1410,7 +1442,6 @@ internal fun CourseScheduleAppMainContent(
                                                     .then(pageContentLayer(settingsContentBackdrop))
                                             ) {
                                                 AppNexioTheme(colors = settingsThemeColors) {
-
                                                     CompositionLocalProvider(LocalForcedDarkTheme provides null) {
                                                         Box(
                                                             modifier = Modifier
@@ -1442,7 +1473,6 @@ internal fun CourseScheduleAppMainContent(
                                                 }
                                             }
                                         }
-
                                         3 -> {
                                             // 组合与否由平板页面宿主决定（按需 + 转场留住旧页）；
                                             // 这里不能按 currentPage 自裁，否则退场旧页变空白。
@@ -1458,7 +1488,6 @@ internal fun CourseScheduleAppMainContent(
                                                 )
                                             }
                                         }
-
                                         4 -> {
                                             val shareRepository =
                                                 remember { CourseRepository() }
@@ -1510,7 +1539,6 @@ internal fun CourseScheduleAppMainContent(
                                                     ),
                                                 )
                                         }
-
                                         1 -> Box(modifier = settingsPageClipModifier) {
                                             // 卡片面铺满整屏，列表内容再避让右侧安全区（口径同手机设置页）
                                             Box(
@@ -1560,8 +1588,13 @@ internal fun CourseScheduleAppMainContent(
                                 CompositionLocalProvider(
                                     LocalPageStartPadding provides pageStartModifier,
                                     LocalAppMinuteClock provides appMinuteClock,
+                                    LocalMainContentCovered provides settingsMorphCoversMain,
                                 ) {
-                                    mainPagerPageBody(page)
+                                    // Campus Life pull-down disabled in Thailand/Global fork (Exam UI remains active).
+                                    val pageModifier = Modifier
+                                    Box(Modifier.fillMaxSize().then(pageModifier)) {
+                                        mainPagerPageBody(page)
+                                    }
                                 }
                             }
                             // 竖排分支不预组合邻页：Compose 从「当前页+1」数
@@ -1620,7 +1653,8 @@ internal fun CourseScheduleAppMainContent(
                     // 仅手机端显示：不在当前周/天时常驻；
                     // Pad 顶栏已有返回按钮，不叠加
                     val isPhoneChrome = navBarStyle != "rail"
-                    val shouldShowBackToNowFab = isPhoneChrome &&
+                    val shouldShowBackToNowFab =
+                            isPhoneChrome &&
                             !isShiftMode &&
                             !showCustomizePage &&
                             !showSwitchSchedule &&
@@ -1641,67 +1675,70 @@ internal fun CourseScheduleAppMainContent(
                         else -> bottomFloatingPadding() + 56.dp
                     }
                     Box(modifier = Modifier.fillMaxSize()) {
-                        // None 转场 + 手动 appear + clip=false，
-                        // 避免收拢尺寸时把阴影裁掉
-                        AnimatedVisibility(
-                            visible = shouldShowBackToNowFab,
-                            enter = EnterTransition.None,
-                            exit = ExitTransition.None,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                // 原生 chrome 上报的 occupied region 已含安全区
-                                .padding(bottom = backToNowBottomPadding)
-                                .zIndex(20f)
-                        ) {
-                            val appear by transition.animateFloat(
-                                transitionSpec = {
-                                    if (targetState == EnterExitState.Visible) {
-                                        tween(durationMillis = 320, easing = FastOutSlowInEasing)
-                                    } else {
-                                        tween(durationMillis = 200, easing = FastOutSlowInEasing)
-                                    }
-                                },
-                                label = "BackToNowAppear"
-                            ) { if (it == EnterExitState.Visible) 1f else 0f }
-
-                            // 与底栏同属底部 chrome：单独录一层进组合，弹窗采底栏时连带采到它；
-                            // 按钮自身采样源是 chromeBackdrop，不含本层。
-                            // 只在按钮自身变化时重录，否则 contentVersion 逐帧自增会让整页永不静止；
-                            // 出场进度按 1% 量化，避免弹簧尾段浮点抖动把 key 一直顶成“变了”。
-                            val backToNowRecordKey = remember(appear, backToNowLabel) {
-                                listOf((appear * 100f).toInt(), backToNowLabel)
-                            }
-                            Box(
-                                modifier = Modifier.then(
-                                    if (AppMaterialSettings.isNoneTier()) {
-                                        Modifier
-                                    } else {
-                                        Modifier.layerBackdrop(backToNowSampleBackdrop, recordKey = backToNowRecordKey)
-                                    }
+                        val budAnim = remember { Animatable(0f) }
+                        var budPresent by remember { mutableStateOf(false) }
+                        LaunchedEffect(shouldShowBackToNowFab) {
+                            if (shouldShowBackToNowFab) {
+                                budPresent = true
+                                budAnim.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = BACK_TO_NOW_BUD_OUT_DAMPING,
+                                        stiffness = BACK_TO_NOW_BUD_OUT_STIFFNESS,
+                                        visibilityThreshold = 0.002f,
+                                    ),
                                 )
-                            ) {
-                                BackToNowFloatingButton(
-                                    backdrop = chromeBackdrop,
-                                    label = backToNowLabel,
-                                    modifier = Modifier.graphicsLayer {
-                                        transformOrigin = TransformOrigin(0.5f, 1f)
-                                        scaleX = 0.6f + 0.4f * appear
-                                        scaleY = 0.6f + 0.4f * appear
-                                        alpha = appear
-                                        clip = false
-                                    },
-                                    onClick = {
-                                        if (selectedTab == 0) {
-                                            scrollToTodayTrigger++
-                                        } else {
-                                            // 标题立刻切到本周，再滑一页过去
-                                            coroutineScope.launch { jumpToWeek(currentWeek) }
-                                        }
-                                    },
+                            } else if (budPresent) {
+                                budAnim.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = BACK_TO_NOW_BUD_BACK_DAMPING,
+                                        stiffness = BACK_TO_NOW_BUD_BACK_STIFFNESS,
+                                        visibilityThreshold = 0.002f,
+                                    ),
                                 )
+                                budPresent = false
                             }
                         }
-
+                        if (budPresent) {
+                            // 采样层只供弹窗等浮层合成采样，动画期间无需逐帧重录：只在起/止稳态各录一次。
+                            val recordGate = remember { BackToNowRecordGate() }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    // 原生 chrome 上报的 occupied region 已含安全区
+                                    .padding(bottom = backToNowBottomPadding)
+                                    .zIndex(20f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.then(
+                                        if (AppMaterialSettings.isNoneTier()) {
+                                            Modifier
+                                        } else {
+                                            Modifier.layerBackdrop(
+                                                backToNowSampleBackdrop,
+                                                recordKey = backToNowLabel,
+                                                mustRecord = { recordGate.shouldRecord(budAnim.value) },
+                                            )
+                                        }
+                                    )
+                                ) {
+                                    BackToNowFloatingButton(
+                                        backdrop = chromeBackdrop,
+                                        label = backToNowLabel,
+                                        budProgress = { budAnim.value },
+                                        onClick = {
+                                            if (selectedTab == 0) {
+                                                scrollToTodayTrigger++
+                                            } else {
+                                                // 标题立刻切到本周，再滑一页过去
+                                                coroutineScope.launch { jumpToWeek(currentWeek) }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // 宿主把分享 Intent 摊平成 SharedFileIntent，并提供读 uri 全文的回调
@@ -1728,7 +1765,6 @@ internal fun CourseScheduleAppMainContent(
                             updatePageRouter.navigate(AppRoute.UpdateSettings)
                         },
                     )
-
                     var jumpWeekTemp by remember { mutableIntStateOf(1) }
                     val hapticFeedback = LocalHapticFeedback.current
                     LaunchedEffect(showJumpWeekDialog) {
@@ -1786,7 +1822,6 @@ internal fun CourseScheduleAppMainContent(
                             }
                         }
                     }
-
                     DeleteWeekCourseDialog(
                         show = showDeleteConfirmDialog,
                         course = deleteConfirmCourse,
@@ -1876,7 +1911,15 @@ internal fun CourseScheduleAppMainContent(
                             pasteRangeTarget = null
                         },
                     )
-                    // China notice feed disabled for Thai & Global build.
+                    // 节点常驻组合树、仅 show 控显隐，退出动画才能播完；notice 在 Scaffold 之外声明，供采样层先读
+                    LaunchedEffect(privacyConsented) {
+                        // 未同意隐私政策前不触网
+                        if (!privacyConsented) return@LaunchedEffect
+                        val n = NoticeFetcher.fetch()
+                        if (n != null && NoticeFetcher.shouldShow(n)) {
+                            notice = n
+                        }
+                    }
                     OverlayDialog(
                         title = notice?.title,
                         summary = notice?.content?.ifBlank { null },
@@ -1967,7 +2010,7 @@ internal fun CourseScheduleAppMainContent(
                     scaffoldContent()
                 }
             }
-
+        }
         }
     }
 }
@@ -1999,13 +2042,11 @@ private fun PublishNativeTopBarButtons(
         else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // 折叠顶栏 collapsed 高 52，按钮在其中垂直居中 ⇒ 与 Compose 侧同一中线
     val top = statusBarHeight + (CollapsedHeight - buttonSize) / 2
-
     val page = position.currentPage
     val fraction = position.offsetFraction
     // 与顶栏同一套 delta：今日页 0、课程表页 1（排班模式只有课程表页）
     val todayDelta = (if (isShiftMode) -1f else 0f) - page - fraction
     val scheduleDelta = (if (isShiftMode) 0f else 1f) - page - fraction
-
     val todayMenu = remember {
         listOf(
             NativeTopBarMenuItem("todayViewWeek", SchedStr.viewAsDay()),
@@ -2140,5 +2181,21 @@ private fun TabletMainTabPages(
                 ) { content(page) }
             }
         }
+    }
+}
+
+
+/** 返回今日采样层录制节流：仅在速度稳态（0 或 1）各录一次，动画过渡中不重录。 */
+private class BackToNowRecordGate {
+    private var lastSettled = Float.NaN
+    fun shouldRecord(bud: Float): Boolean {
+        val settled = when {
+            bud >= 1f -> 1f
+            bud <= 0f -> 0f
+            else -> return false
+        }
+        if (settled == lastSettled) return false
+        lastSettled = settled
+        return true
     }
 }

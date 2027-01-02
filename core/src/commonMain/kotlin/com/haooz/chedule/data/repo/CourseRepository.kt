@@ -13,7 +13,7 @@ import com.haooz.chedule.data.model.CourseTimeResolver
 import com.haooz.chedule.data.model.PeriodTimeSource
 import com.haooz.chedule.data.model.TeachingWeekReorganization
 import com.haooz.chedule.data.model.TimeConfig
-import com.haooz.chedule.data.platform.DisplayLang
+import com.haooz.chedule.data.platform.displayText
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.platform.PrivacyConsent
 import com.haooz.chedule.data.platform.currentDeviceInfo
@@ -374,6 +374,9 @@ class CourseRepository private constructor() : PeriodTimeSource {
         /** 首次引入文件夹时的归档标记；只跑一次 */
         internal const val KEY_DEFAULT_FOLDER_MIGRATED = "default_folder_migrated"
         internal const val DEFAULT_FOLDER_NAME = "默认文件夹"
+        internal const val LEGACY_DEFAULT_FOLDER_NAME = "默认文件夹"
+        internal fun localizedDefaultFolderName(): String =
+            displayText("默认文件夹", "Default folder", th = "โฟลเดอร์เริ่มต้น")
         internal const val DEFAULT_FOLDER_ID = "folder_default"
         internal const val KEY_PRE_CLASS_REMINDER = "pre_class_reminder"
         internal const val KEY_PRE_CLASS_REMINDER_MINUTES = "pre_class_reminder_minutes"
@@ -398,6 +401,7 @@ class CourseRepository private constructor() : PeriodTimeSource {
         /** 主界面风格：`默认` 或 `沉浸`（沉浸 = 隐藏底部导航，设置入口收进右上角菜单）。 */
         internal const val KEY_MAIN_UI_STYLE = "main_ui_style"
         internal const val KEY_WIDGET_PADDING_MODE = "widget_padding_mode"
+        internal const val KEY_WIDGET_LIST_MODE = "widget_list_mode"
         internal const val SCHEDULE_KEY_PREFIX = "schedule_"
 
         /** 新表默认值：第 1 周、20 周。 */
@@ -528,11 +532,7 @@ class CourseRepository private constructor() : PeriodTimeSource {
 
     fun getScheduleSummary(scheduleId: String): String {
         val courses = getCoursesForSchedule(scheduleId).ifEmpty {
-            return when {
-                DisplayLang.isZh -> "空课表"
-                DisplayLang.tag == "th" -> "ตารางเรียนว่าง"
-                else -> "Empty Schedule"
-            }
+            return displayText("空课表", "Empty Schedule", th = "ตารางเรียนว่าง")
         }
         val courseCount = courses.size
         val weeks = courses.flatMap { course ->
@@ -541,11 +541,11 @@ class CourseRepository private constructor() : PeriodTimeSource {
             }
         }.toSet()
         val weekCount = weeks.size
-        return when {
-            DisplayLang.isZh -> "共${weekCount}周，${courseCount}节课"
-            DisplayLang.tag == "th" -> "ทั้งหมด $weekCount สัปดาห์ · $courseCount คาบ"
-            else -> "$weekCount weeks · $courseCount classes"
-        }
+        return displayText(
+            zh = "共${weekCount}周，${courseCount}节课",
+            en = "$weekCount weeks · $courseCount classes",
+            th = "ทั้งหมด $weekCount สัปดาห์ · $courseCount คาบ",
+        )
     }
 
     /** 指定课表前缀；导入到目标课表时用它把设置写到目标而非当前 */
@@ -577,6 +577,30 @@ class CourseRepository private constructor() : PeriodTimeSource {
             courseCache = courseCache + (scheduleId to normalized)
         }
         if (notify) dispatchCourseChanged("bulk", "")
+    }
+
+    /** 同步不能把存储故障当成空表，也不能临时切换用户的当前课表。 */
+    internal fun syncSnapshot(target: String): List<Course> {
+        check(target in getScheduleNames())
+        return checkNotNull(CourseStorage.rows).load(target)
+    }
+
+    internal fun commitSync(
+        target: String, previous: List<Course>, next: List<Course>,
+        totalWeeks: Int, start: String?, changedMessage: String, commitSettings: () -> Unit,
+    ) {
+        val rows = checkNotNull(CourseStorage.rows)
+        val normalized = next.normalizeScheduleId(target)
+        check(normalized.isNotEmpty() && totalWeeks in 1..MAX_TOTAL_WEEKS)
+        rows.syncTransaction {
+            check(target in getScheduleNames() && rows.load(target) == previous) { changedMessage }
+            rows.writeDiff(courseRowAnchor(target), previous, normalized)
+            rows.writeSettings(target, null, totalWeeks, start)
+            commitSettings()
+        }
+        synchronizedOn(cacheLock) { courseCache = courseCache + (target to normalized) }
+        markScheduleSettingsChanged(target)
+        dispatchCourseChanged("bulk", "")
     }
 
     /** 统一 scheduleId：调用方传进来的课程可能带着别的课表 id。 */
@@ -1528,6 +1552,16 @@ class CourseRepository private constructor() : PeriodTimeSource {
     /** 设置今日课程/课程提醒标准版小组件的 padding 档位（0=标准, 1=4×6, 2=4×7, 3=4×6无字, 4=4×7无字） */
     fun setWidgetPaddingMode(mode: Int) {
         prefs.edit { putInt(KEY_WIDGET_PADDING_MODE, mode) }
+    }
+
+    /** Layout mode for the standard Android course reminder widget (`AUTO` / `STRETCH` / `SCROLLABLE`). */
+    fun getWidgetListMode(): WidgetCourseListMode =
+        WidgetCourseListMode.fromStorageValue(
+            prefs.getInt(KEY_WIDGET_LIST_MODE, WidgetCourseListMode.AUTO.storageValue)
+        )
+
+    fun setWidgetListMode(mode: WidgetCourseListMode) {
+        prefs.edit { putInt(KEY_WIDGET_LIST_MODE, mode.storageValue) }
     }
 
     fun getIslandNotification(): Boolean {

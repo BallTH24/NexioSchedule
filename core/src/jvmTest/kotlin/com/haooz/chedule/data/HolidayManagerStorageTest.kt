@@ -366,8 +366,11 @@ class HolidayManagerStorageTest {
         freshStore()
         assertEquals(HolidayManager.SOURCE_THAI_CALENDAR, HolidayManager.holidaySource())
         assertTrue(HolidayManager.sourceUrlFor(2026).contains("date.nager.at/api/v3/PublicHolidays/2026/TH"))
-        HolidayManager.setHolidaySource(HolidayManager.SOURCE_GLOBAL_CALENDAR)
-        assertEquals(HolidayManager.SOURCE_GLOBAL_CALENDAR, HolidayManager.holidaySource())
-        assertTrue(HolidayManager.sourceUrlFor(2026).contains("date.nager.at/api/v3/PublicHolidays/2026/US"))
+        HolidayManager.setHolidaySource(HolidayManager.SOURCE_HOLIDAY_CALENDAR)
+        assertEquals(HolidayManager.SOURCE_HOLIDAY_CALENDAR, HolidayManager.holidaySource())
+        assertTrue(HolidayManager.sourceUrlFor(2026).contains("holiday-calendar@1/data/CN/2026.json"))
+        HolidayManager.setHolidaySource(HolidayManager.SOURCE_APIHUBS)
+        assertEquals(HolidayManager.SOURCE_APIHUBS, HolidayManager.holidaySource())
+        assertTrue(HolidayManager.sourceUrlFor(2026).contains("apihubs.cn"))
     }
 }

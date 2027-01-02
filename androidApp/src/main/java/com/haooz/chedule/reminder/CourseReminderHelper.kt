@@ -284,33 +284,6 @@ object CourseReminderHelper {
      * 先排期成功再记日期，避免异常或进程被杀导致当天不再重试；绕过合并窗口直接排，
      * 因广播返回后进程随时可能被回收。
      */
-    fun checkAndRescheduleOnDayChange(context: Context) {
-        val today = getTodayDateString()
-        val prefs = AppStorage.store(PREF_DAY_CHANGE)
-        val lastDate = prefs.getStringOrNull(KEY_LAST_SCHEDULE_DATE)
-
-        if (lastDate == today) return
-
-        // 未排成则保留旧日期，由下一次刷新链重试，避免当天被静默跳过
-        if (!rescheduleNow(context)) return
-        prefs.edit { putString(KEY_LAST_SCHEDULE_DATE, today) }
-    }
-
-    /**
-     * 立即全量重排，跳过合并窗口。
-     * 仅用于跨日、开机、更新、改时间等必须当场生效的路径。
-     *
-     * @return true 表示已排完；false 表示被并发重排挡住（已安排补跑）或执行失败
-     */
-    fun rescheduleNow(context: Context): Boolean {
-        synchronized(coalesceLock) { coalescePending = false }
-        return doStartReminderService(context, CourseRepository())
-    }
-
-    /**
-     * Two-way Watch Quick Action: snooze current/next pre-class notification by [minutes] (1..60),
-     * clearing any active countdown/Island banner and scheduling an exact snooze alarm.
-     */
     fun snoozePreClassReminder(
         context: Context,
         courseId: String?,
@@ -355,6 +328,29 @@ object CourseReminderHelper {
         setCourseBoundaryAlarm(alarmManager, triggerAt, pendingIntent)
         NexioLog.i(TAG, "snoozePreClassReminder: course=${target.name} (+${mins}m @ $triggerAt)")
         return true to target.name
+    }
+
+    fun checkAndRescheduleOnDayChange(context: Context) {
+        val today = getTodayDateString()
+        val prefs = AppStorage.store(PREF_DAY_CHANGE)
+        val lastDate = prefs.getStringOrNull(KEY_LAST_SCHEDULE_DATE)
+
+        if (lastDate == today) return
+
+        // 未排成则保留旧日期，由下一次刷新链重试，避免当天被静默跳过
+        if (!rescheduleNow(context)) return
+        prefs.edit { putString(KEY_LAST_SCHEDULE_DATE, today) }
+    }
+
+    /**
+     * 立即全量重排，跳过合并窗口。
+     * 仅用于跨日、开机、更新、改时间等必须当场生效的路径。
+     *
+     * @return true 表示已排完；false 表示被并发重排挡住（已安排补跑）或执行失败
+     */
+    fun rescheduleNow(context: Context): Boolean {
+        synchronized(coalesceLock) { coalescePending = false }
+        return doStartReminderService(context, CourseRepository())
     }
 
     private fun getTodayDateString(): String {
@@ -1594,10 +1590,10 @@ object CourseReminderHelper {
         val collapsedMode = reminderPrefs.getInt("live_right_mode", 0)
         val shortCriticalText = when (collapsedMode) {
             // 缩略态宽度有限，课程名与地点先按用户规则精简
-            0 -> reminderPrefs.shortCourseCompact(courseName).ifEmpty { courseName }
-            1 -> reminderPrefs.shortClassroomCompact(classroom).ifEmpty { courseName }
+            0 -> reminderPrefs.shortCourse(courseName).ifEmpty { courseName }
+            1 -> reminderPrefs.shortClassroom(classroom).ifEmpty { courseName }
             2 -> AndroidNotifStr.minutesShort(minutesUntilStart)
-            else -> reminderPrefs.shortCourseCompact(courseName).ifEmpty { courseName }
+            else -> reminderPrefs.shortCourse(courseName).ifEmpty { courseName }
         }
 
         val bigText = buildPreClassBigText(
@@ -1605,7 +1601,7 @@ object CourseReminderHelper {
             startTime = startTime,
             endTime = formatClock(endMillis),
             // 展开态地点跟随「通知精简」
-            classroom = reminderPrefs.shortClassroomCompact(classroom)
+            classroom = reminderPrefs.shortClassroom(classroom)
         )
 
         val contentIntent = PendingIntent.getActivity(
@@ -1891,16 +1887,13 @@ object CourseReminderHelper {
         startTime: String,
         useIsland: Boolean,
         courseStartMillis: Long,
-        courseEndMillis: Long = 0L,
-        force: Boolean = false,
+        courseEndMillis: Long = 0L
     ) {
         // 校验通过后再记录去重，避免无效时间污染 60 分钟窗口
         if (courseStartMillis <= 0L) return
         val dedupId = "${course.name}|${course.getTimeDisplayText()}|$startTime"
         // 查重与记录需原子化：「查」与「记」之间的窗口会让闹钟与补跑线程同时命中而双发
-        if (force) {
-            recordPreClassSent(dedupId)
-        } else if (!claimPreClassSend(dedupId, useIsland)) {
+        if (!claimPreClassSend(dedupId, useIsland)) {
             logD(context, "sendPreClass: ${course.name} already sent, skip")
             return
         }

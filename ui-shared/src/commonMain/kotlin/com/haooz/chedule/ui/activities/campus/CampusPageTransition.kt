@@ -1,117 +1,84 @@
 package com.haooz.chedule.ui.activities.campus
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import com.haooz.nexioui.motion.MirroredSnapshotBackdrop
 import com.haooz.chedule.ui.utils.PredictiveBackSettings
-import com.haooz.chedule.ui.activities.main.CampusColors
-import com.haooz.nexioui.motion.TransitionLayerSnapshot
 import com.haooz.chedule.ui.utils.blockTouchPassThrough
-import com.haooz.nexioui.motion.freezeSource
-import com.haooz.chedule.ui.utils.isAppDarkTheme
-import com.haooz.nexioui.motion.morphSnapshotBackground
 import com.haooz.chedule.ui.utils.rememberScreenCornerRadiiPx
-import com.haooz.nexioui.motion.MORPH_BACKGROUND_SCALE_EXIT_MILLIS
-import com.haooz.nexioui.motion.MORPH_BACKGROUND_SCALE_OPEN_MILLIS
-import com.haooz.nexioui.motion.MORPH_BACKGROUND_SHRINK
-import com.haooz.nexioui.motion.MORPH_EXIT_BLUR_MILLIS
-import com.haooz.nexioui.motion.MORPH_OPEN_MILLIS
-import com.haooz.nexioui.motion.OobeCubicOutEasing
-import com.haooz.nexioui.motion.OobeQuartOutEasing
-import com.haooz.nexioui.motion.morphClip
+import com.haooz.nexioui.motion.MorphOverlayPage
+import com.haooz.nexioui.motion.ParallelMorphCoordinator
+import com.haooz.nexioui.motion.ParallelMorphSession
+import com.haooz.nexioui.motion.TransitionLayerSnapshot
 import com.haooz.nexioui.motion.rememberMorphTransition
+import com.haooz.nexioui.motion.MORPH_BACKGROUND_DIM_LIGHT_CARD
 import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.softglass.melt.GlassMeltGroup
 import com.haooz.softglass.shape.ContinuousRoundedRectangle
-import kotlinx.coroutines.CompletableDeferred
 
-internal val CampusEntryRadius = 16.dp
+internal val CampusEntryRadius = 20.dp
 
+@Stable
 internal class CampusSource(val service: CampusService, val card: TransitionLayerSnapshot) {
     var bounds by mutableStateOf(Rect.Zero)
 }
 
+/** 一次校园服务页形变会话的业务数据：服务、源卡与打开时的源卡矩形。 */
+@Stable
+internal class CampusPagePayload(
+    val service: CampusService,
+    val source: CampusSource,
+    val bounds: Rect,
+)
+
+/**
+ * 校园页所有并行形变会话的覆盖层宿主：会话增删只重组这里，不连带重组首页与列表。
+ * 退出中的旧会话继续播完，点开的新会话在上层并行展开。
+ */
 @Composable
-internal fun CampusPageTransition(
-    source: CampusSource?,
-    pageKey: Any,
-    onClosed: () -> Unit,
-    homeBackground: Color = NexioTheme.colorScheme.surface,
-    home: @Composable () -> Unit,
+internal fun CampusMorphSessionHost(
+    morph: ParallelMorphCoordinator<CampusPagePayload>,
     content: @Composable (CampusService, onBack: () -> Unit) -> Unit,
 ) {
-    val size = LocalWindowInfo.current.containerSize
-    val pageLayer = rememberGraphicsLayer()
-    // 隐藏被点中的入口后再录整页。考试预览或窗口变化时更新底图，不重播形变。
-    val recorded = remember(source, pageKey, size) { CompletableDeferred<Unit>() }
-    var background by remember(source, pageKey, size) { mutableStateOf<TransitionLayerSnapshot?>(null) }
-    Box(Modifier.fillMaxSize().then(if (source == null) Modifier else Modifier.clearAndSetSemantics {})
-        .drawWithContent {
-            if (source == null) {
-                drawContent()
-            } else if (background == null) {
-                if (!recorded.isCompleted) {
-                    pageLayer.record { this@drawWithContent.drawContent() }
-                    recorded.complete(Unit)
+    val sessions = morph.sessions
+    if (sessions.isEmpty()) return
+    // 整个会话宿主作为最上层满屏兄弟节点：空白处也保持可命中，彻底挡住下层的「返回首页」。
+    // 这里只占位、不消费事件，会话页内的按钮、列表与手势仍正常收到触摸。
+    Box(Modifier.fillMaxSize().blockTouchPassThrough()) {
+        sessions.forEach { session ->
+            key(session.id) {
+                GlassMeltGroup(modifier = Modifier.fillMaxSize()) {
+                    CampusSessionOverlay(
+                        session = session,
+                        morph = morph,
+                        content = content,
+                    )
                 }
-                drawLayer(pageLayer)
             }
-        },
-    ) { home() }
-    if (source == null) return
+        }
+    }
+}
 
-    var started by remember(source) { mutableStateOf(false) }
-    var closing by remember(source) { mutableStateOf(false) }
-    LaunchedEffect(recorded) {
-        recorded.await()
-        val snapshot = TransitionLayerSnapshot(pageLayer)
-        snapshot.freezeSource()
-        background = snapshot
-        withFrameNanos { }
-        if (!closing) started = true
-    }
-    val expanded = started && !closing
-    val shrink by animateFloatAsState(
-        if (expanded) MORPH_BACKGROUND_SHRINK else 1f,
-        if (expanded) tween(MORPH_BACKGROUND_SCALE_OPEN_MILLIS, easing = OobeQuartOutEasing)
-        else tween(MORPH_BACKGROUND_SCALE_EXIT_MILLIS, easing = OobeCubicOutEasing),
-    )
-    val blur by animateFloatAsState(
-        if (expanded) with(LocalDensity.current) { 12.dp.toPx() } else 0f,
-        if (expanded) tween(MORPH_OPEN_MILLIS, easing = OobeQuartOutEasing)
-        else tween(MORPH_EXIT_BLUR_MILLIS, easing = OobeCubicOutEasing),
-    )
-    background?.let {
-        MirroredSnapshotBackdrop(
-            snapshot = it,
-            shrink = { shrink },
-            backgroundColor = homeBackground,
-            blurRadiusPx = { blur },
-        )
-    }
-    val rect = source.bounds
-    val morph = rememberMorphTransition(
+@Composable
+private fun CampusSessionOverlay(
+    session: ParallelMorphSession<CampusPagePayload>,
+    morph: ParallelMorphCoordinator<CampusPagePayload>,
+    content: @Composable (CampusService, onBack: () -> Unit) -> Unit,
+) {
+    val data = session.payload
+    val size = LocalWindowInfo.current.containerSize
+    val rect = data.bounds
+    val transition = rememberMorphTransition(
         cardLeft = rect.left,
         cardTop = rect.top,
         cardWidth = rect.width,
@@ -120,31 +87,27 @@ internal fun CampusPageTransition(
         screenHeight = size.height.toFloat(),
         screenCornerRadius = rememberScreenCornerRadiiPx(),
         startCornerRadiusDp = CampusEntryRadius.value,
-        onBackStart = { closing = true },
-        onBack = onClosed,
-        autoStart = started,
+        onBackStart = { morph.onExitStart(session) },
+        onBack = { morph.onExitFinished(session) },
+        autoStart = true,
+        autoStartSignal = { session.started },
         predictiveBackEnabled = { PredictiveBackSettings.enabled },
+        sourceScale = { morph.otherBackdropScale(session) },
+        sourceIds = session.sourceIds,
     )
-    val dim = if (isAppDarkTheme()) Color(0xFF2C2C2C) else Color.Black
-    Box(Modifier.fillMaxSize().blockTouchPassThrough().drawBehind {
-        drawRect(dim, alpha = morph.state.value.bgAlpha)
-    }) {
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                val frame = morph.state.value
-                transformOrigin = TransformOrigin(frame.anchorX, 0.5f)
-                scaleX = frame.scale
-                scaleY = frame.scale
-                translationX = frame.translationX
-                translationY = frame.translationY
-            }.morphClip(morph).morphSnapshotBackground(
-                morph, source.card, NexioTheme.colorScheme.surface, ContinuousRoundedRectangle(CampusEntryRadius),
-                sourceBackground = CampusColors.colorScheme.surfaceContainer,
-            ),
-        ) {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = morph.state.value.contentAlpha }) {
-                content(source.service) { morph.close() }
-            }
+    // 形变包装每帧是新建实例，内部 state 稳定；交给协调器时按 state 判等，避免自触发重组。
+    // 漏掉这一步，backdropScale()/backdropBlur() 就一直读到默认值 1/0，背景不会缩放/模糊。
+    SideEffect { session.attachMorph(transition) }
+    MorphOverlayPage(
+        morph = transition,
+        modifier = Modifier.fillMaxSize(),
+        snapshot = data.source.card,
+        sourceShape = ContinuousRoundedRectangle(CampusEntryRadius),
+        backgroundColor = NexioTheme.colorScheme.surface,
+        dimLightMax = MORPH_BACKGROUND_DIM_LIGHT_CARD,
+    ) {
+        Box(Modifier.fillMaxSize().blockTouchPassThrough()) {
+            content(data.service) { transition.close() }
         }
     }
 }

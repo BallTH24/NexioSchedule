@@ -2,9 +2,12 @@ package com.haooz.chedule.data.model
 
 import com.haooz.chedule.data.platform.DisplayLang
 import com.haooz.chedule.data.util.CourseTimeSpan
+import com.haooz.chedule.data.util.fnv1a64
 import com.haooz.chedule.data.util.parseHmMinutes
 import kotlin.time.Clock
 
+// 只读模型：属性全 val，selectedWeeks / weekNotes 等集合不原地修改（只随 copy 换新）。
+// ui-shared/compose-stability.conf 按稳定类型对待它，破坏这个约定会让课程卡跳过重组后不刷新。
 data class Course(
     val id: String,
     val name: String,
@@ -60,27 +63,38 @@ data class Course(
             0xFF673AB7L
         )
 
+        /**
+         * 自动配色的唯一入口：只按课程名映射色板，同名课程无论来源、教学班、备注都必须同色。
+         * 用户自定义颜色直接写 [colorRes]，不走这里。
+         */
+        fun colorForName(name: String): Long {
+            val key = name.trim()
+            if (key.isEmpty()) return courseColors.first()
+            val index = ((fnv1a64(key) ushr 1) % courseColors.size).toInt()
+            return courseColors[index]
+        }
+
         val defaultMorningTimes = mapOf(
-            1 to "08:30-09:15",
-            2 to "09:25-10:10",
-            3 to "10:20-11:05",
-            4 to "11:15-12:00",
+            1 to "08:00-08:45",
+            2 to "08:55-09:40",
+            3 to "10:00-10:45",
+            4 to "10:55-11:40",
             5 to "",
             6 to ""
         )
         val defaultAfternoonTimes = mapOf(
-            1 to "13:00-13:45",
-            2 to "13:55-14:40",
-            3 to "14:50-15:35",
-            4 to "15:45-16:30",
+            1 to "14:00-14:45",
+            2 to "14:55-15:40",
+            3 to "16:00-16:45",
+            4 to "16:55-17:40",
             5 to "",
             6 to ""
         )
         val defaultEveningTimes = mapOf(
-            1 to "17:00-17:45",
-            2 to "17:55-18:40",
-            3 to "18:50-19:35",
-            4 to "19:45-20:30",
+            1 to "18:30-19:15",
+            2 to "19:25-20:10",
+            3 to "20:30-21:15",
+            4 to "21:25-22:10",
             5 to "",
             6 to ""
         )
@@ -311,13 +325,10 @@ data class Course(
     // 通知去重 ID、Intent extra、回查比较等数据身份一律用上面不带 Localized 的稳定形态（中文），
     // 否则切换语言后新旧值失配。
 
-    /** 显示用节次文本：中文「第3-4节」，英文「P3-4」，泰文「คาบ 3-4」。 */
+    /** 显示用节次文本：中文「第3-4节」，英文「P3-4」。 */
     fun sectionTextLocalized(): String {
         if (startSection <= 0 && endSection <= 0) return ""
         if (DisplayLang.isZh) return getSectionText()
-        if (DisplayLang.tag == "th") {
-            return if (startSection == endSection) "คาบ $startSection" else "คาบ $startSection-$endSection"
-        }
         return if (startSection == endSection) "P$startSection" else "P$startSection-$endSection"
     }
 
@@ -327,7 +338,6 @@ data class Course(
             val end = when {
                 !crossesMidnightCustomTime() -> customEndTime
                 DisplayLang.isZh -> "次日$customEndTime"
-                DisplayLang.tag == "th" -> "$customEndTime (วันถัดไป)"
                 else -> "$customEndTime (+1d)"
             }
             return "$customStartTime - $end"
@@ -335,20 +345,9 @@ data class Course(
         return sectionTextLocalized()
     }
 
-    /** 显示用周次文本：中文「1-15 (单周)、16周、17周」，英文「1-15 (odd), W16, W17」，泰文「1-15 (คี่), สัปดาห์ 16, สัปดาห์ 17」。 */
+    /** 显示用周次文本：中文「1-15 (单周)、16周、17周」，英文「1-15 (odd), W16, W17」。 */
     fun weekTextLocalized(): String {
         if (DisplayLang.isZh) return getWeekText()
-        if (DisplayLang.tag == "th") {
-            if (selectedWeeks.isNotEmpty()) return formatWeeksTh(selectedWeeks.sorted())
-            if (startWeek <= 0 && endWeek <= 0) return ""
-            val type = when (weekType) {
-                WEEK_TYPE_ODD -> "คี่"
-                WEEK_TYPE_EVEN -> "คู่"
-                else -> ""
-            }
-            val weeks = if (startWeek == endWeek) "สัปดาห์ $startWeek" else "สัปดาห์ $startWeek-$endWeek"
-            return if (type.isNotEmpty()) "$weeks ($type)" else weeks
-        }
         if (selectedWeeks.isNotEmpty()) return formatWeeksEn(selectedWeeks.sorted())
         if (startWeek <= 0 && endWeek <= 0) return ""
         val type = when (weekType) {
@@ -358,30 +357,6 @@ data class Course(
         }
         val weeks = if (startWeek == endWeek) "Week $startWeek" else "Weeks $startWeek-$endWeek"
         return if (type.isNotEmpty()) "$weeks ($type)" else weeks
-    }
-
-    /** [formatWeeks] 的泰文版。 */
-    private fun formatWeeksTh(sorted: List<Int>): String {
-        val groups = mutableListOf<String>()
-        var i = 0
-        while (i < sorted.size) {
-            val step2Run = extractRun(sorted, i, step = 2)
-            if (step2Run.size >= 3) {
-                val parity = if (step2Run.first() % 2 == 1) "คี่" else "คู่"
-                groups.add("${step2Run.first()}-${step2Run.last()} ($parity)")
-                i += step2Run.size
-                continue
-            }
-            val step1Run = extractRun(sorted, i, step = 1)
-            if (step1Run.size >= 3) {
-                groups.add("สัปดาห์ ${step1Run.first()}-${step1Run.last()}")
-                i += step1Run.size
-                continue
-            }
-            groups.add("สัปดาห์ ${sorted[i]}")
-            i++
-        }
-        return groups.joinToString(", ")
     }
 
     /** [formatWeeks] 的英文版，语义与合并规则逐条对应。 */

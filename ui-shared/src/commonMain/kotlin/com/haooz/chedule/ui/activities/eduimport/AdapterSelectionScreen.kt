@@ -283,9 +283,8 @@ private fun AdapterRow(
     onClick: () -> Unit
 ) {
     val dark = isAppDarkTheme()
-    // AI 仓库或泰语内置适配器叠一层主题蓝淡底，和拾光的人工适配区分开；深浅色与动态取色都跟随主题
-    val fromAiDock = adapter.source == AdapterData.SOURCE_AI_DOCK ||
-        adapter.source == AdapterData.SOURCE_THAI_PRESET
+    // AI 仓库生成的适配器叠一层主题蓝淡底，和拾光的人工适配区分开；深浅色与动态取色都跟随主题
+    val fromAiDock = adapter.source == AdapterData.SOURCE_AI_DOCK
     Surface(
         color = when {
             fromAiDock -> NexioTheme.colorScheme.primary.copy(alpha = if (NexioTheme.isDark) 0.16f else 0.12f)

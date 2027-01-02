@@ -35,11 +35,11 @@ jobs:
 
       # gradle/gradle-daemon-jvm.properties requires the configured Java toolchain.
       # Missing toolchain causes Gradle to hang silently during resolution.
-      - name: Set up JDK 25
+      - name: Set up JDK 26
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '26'
 
       # Avoid android-actions/setup-android@v3 because it tries to install the removed `tools` package.
       # Ubuntu runners include ANDROID_HOME, so sdkmanager works directly.

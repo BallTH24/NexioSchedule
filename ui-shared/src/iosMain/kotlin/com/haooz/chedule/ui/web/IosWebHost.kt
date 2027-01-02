@@ -21,13 +21,17 @@ import com.haooz.chedule.ui.utils.IosUiHost
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSError
 import platform.Foundation.NSTimer
+import platform.Foundation.NSHTTPCookie
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.UIKit.UIDevice
 import platform.UIKit.UIEdgeInsetsMake
 import platform.UIKit.UIScrollViewContentInsetAdjustmentBehavior
 import platform.WebKit.WKNavigation
+import platform.WebKit.WKNavigationAction
 import platform.WebKit.WKNavigationDelegateProtocol
+import platform.WebKit.WKUIDelegateProtocol
+import platform.WebKit.WKWindowFeatures
 import platform.WebKit.WKScriptMessage
 import platform.WebKit.WKScriptMessageHandlerProtocol
 import platform.WebKit.WKUserContentController
@@ -35,6 +39,9 @@ import platform.WebKit.WKUserScript
 import platform.WebKit.WKUserScriptInjectionTime
 import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
+import platform.WebKit.WKWebsiteDataStore
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import platform.darwin.NSObject
 
 private const val TAG = "IosWebHost"
@@ -115,7 +122,7 @@ private val DESKTOP_VIEWPORT_JS = """
 fun rememberIosWebHost(config: WebHostConfig, events: WebHostEvents): WebHost {
     val currentConfig by rememberUpdatedState(config)
     val currentEvents by rememberUpdatedState(events)
-    val controller = remember { IosWebHostController() }
+    val controller = remember { IosWebHostController(config.singleWindowSignIn) }
 
     // 回调随重组刷新：WebView 的 delegate 是长生命周期对象，持旧闭包会写到过期 state 上
     controller.onTitle = { currentEvents.onTitle(it) }
@@ -168,6 +175,8 @@ fun rememberIosWebHost(config: WebHostConfig, events: WebHostEvents): WebHost {
 
             override fun goBack() = controller.goBack()
 
+            override fun currentPageUrl(): String? = controller.webView.URL?.absoluteString
+
             override fun currentHostOrNull(): String? =
                 controller.currentHost()?.lowercase()?.removePrefix("www.")
 
@@ -177,6 +186,9 @@ fun rememberIosWebHost(config: WebHostConfig, events: WebHostEvents): WebHost {
                 controller.evalWithResult(js, onResult)
 
             override fun setImportTableId(tableId: String) = controller.core.setImportTableId(tableId)
+
+            override fun currentCookies(url: String?, onResult: (String?) -> Unit) =
+                controller.currentCookies(url, onResult)
         }
     }
 }
@@ -185,7 +197,7 @@ fun rememberIosWebHost(config: WebHostConfig, events: WebHostEvents): WebHost {
  * WKWebView 宿主本体。handler / navDelegate / timer 均由本对象强引用：addScriptMessageHandler 与
  * navigationDelegate 为 weak，不持有时回调不会到达。
  */
-private class IosWebHostController {
+private class IosWebHostController(private val signIn: Boolean) {
 
     var onTitle: (String) -> Unit = {}
     var onProgress: (Float) -> Unit = {}
@@ -202,9 +214,12 @@ private class IosWebHostController {
     )
 
     private val handler = BridgeHandler { name, args -> handle(name, args) }
+    private val uiDelegate = SameWebViewUIDelegate { request ->
+        webView.loadRequest(request)
+    }
     private val navDelegate = NavDelegate(
         onFinish = { title ->
-            NexioLog.d(TAG, "didFinish: $title")
+            if (!signIn) NexioLog.d(TAG, "didFinish: $title")
             title?.takeIf { it.isNotBlank() }?.let(onTitle)
             onProgress(1f)
         },
@@ -222,6 +237,7 @@ private class IosWebHostController {
         frame = platform.CoreGraphics.CGRectMake(0.0, 0.0, 0.0, 0.0),
         configuration = WKWebViewConfiguration().apply {
             userContentController = WKUserContentController().apply {
+                if (signIn) return@apply
                 addScriptMessageHandler(handler, HANDLER_NAME)
                 // 桥与 Promise 基础设施都走 document-start：脚本可能在页面早期就调用，
                 // 只靠 didFinish 注入会漏（Android 侧同理，见 WebCompatDelegate）。
@@ -231,6 +247,7 @@ private class IosWebHostController {
         },
     ).apply {
         navigationDelegate = navDelegate
+        UIDelegate = this@IosWebHostController.uiDelegate
         // 登录态与 Android 一样跨页面保存：默认 WKWebsiteDataStore 就是共享的
         opaque = false
         backgroundColor = platform.UIKit.UIColor.clearColor
@@ -302,6 +319,7 @@ private class IosWebHostController {
 
     /** 全量重装 document-start 脚本；顺序固定：桥 → Promise → 视口 → 网络记录器。 */
     private fun installScripts(desktop: Boolean) {
+        if (signIn) return
         webView.configuration.userContentController.removeAllUserScripts()
         webView.configuration.userContentController.apply {
             addUserScript(userScript(IOS_BRIDGE_JS))
@@ -340,6 +358,24 @@ private class IosWebHostController {
      * 执行 JS 并回传结果（AI 教务导入读页面/打接口）。WKWebView completion 回主线程，结果可能是 NSString/NSNumber/NSArray，
      * 统一 `toString()`：正常取脚本 `return` 的字符串，对象也能看到内容而非静默 null。
      */
+    fun currentCookies(url: String?, onResult: (String?) -> Unit) {
+        val targetUrl = url?.takeIf { it.isNotBlank() } ?: webView.URL?.absoluteString
+        val target = targetUrl?.let { NSURL.URLWithString(it) }
+        val targetHost = target?.host?.lowercase() ?: return onResult(null)
+        val targetPath = target.path.orEmpty().ifEmpty { "/" }
+        WKWebsiteDataStore.defaultDataStore().httpCookieStore.getAllCookies { cookies ->
+            val matched = cookies.orEmpty().filterIsInstance<NSHTTPCookie>().filter { cookie ->
+                val domain = cookie.domain.orEmpty().removePrefix(".").lowercase()
+                val path = cookie.path.orEmpty().trimEnd('/')
+                (targetHost == domain || targetHost.endsWith(".$domain")) &&
+                    (!signIn || targetPath == path || targetPath.startsWith("$path/"))
+            }
+            val header = matched.joinToString("; ") { "${it.name.orEmpty()}=${it.value.orEmpty()}" }
+            val result = header.takeIf { it.isNotBlank() }
+            dispatch_async(dispatch_get_main_queue()) { onResult(result) }
+        }
+    }
+
     fun evalWithResult(js: String, onResult: (String?) -> Unit) {
         webView.evaluateJavaScript(js) { result: Any?, _: NSError? ->
             onResult(result?.toString())
@@ -351,6 +387,7 @@ private class IosWebHostController {
         timer = null
         webView.stopLoading()
         webView.navigationDelegate = null
+        webView.UIDelegate = null
         webView.configuration.userContentController
             .removeScriptMessageHandlerForName(HANDLER_NAME)
     }
@@ -510,6 +547,24 @@ private class BridgeHandler(
         val name = body["m"] as? String ?: return
         val args = (body["a"] as? List<*>)?.map { it } ?: emptyList<Any?>()
         onMessage(name, args)
+    }
+}
+
+/** target="_blank" / window.open：不新建 WKWebView，直接把请求交给当前页面加载。 */
+private class SameWebViewUIDelegate(
+    private val onOpen: (NSURLRequest) -> Unit,
+) : NSObject(), WKUIDelegateProtocol {
+
+    override fun webView(
+        webView: WKWebView,
+        createWebViewWithConfiguration: WKWebViewConfiguration,
+        forNavigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures,
+    ): WKWebView? {
+        if (forNavigationAction.targetFrame == null && forNavigationAction.request.URL != null) {
+            onOpen(forNavigationAction.request)
+        }
+        return null
     }
 }
 

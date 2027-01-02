@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haooz.chedule.data.WIDGET_WALLPAPER_BLUR_DEFAULT
@@ -60,6 +61,8 @@ import com.haooz.chedule.data.WidgetAppearance
 import com.haooz.chedule.data.WidgetWallpaperCrop
 import com.haooz.chedule.data.WidgetWallpaperStore
 import com.haooz.chedule.data.appearance.ThemeMode
+import com.haooz.chedule.data.repo.CourseRepository
+import com.haooz.chedule.data.repo.WidgetCourseListMode
 import com.haooz.chedule.data.updateWidgetCropForGesture
 import com.haooz.chedule.i18n.CommonStr
 import com.haooz.chedule.i18n.SchedStr
@@ -71,13 +74,16 @@ import com.haooz.chedule.ui.screens.SheetCloseButton
 import com.haooz.chedule.ui.screens.SliderItem
 import com.haooz.chedule.ui.utils.AppMaterialSettings
 import com.haooz.chedule.ui.utils.isAppDarkTheme
+import com.haooz.chedule.ui.utils.isIosPlatform
 import com.haooz.nexioui.blurbottomsheet.BlurBottomSheet
 import com.haooz.nexioui.blurbottomsheet.BlurBottomSheetTablet
+import com.haooz.nexioui.dropdown.computeDragTransform
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.icon.extended.Close
 import com.haooz.nexioui.icon.extended.GridView
 import com.haooz.nexioui.icon.extended.Image
 import com.haooz.nexioui.interaction.InteractiveHighlight
+import com.haooz.nexioui.interaction.ProvideGlassPressLight
 import com.haooz.nexioui.motion.CustomizePageEasing
 import com.haooz.nexioui.navigationback.NavigationBackHandlerFor
 import com.haooz.nexioui.scrolledge.scrollEdge
@@ -177,7 +183,6 @@ fun WidgetCustomizeOverlay(
     val scope = rememberCoroutineScope()
     // 没壁纸可跟随时的兜底主题
     val appIsDark = isAppDarkTheme()
-
     val wallpaperKey = remember(request.page) { widgetWallpaperKey(request.page) }
     // 「进浮层那一刻」的快照：取消要**立刻**还回这个样子，不是等退场动画跑完再跳。
     // 壁纸是 var：冷启动时首帧可能是 null，等 LaunchedEffect 读盘回来要把它也更新掉。
@@ -198,7 +203,6 @@ fun WidgetCustomizeOverlay(
         else if (bitmap == null) ThemeMode.FOLLOW_APP
         else if (resolveWidgetDark(bitmap, ThemeMode.FOLLOW_WALLPAPER, appIsDark)) ThemeMode.DARK
         else ThemeMode.LIGHT
-
     val storedThemeMode = remember(wallpaperKey) {
         WidgetWallpaperStore.loadThemeMode(wallpaperKey)
     }
@@ -207,6 +211,14 @@ fun WidgetCustomizeOverlay(
     }
     val originalAppearance = remember(wallpaperKey) {
         WidgetWallpaperStore.loadAppearance(wallpaperKey)
+    }
+    val widgetRepo = remember { CourseRepository() }
+    val showListModeOption = !isIosPlatform && request.page == 0
+    val originalListMode = remember(showListModeOption) {
+        if (showListModeOption) widgetRepo.getWidgetListMode() else WidgetCourseListMode.AUTO
+    }
+    var listMode by remember(showListModeOption) {
+        mutableStateOf(originalListMode)
     }
     // 首帧就得有图：页面刚加载过，缓存里已经有了，同步取一份。
     // 交给 LaunchedEffect 会晚一帧 —— 表现就是「进浮层闪一下无壁纸」。
@@ -236,7 +248,6 @@ fun WidgetCustomizeOverlay(
     var showSheet by remember { mutableStateOf(false) }
     val sheetShift = remember { Animatable(0f) }
     var sheetHeightPx by remember { mutableFloatStateOf(0f) }
-
     LaunchedEffect(wallpaperKey) {
         // 只有缓存未命中（冷启动直进浮层）才需要读盘
         if (wallpaper != null || !WidgetWallpaperStore.exists(wallpaperKey)) return@LaunchedEffect
@@ -249,7 +260,6 @@ fun WidgetCustomizeOverlay(
             originalCrop = wallpaperCrop
         }
     }
-
     val move = remember { Animatable(0f) }
     val scrim = remember { Animatable(0f) }
     val toolAlpha = remember { Animatable(0f) }
@@ -290,9 +300,9 @@ fun WidgetCustomizeOverlay(
         themeMode = originalThemeMode
         autoTheme = storedThemeMode == ThemeMode.FOLLOW_WALLPAPER
         appearance = originalAppearance
+        listMode = originalListMode
         wallpaperDirty = false
     }
-
     fun cancel() {
         if (closing) return
         revertPreview()
@@ -317,11 +327,13 @@ fun WidgetCustomizeOverlay(
             }
             WidgetWallpaperStore.saveThemeMode(wallpaperKey, themeMode)
             WidgetWallpaperStore.saveAppearance(wallpaperKey, appearance)
+            if (showListModeOption) {
+                widgetRepo.setWidgetListMode(listMode)
+            }
             saving = false
             close(onApply)
         }
     }
-
     LaunchedEffect(Unit) {
         coroutineScope {
             launch {
@@ -343,7 +355,6 @@ fun WidgetCustomizeOverlay(
             }
         }
     }
-
     NavigationBackHandlerFor(
         enabled = true,
         onBackCompleted = {
@@ -351,7 +362,6 @@ fun WidgetCustomizeOverlay(
         },
         onBackCancelled = {},
     )
-
     val source = request.bounds
     var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
     // 源矩形换到本层坐标
@@ -385,7 +395,6 @@ fun WidgetCustomizeOverlay(
             changed
         }
     }
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -393,14 +402,12 @@ fun WidgetCustomizeOverlay(
     ) {
         val screenW = constraints.maxWidth.toFloat()
         val screenH = constraints.maxHeight.toFloat()
-
         val sourceW = if (sourceRect.width > 0f) sourceRect.width else screenW
         val sourceH = if (sourceRect.height > 0f) sourceRect.height else screenW
 
         // 只位移不缩放：落位后仍是原尺寸，用户改的是这张小部件本身，不是它的放大稿
         val targetLeft = (screenW - sourceW) / 2f
         val targetTop = (screenH - sourceH) / 2f
-
         Box(
             modifier = Modifier.fillMaxSize().layerBackdrop(
                 glassBackdrop,
@@ -474,7 +481,6 @@ fun WidgetCustomizeOverlay(
                 },
             )
         }
-
         }
 
         // 顶栏：取消 / 应用
@@ -577,7 +583,6 @@ fun WidgetCustomizeOverlay(
             val target = if (showSheet) sheetHeightPx / 2f else 0f
             sheetShift.animateTo(target, tween(320, easing = CustomizePageEasing))
         }
-
         WidgetCustomizeSheet(
             visible = showSheet,
             liquidGlassBackdrop = glassBackdrop,
@@ -586,6 +591,9 @@ fun WidgetCustomizeOverlay(
                 themeMode = it
                 autoTheme = false
             },
+            showListModeOption = showListModeOption,
+            listMode = listMode,
+            onListModeChange = { listMode = it },
             appearance = appearance,
             onAppearanceChange = { appearance = it },
             hasWallpaper = wallpaper != null,
@@ -609,6 +617,7 @@ private fun WidgetChromeCapsule(
         InteractiveHighlight(
             animationScope = animationScope,
             isDark = { GlassEnvironment.isDark },
+            useGlassLight = { AppMaterialSettings.glassEffectsEnabled() },
         )
     }
     val glassEffectsOn = AppMaterialSettings.glassEffectsEnabled()
@@ -636,44 +645,52 @@ private fun WidgetChromeCapsule(
     }
     val capsuleSurface: (androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit)? =
         if (glassEffectsOn) null else ({ drawRect(containerColor.copy(AppMaterialSettings.solidSurfaceAlpha(0.8f))) })
-    Box(
-        modifier = Modifier
-            .width(84.dp)
-            .height(40.dp)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { capsuleShape },
-                effects = capsuleEffects,
-                layerBlock = {
-                    val progress = highlight.pressProgress
-                    val scale = 1f + 2f.dp.toPx() / 40.dp.toPx() * progress
-                    scaleX = scale
-                    scaleY = scale
-                    val offset = highlight.offset
-                    translationX = size.minDimension * 0.05f * offset.x / size.maxDimension
-                    translationY = size.minDimension * 0.05f * offset.y / size.maxDimension
-                },
-                onDrawSurface = capsuleSurface,
+    ProvideGlassPressLight(highlight) {
+        Box(
+            modifier = Modifier
+                .width(84.dp)
+                .height(40.dp)
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { capsuleShape },
+                    effects = capsuleEffects,
+                    layerBlock = {
+                        val drag = computeDragTransform(
+                            width = size.width,
+                            height = size.height,
+                            fraction = 1f,
+                            pressProgress = highlight.pressProgress,
+                            offset = highlight.offset,
+                            shapeAspectRatio = 1f,
+                        )
+                        scaleX = drag.scaleX
+                        scaleY = drag.scaleY
+                        translationX = drag.translationX
+                        translationY = drag.translationY
+                    },
+                    onDrawSurface = capsuleSurface,
+                    melt = glassEffectsOn,
+                )
+                .clickable(
+                    interactionSource = null,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                        onClick()
+                    }
+                )
+                .then(highlight.modifier)
+                .then(highlight.gestureModifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium
             )
-            .clickable(
-                interactionSource = null,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                    onClick()
-                }
-            )
-            .then(highlight.modifier)
-            .then(highlight.gestureModifier),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium
-        )
+        }
     }
 }
 
@@ -708,13 +725,15 @@ private fun WidgetToolButton(
     }
 }
 
-
 /** 小部件自定义面板：标准 bottom sheet，内容沿用深色主题与两个滑杆。 */
 @Composable
 private fun WidgetCustomizeSheet(
     visible: Boolean,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    showListModeOption: Boolean,
+    listMode: WidgetCourseListMode,
+    onListModeChange: (WidgetCourseListMode) -> Unit,
     appearance: WidgetAppearance,
     onAppearanceChange: (WidgetAppearance) -> Unit,
     /** 没有壁纸时「壁纸模糊」没意义，直接禁用（右侧显示「需设置壁纸」） */
@@ -785,6 +804,59 @@ private fun WidgetCustomizeSheet(
                     }
                 }
             }
+            if (showListModeOption) {
+                SheetCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                    ) {
+                        Text(
+                            text = SchedStr.widgetListMode(),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = NexioTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(start = 2.dp, bottom = 10.dp)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            WidgetListModeOptions.forEach { option ->
+                                val selected = listMode == option
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(36.dp)
+                                        .clip(ContinuousCapsule())
+                                        .background(
+                                            if (selected) NexioTheme.colorScheme.primary
+                                            else NexioTheme.colorScheme.surfaceContainerHighest
+                                        )
+                                        .clickable(
+                                            interactionSource = null,
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = { onListModeChange(option) }
+                                        )
+                                        .padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = widgetListModeLabel(option),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = if (selected) Color.White
+                                        else NexioTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             SheetCard {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     SliderItem(
@@ -825,9 +897,9 @@ private fun WidgetCustomizeSheet(
             }
         }
     }
-    // 主题档位、字号/模糊与壁纸有无决定面板像素
-    val contentRecordKey = remember(themeMode, appearance, hasWallpaper) {
-        listOf(themeMode, appearance, hasWallpaper)
+    // 主题档位、列表样式、字号/模糊与壁纸有无决定面板像素
+    val contentRecordKey = remember(themeMode, showListModeOption, listMode, appearance, hasWallpaper) {
+        listOf(themeMode, showListModeOption, listMode, appearance, hasWallpaper)
     }
     val contentMustRecord: () -> Boolean = remember(contentScroll) {
         { contentScroll.isScrollInProgress }
@@ -872,6 +944,18 @@ private val WidgetThemeOptions = listOf(
 private fun widgetThemeLabel(mode: ThemeMode): String = when (mode) {
     ThemeMode.FOLLOW_APP -> SchedStr.followSystem()
     else -> mode.label
+}
+
+private val WidgetListModeOptions = listOf(
+    WidgetCourseListMode.AUTO,
+    WidgetCourseListMode.STRETCH,
+    WidgetCourseListMode.SCROLLABLE,
+)
+
+private fun widgetListModeLabel(mode: WidgetCourseListMode): String = when (mode) {
+    WidgetCourseListMode.AUTO -> SchedStr.widgetListModeAuto()
+    WidgetCourseListMode.STRETCH -> SchedStr.widgetListModeStretch()
+    WidgetCourseListMode.SCROLLABLE -> SchedStr.widgetListModeScrollable()
 }
 
 /** 字号倍率可调区间：80%~150%，按整数百分比调节 */

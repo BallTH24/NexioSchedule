@@ -1,5 +1,6 @@
 package com.haooz.chedule.ui.navigation
 
+import com.haooz.chedule.ui.navigation.CalDavImportRoute
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -28,6 +29,7 @@ import com.haooz.chedule.i18n.AboutStr
 import com.haooz.chedule.R
 import com.haooz.chedule.i18n.AndroidMiscStr
 import com.haooz.chedule.i18n.AppLanguage
+import com.haooz.chedule.i18n.BackupStr
 import com.haooz.chedule.i18n.SettingsStr
 import com.haooz.chedule.reminder.CourseReminderHelper
 import com.haooz.chedule.reminder.IslandNotificationHelper
@@ -39,10 +41,9 @@ import com.haooz.chedule.ui.screens.invalidateWeatherCache
 import com.haooz.chedule.ui.utils.AndroidBackupFileController
 import com.haooz.chedule.ui.utils.AndroidDiagnosticRecorder
 import com.haooz.chedule.ui.utils.AndroidReminderController
-import com.haooz.chedule.BuildConfig
 import com.haooz.chedule.ui.utils.AndroidScheduleFileController
-import com.haooz.chedule.ui.utils.FeatureLog
 import com.haooz.chedule.ui.utils.createAppUpdateController
+import com.haooz.chedule.ui.utils.FeatureLog
 import com.haooz.chedule.ui.utils.ShareCodeApi
 import com.haooz.chedule.ui.utils.ShareCodeFetchResult
 import com.haooz.chedule.ui.utils.ThirdPartyShareImporter
@@ -102,7 +103,6 @@ fun AppRouteContent(
                 },
             )
         }
-        AppRoute.AppreciateAuthor -> AppreciateAuthorRoute(router)
 
         // 文档壳路由，Android 注入平台能力。
         // context/activity 在组合期取好再捕获：LocalContext.current 是 @Composable getter，写进非组合 lambda 编不过。
@@ -133,7 +133,6 @@ fun AppRouteContent(
             UpdateSettingsRoute(
                 router = router,
                 updateController = remember { createAppUpdateController(context) },
-                isStoreBuild = BuildConfig.IS_STORE_BUILD,
             )
         }
 
@@ -282,7 +281,9 @@ fun AppRouteContent(
             isInFreeformWindow = isInFreeformWindow(),
         )
         AppRoute.EducationalImport -> AndroidEducationalImportRoute(router)
+        AppRoute.CalDavImport -> CalDavImportRoute(router)
         AppRoute.WebImport -> AndroidWebImportRoute(router)
+        AppRoute.CampusCookieCapture -> AndroidCampusCookieCaptureRoute(router)
         // AI 教务导入：第一步输入网址（内嵌），第二步全屏网页
         AppRoute.AiEduUrlEntry -> AiEduUrlEntryRoute(router)
         // 同一个网页宿主，只是脚本由模型现场写（沙箱接住，课程走本地预览）
@@ -336,8 +337,19 @@ private fun AndroidBackupAndMigrationRoute(
                 onSharingChanged = onSharingChanged,
             )
         },
-        // 手环推送
-        onExportToWearable = { name -> WearableScheduleSync.exportToWearable(context, name) },
+        // 手环推送：打包（几万字节 JSON）与落盘都在 IO 线程；进度写进 WearableScheduleSync 的
+        // 全局状态，由 App 根部的弹窗渲染 —— 导出页关掉了也照样能弹确认框。
+        onExportToWearable = { name ->
+            withContext(Dispatchers.IO) {
+                WearableScheduleSync.exportToWearable(context, name)
+            }
+            Unit
+        },
+        // 失败弹窗里的日志复制到系统剪贴板（用户反馈时直接粘出来）
+        onCopyToClipboard = { text ->
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText(BackupStr.exportToWearable(), text))
+        },
         // 手表蓝牙推送（扫描 + 分片写入）
         watchSyncController = rememberWatchSyncController(),
         // 同步到日历（缺权限时点一下就申请）
@@ -433,6 +445,15 @@ private fun AndroidEducationalImportRoute(router: AppRouter) {
     EducationalImportRoute(
         router = router,
         isInFreeformWindow = isInFreeformWindow(),
+    )
+}
+
+/** 校园功能包获取 Cookie：独立一层（右侧推入），复用 WebViewScreen。 */
+@Composable
+private fun AndroidCampusCookieCaptureRoute(router: AppRouter) {
+    CampusCookieCaptureRoute(
+        router = router,
+        webHostFactory = { config, events -> rememberAndroidWebHost(config, events) },
     )
 }
 

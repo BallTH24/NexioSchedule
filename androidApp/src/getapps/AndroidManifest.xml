@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Store build (Xiaomi GetApps): updates are delivered via the app store, never sideloaded APKs. -->
+    <!-- Store build (GetApps / app stores): updates are delivered via the store, never sideloaded APKs. -->
     <uses-permission
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"
         tools:node="remove" />

@@ -24,19 +24,19 @@ object AiProviders {
         // https://ai.google.dev/gemini-api/docs/openai
         AiProviderPreset(
             "gemini", "Gemini", "https://generativelanguage.googleapis.com/v1beta/openai",
-            listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"),
+            listOf("gemini-3.8-flash", "gemini-helium", "gemini-4-neon", "gemini-4-carbon"),
         ),
 
-        // https://platform.openai.com/docs/models
+        // https://platform.openai.com/docs/models — GPT-6.3 / GPT-6.2 series
         AiProviderPreset(
             "gpt", "OpenAI (GPT)", "https://api.openai.com/v1",
-            listOf("gpt-4o-mini", "gpt-4o", "gpt-4.1"),
+            listOf("gpt-6.2-sol", "gpt-6.1-terra", "gpt-6.3-astra", "gpt-6-luna"),
         ),
 
         // https://docs.anthropic.com/en/api/openai-sdk
         AiProviderPreset(
             "claude", "Claude", "https://api.anthropic.com/v1",
-            listOf("claude-sonnet-4-20250514", "claude-3-5-haiku-20241022"),
+            listOf("claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5"),
         ),
 
         // https://docs.x.ai

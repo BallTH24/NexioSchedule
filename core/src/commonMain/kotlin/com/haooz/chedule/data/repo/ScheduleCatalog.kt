@@ -6,6 +6,7 @@ import com.haooz.chedule.data.holiday.HolidayManager
 import com.haooz.chedule.data.model.TimeConfig
 import com.haooz.chedule.data.platform.NexioLog
 import com.haooz.chedule.data.repo.CourseRepository.Companion.DEFAULT_FOLDER_ID
+import com.haooz.chedule.data.platform.displayText
 import com.haooz.chedule.data.repo.CourseRepository.Companion.DEFAULT_FOLDER_NAME
 import com.haooz.chedule.data.repo.CourseRepository.Companion.KEY_CURRENT_SCHEDULE_ID
 import com.haooz.chedule.data.repo.CourseRepository.Companion.KEY_DEFAULT_FOLDER_MIGRATED
@@ -300,7 +301,7 @@ internal class ScheduleCatalog(private val host: Host) {
                 val merged = (existing.schedules + ungrouped).distinct()
                 folders[index] = existing.copy(schedules = names.filter { it in merged })
             } else {
-                folders.add(ScheduleFolder(DEFAULT_FOLDER_ID, DEFAULT_FOLDER_NAME, ungrouped))
+                folders.add(ScheduleFolder(DEFAULT_FOLDER_ID, CourseRepository.localizedDefaultFolderName(), ungrouped))
             }
             saveScheduleFolders(folders)
         }
@@ -403,5 +404,10 @@ internal class ScheduleCatalog(private val host: Host) {
     private companion object {
         const val TAG = "ScheduleCatalog"
         const val DEFAULT_SCHEDULE_NAME = "默认课表"
+        const val LEGACY_DEFAULT_SCHEDULE_NAME = "默认课表"
     }
 }
+
+/** Returns localized default schedule display name without renaming stored schedules. */
+internal fun localizedDefaultScheduleName(): String =
+    displayText("默认课表", "Default schedule", th = "ตารางเรียนเริ่มต้น")

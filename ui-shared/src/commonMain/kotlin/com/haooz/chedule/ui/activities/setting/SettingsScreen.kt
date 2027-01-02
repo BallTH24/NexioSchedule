@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -92,12 +91,13 @@ import com.haooz.chedule.viewmodel.CourseViewModel
 import com.haooz.chedule.viewmodel.ScheduleViewModel
 import com.haooz.chedule.viewmodel.SettingsViewModel
 import com.haooz.chedule.viewmodel.ShiftViewModel
+import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import kotlinx.datetime.number
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import com.haooz.nexioui.button.ButtonDefaults
-import com.haooz.chedule.ui.components.HardwareCard as Card
+import com.haooz.nexioui.card.Card
 import androidx.compose.material3.Icon
 import com.haooz.nexioui.basiccomponent.PreferenceFlash
 import com.haooz.nexioui.button.Button
@@ -235,7 +235,7 @@ private fun SettingsEntryRow(
 @Composable
 internal fun SettingsEntryIcon(accent: Color, content: @Composable (Color) -> Unit) {
     val resolver = rememberSettingsAccentResolver()
-    val shape = remember { RoundedCornerShape(8.dp) }
+    val shape = remember { ContinuousRoundedRectangle(8.dp) }
     Box(
         modifier = Modifier
             .size(28.dp)
@@ -307,24 +307,22 @@ internal fun AiFeaturesIcon() {
 /** 关掉莫奈时的品牌版：白底 + 灰色描边 + 橙蓝渐变。 */
 @Composable
 private fun BrandAiTile(iconPath: Path) {
-    val shape = remember { RoundedCornerShape(8.dp) }
+    val shape = remember { ContinuousRoundedRectangle(8.dp) }
     val outline = if (isAppDarkTheme()) {
         Color.White.copy(alpha = 0.16f)
     } else {
         NexioTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     }
-    val gradient = remember {
-        Brush.linearGradient(
-            colors = listOf(
-                Color(0xFFFF6A00),
-                Color(0xFFFFAA40),
-                Color(0xFF7FB6DE),
-                Color(0xFF008CFF)
-            ),
-            start = Offset(97f, 97f),
-            end = Offset(926f, 926f),
-        )
-    }
+    val gradient = Brush.linearGradient(
+        colors = listOf(
+            Color(0xFFFF6A00),
+            Color(0xFFFFAA40),
+            Color(0xFF7FB6DE),
+            Color(0xFF008CFF)
+        ),
+        start = Offset(97f, 97f),
+        end = Offset(926f, 926f),
+    )
     Box(
         modifier = Modifier
             .size(28.dp)
@@ -456,6 +454,8 @@ fun SettingsScreen(
     showSearch: Boolean = true,
     /** 直接指定列表顶部内边距。 */
     listTopPaddingOverride: Dp? = null,
+    /** 直接指定列表横向内边距（平板左栏对称边距用）。 */
+    horizontalPaddingOverride: Dp? = null,
     /** 由外壳持有，滚动中给采样层补录用 */
     listState: LazyListState = rememberLazyListState(),
 ) {
@@ -503,7 +503,7 @@ fun SettingsScreen(
     }
     val isDark = isAppDarkTheme()
     val isTablet = isTabletWidth()
-    val tabletHorizontalPadding = if (isTablet) 20.dp else 16.dp
+    val tabletHorizontalPadding = horizontalPaddingOverride ?: if (isTablet) 20.dp else 16.dp
     val nativeChromeInset = LocalHostNavigation.current
         ?.takeIf { it.showsNativeTabBar && !isTablet }
         ?.bottomBarInset?.toFloat()?.dp
@@ -779,6 +779,7 @@ fun SettingsScreen(
                                     openRoute(AppRoute.About)
                                 }
                             )
+                            // WeChat QR donation screen hidden in Thailand & Global fork.
                         }
                     }
                 }

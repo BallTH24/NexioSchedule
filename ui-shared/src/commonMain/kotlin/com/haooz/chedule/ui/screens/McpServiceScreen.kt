@@ -208,13 +208,10 @@ fun McpServiceScreen(
                                 color = theme.onSurface,
                             )
                             Text(
-                                text = when (com.haooz.chedule.i18n.AppLanguage.resolved) {
-                                    com.haooz.chedule.i18n.AppLang.ZH,
-                                    com.haooz.chedule.i18n.AppLang.ZH_TW,
-                                    com.haooz.chedule.i18n.AppLang.ZH_HK -> tool.descriptionZh
-                                    com.haooz.chedule.i18n.AppLang.TH -> tool.descriptionTh
-                                    com.haooz.chedule.i18n.AppLang.JA,
-                                    com.haooz.chedule.i18n.AppLang.EN -> tool.descriptionEn
+                                text = if (com.haooz.chedule.i18n.AppLanguage.isZh) {
+                                    tool.descriptionZh
+                                } else {
+                                    tool.descriptionEn
                                 },
                                 fontSize = 13.sp,
                                 color = theme.onSurfaceVariantSummary,

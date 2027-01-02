@@ -1,11 +1,12 @@
 package com.haooz.chedule.ui.activities.weather
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -14,13 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -34,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.haooz.chedule.i18n.L
 import com.haooz.chedule.i18n.WeatherStr
 import com.haooz.chedule.ui.components.text.material.Text
 import com.haooz.chedule.weather.WeatherSnapshot
@@ -43,11 +40,15 @@ import com.haooz.chedule.weather.windDegFromName
 import com.haooz.chedule.weather.windDirDisplay
 import com.haooz.chedule.weather.windPowerDisplay
 import com.haooz.chedule.weather.windPowerFromKmh
+import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.Clock
+import com.haooz.nexioui.card.Card
+import com.haooz.nexioui.card.CardDefaults
 import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.nexioui.card.PressFeedbackType
 
 /**
  * 「详细数据」：独立的正方形卡，一行两张。红线：
@@ -132,14 +133,19 @@ internal fun readingOf(snapshot: WeatherSnapshot, kind: DetailMetric): MetricRea
             "°",
             WeatherStr.feelsCaption(now.feelsLikeC),
         )
-        DetailMetric.Wind -> MetricReading(
-            windDirDisplay(now.windDir).ifBlank { WeatherStr.wind() },
-            windPowerDisplay(now.windPower).ifBlank { windPowerFromKmh(now.windSpeedKmh) }.ifBlank { "—" },
-            caption = listOf(
-                windDirDisplay(now.windDir),
-                now.windSpeedKmh?.let { "${trimNum(it)} ${WeatherStr.unitKmh()}" }.orEmpty(),
-            ).filter { it.isNotBlank() }.joinToString(" · "),
-        )
+        DetailMetric.Wind -> {
+            val localizedWindDir = windDirDisplay(now.windDir)
+            val rawWindPower = now.windPower.ifBlank { windPowerFromKmh(now.windSpeedKmh) }
+            MetricReading(
+                localizedWindDir.ifBlank { WeatherStr.wind() },
+                windPowerDisplay(rawWindPower).ifBlank { "—" },
+                // 瓦片只放方位与风级；面板里要看走势（km/h），所以把风速写进这句解读
+                caption = listOf(
+                    localizedWindDir,
+                    now.windSpeedKmh?.let { "${trimNum(it)} ${WeatherStr.unitKmh()}" }.orEmpty(),
+                ).filter { it.isNotBlank() }.joinToString(" · "),
+            )
+        }
         DetailMetric.Pressure -> MetricReading(
             WeatherStr.pressure(),
             now.pressureHpa?.toString() ?: "—",
@@ -153,17 +159,25 @@ internal fun readingOf(snapshot: WeatherSnapshot, kind: DetailMetric): MetricRea
         )
         DetailMetric.Sun -> {
             val sun = sunState(snapshot)
-            MetricReading(WeatherStr.sunset(), sun.text, caption = sun.caption)
+            val beforeSunrise = sun.caption == WeatherStr.sunrise()
+            MetricReading(
+                label = if (beforeSunrise) WeatherStr.sunrise() else WeatherStr.sunset(),
+                value = sun.text,
+                caption = if (beforeSunrise) "" else sun.caption,
+            )
         }
     }
 }
 
-internal fun LazyListScope.detailGridItems(snapshot: WeatherSnapshot, onOpen: (DetailMetric) -> Unit) {
+@Composable
+internal fun DetailGrid(snapshot: WeatherSnapshot, onOpen: (DetailMetric) -> Unit) {
     val metrics = detailMetrics(snapshot)
     if (metrics.isEmpty()) return
-    val rows = metrics.chunked(2)
-    rows.forEachIndexed { rowIdx, row ->
-        item(key = "detail-row-$rowIdx", contentType = "detail-row") {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(CARD_GAP),
+    ) {
+        metrics.chunked(2).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(CARD_GAP),
@@ -230,13 +244,18 @@ private fun Tile(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = remember { RoundedCornerShape(20.dp) }
-    Column(
-        modifier = modifier
-            .aspectRatio(1f)
-            .weatherGlassSurface(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(CARD_PAD),
+    val shape = remember { ContinuousRoundedRectangle(20.dp) }
+    Card(
+        modifier = modifier.aspectRatio(1f).weatherGlassSurface(shape),
+        insideMargin = PaddingValues(CARD_PAD),
+        colors = CardDefaults.defaultColors(
+            color = Color.Transparent,
+            contentColor = NexioTheme.colorScheme.onSurface,
+        ),
+        // 缩放反馈在玻璃卡上会让四周透出底色、看起来像"压暗"，只保留点击的水波纹
+        pressFeedbackType = PressFeedbackType.None,
+        showIndication = onClick != null,
+        onClick = onClick,
     ) {
         Text(
             text = title,
@@ -369,32 +388,23 @@ private fun FillBar(frac: Float, color: Color) {
 
 @Composable
 private fun GradientBar(frac: Float, colors: List<Color>) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(14.dp)
-            .drawWithCache {
-                val barH = 6.dp.toPx()
-                val top = (size.height - barH) / 2f
-                val radius = CornerRadius(barH / 2f)
-                val barBrush = Brush.horizontalGradient(colors)
-                val r = barH * 0.62f
-                val x = (size.width * frac.coerceIn(0f, 1f)).coerceIn(r, size.width - r)
-                val dotCenter = Offset(x, size.height / 2f)
-                val stroke = Stroke(1.2.dp.toPx())
-                val outlineColor = Color.Black.copy(alpha = 0.22f)
-                onDrawBehind {
-                    drawRoundRect(
-                        brush = barBrush,
-                        topLeft = Offset(0f, top),
-                        size = Size(size.width, barH),
-                        cornerRadius = radius,
-                    )
-                    drawCircle(Color.White, radius = r, center = dotCenter)
-                    drawCircle(outlineColor, radius = r, center = dotCenter, style = stroke)
-                }
-            }
-    )
+    Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+        val barH = 6.dp.toPx()
+        val top = (size.height - barH) / 2f
+        val radius = CornerRadius(barH / 2f)
+        drawRoundRect(
+            brush = Brush.horizontalGradient(colors),
+            topLeft = Offset(0f, top),
+            size = Size(size.width, barH),
+            cornerRadius = radius,
+        )
+        // 圆点：白心 + 一圈更亮的描边（深色底上白点本身就够跳，描边只是防止落在浅黄段看不清）
+        val r = barH * 0.62f
+        val x = (size.width * frac.coerceIn(0f, 1f)).coerceIn(r, size.width - r)
+        val center = Offset(x, size.height / 2f)
+        drawCircle(Color.White, radius = r, center = center)
+        drawCircle(Color.Black.copy(alpha = 0.22f), radius = r, center = center, style = Stroke(1.2.dp.toPx()))
+    }
 }
 
 // ── 风：指北针 ────────────────────────────────────────────────────────
@@ -551,48 +561,36 @@ private fun PressureTile(
     val base = NexioTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.22f)
     val hint = NexioTheme.colorScheme.onSurfaceVariantSummary
     Tile(reading.label, onClick, modifier) {
-        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawWithCache {
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        val pr = size.minDimension / 2f - 2.dp.toPx()
-                        val tickLen = size.minDimension * 0.052f
-                        val inner = pr - tickLen
-                        val frac = pressure?.let {
-                            ((it - PRESSURE_MIN) / (PRESSURE_MAX - PRESSURE_MIN)).toFloat().coerceIn(0f, 1f)
-                        }
-                        val ticks = 60
-                        val litStroke = 2.dp.toPx()
-                        val baseStroke = 1.2.dp.toPx()
-                        val starts = Array(ticks + 1) { i ->
-                            val a = (GAUGE_START_DEG + GAUGE_SWEEP_DEG * i / ticks) * PI / 180.0
-                            val dx = cos(a).toFloat()
-                            val dy = sin(a).toFloat()
-                            Offset(c.x + dx * inner, c.y + dy * inner)
-                        }
-                        val ends = Array(ticks + 1) { i ->
-                            val a = (GAUGE_START_DEG + GAUGE_SWEEP_DEG * i / ticks) * PI / 180.0
-                            val dx = cos(a).toFloat()
-                            val dy = sin(a).toFloat()
-                            Offset(c.x + dx * pr, c.y + dy * pr)
-                        }
-                        val litMax = if (frac != null) (frac * ticks).toInt() else -1
-                        onDrawBehind {
-                            for (i in 0..ticks) {
-                                val lit = i <= litMax
-                                drawLine(
-                                    color = if (lit) accent else base,
-                                    start = starts[i],
-                                    end = ends[i],
-                                    strokeWidth = if (lit) litStroke else baseStroke,
-                                    cap = StrokeCap.Round,
-                                )
-                            }
-                        }
-                    }
-            )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            // 表盘直径 = 内容区的短边（标题吃掉 19dp 之后剩下的整块地）。
+            val r = minOf(maxWidth, maxHeight) / 2 - 2.dp
+            // 弧线端点（±45°）在盒内的水平位置离圆心 r·cos45°，两个词就从那里再往里缩一点；
+            // 竖直方向直接贴底 —— 端点本来就在盒子下部，贴底就是"紧挨着端点下方"。
+            val endInset = maxOf(maxWidth / 2 - r * COS45 + 6.dp, 0.dp)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val c = center
+                // 与上面同一套几何：短边定直径，圆在容器里居中（容器不是正方形时也不变形）
+                val pr = size.minDimension / 2f - 2.dp.toPx()
+                val tickLen = size.minDimension * 0.052f
+                val frac = pressure?.let {
+                    ((it - PRESSURE_MIN) / (PRESSURE_MAX - PRESSURE_MIN)).toFloat().coerceIn(0f, 1f)
+                }
+                val ticks = 60
+                for (i in 0..ticks) {
+                    val lit = frac != null && i <= (frac * ticks)
+                    val a = (GAUGE_START_DEG + GAUGE_SWEEP_DEG * i / ticks) * PI / 180.0
+                    val dx = cos(a).toFloat()
+                    val dy = sin(a).toFloat()
+                    val inner = pr - tickLen
+                    drawLine(
+                        color = if (lit) accent else base,
+                        start = Offset(c.x + dx * inner, c.y + dy * inner),
+                        end = Offset(c.x + dx * pr, c.y + dy * pr),
+                        strokeWidth = if (lit) 2.dp.toPx() else 1.2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -612,23 +610,24 @@ private fun PressureTile(
                     maxLines = 1,
                 )
             }
-            Row(
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.76f),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = WeatherStr.pressureLow(),
-                    fontSize = 11.sp,
-                    color = hint,
-                    maxLines = 1,
-                )
-                Text(
-                    text = WeatherStr.pressureHigh(),
-                    fontSize = 11.sp,
-                    color = hint,
-                    maxLines = 1,
-                )
-            }
+            Text(
+                text = WeatherStr.pressureLow(),
+                fontSize = 11.sp,
+                color = hint,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = endInset),
+            )
+            Text(
+                text = WeatherStr.pressureHigh(),
+                fontSize = 11.sp,
+                color = hint,
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = endInset),
+            )
         }
     }
 }
@@ -715,27 +714,36 @@ private fun SunTile(
                 }
             }
             SunArc(sun.progress, Modifier.fillMaxWidth().height(44.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                SunClock(L("日出", "Rise", "日出", "日出", "日の出", th = "ขึ้น")(), sun.rise)
-                SunClock(L("日落", "Set", "日落", "日落", "日の入り", th = "ตก")(), sun.set)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SunClock(WeatherStr.sunrise(), sun.rise, Modifier.weight(1f), Alignment.Start)
+                SunClock(WeatherStr.sunset(), sun.set, Modifier.weight(1f), Alignment.End)
             }
         }
     }
 }
 
 @Composable
-private fun SunClock(label: String, clock: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun SunClock(
+    label: String,
+    clock: String,
+    modifier: Modifier = Modifier,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+) {
+    Column(modifier = modifier, horizontalAlignment = horizontalAlignment) {
         Text(
             text = label,
             fontSize = 11.sp,
             color = NexioTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.width(3.dp))
         Text(
             text = clock.ifBlank { "—" },
             fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
             color = NexioTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.9f),
             maxLines = 1,
         )

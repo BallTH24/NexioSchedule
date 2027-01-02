@@ -240,7 +240,7 @@ fun SchoolSelectionScreen(
                         contentPadding = PaddingValues(
                             start = tabletHorizontalPadding,
                             end = tabletHorizontalPadding,
-                            top = topContentPadding,
+                            top = topContentPadding + 16.dp,
                             bottom = 60.dp
                         )
                     ) {

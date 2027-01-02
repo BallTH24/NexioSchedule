@@ -1,4 +1,4 @@
-// Cross-platform shared data layer (KMP).
+// 跨平台共享数据层（KMP）。
 
 import org.gradle.api.tasks.testing.Test
 
@@ -12,9 +12,9 @@ sqldelight {
     databases {
         create("NexioDatabase") {
             packageName.set("com.haooz.chedule.data.db")
-            // Migration baseline: run generateCommonMainNexioDatabaseSchema before schema bumps.
+            // 迁移基线：加新版本前先跑 generateCommonMainNexioDatabaseSchema。
             schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
-            // Fail compilation on missing migrations to avoid runtime data loss.
+            // 迁移缺失时编译失败，避免运行时丢数据。
             verifyMigrations.set(true)
         }
     }
@@ -22,12 +22,12 @@ sqldelight {
 
 kotlin {
     compilerOptions {
-        // AiClient / AiTransport use expect/actual classes (still Beta in Kotlin).
+        // AiClient / AiTransport 是 expect/actual class，Kotlin 仍标 Beta。
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
     android {
         namespace = "com.haooz.chedule.core"
-        // Compose 1.13 AAR metadata requires compileSdk >= 37.1
+        // Compose 1.13 的 AAR 元数据要求 compileSdk ≥ 37.1
         compileSdk {
             version = release(37) {
                 minorApiLevel = 1
@@ -38,7 +38,7 @@ kotlin {
     }
     jvm()
 
-    // iOS disabled by default (enable with -Pnexio.ios=true).
+    // iOS 默认关闭（-Pnexio.ios=true 开启）。
     val enableIos = (project.findProperty("nexio.ios") as? String)?.toBoolean() ?: false
     if (enableIos) {
         listOf(
@@ -50,9 +50,9 @@ kotlin {
                     definitionFile.set(project.file("src/nativeInterop/cinterop/apple-sysctl.def"))
                     packageName = "applesysctl"
                 }
-                // AI envelope crypto via Rust (see native/nexio-native/src/ai_crypto.rs).
-                // Static library built by :ui-shared buildRustIos*; core declares binding only;
-                // final linking happens in the upper NexioShared framework.
+                // AI 信封加密走 Rust（与鸿蒙同一份实现，见 native/nexio-native/src/ai_crypto.rs）。
+                // 静态库由 :ui-shared 的 buildRustIos* 编出来，core 只声明绑定：
+                // klib 里记下 -libraryPath，真正的链接发生在上层的 NexioShared framework。
                 cinterops.create("nexio") {
                     definitionFile.set(rootProject.file("native/nexio-native/nexio.def"))
                     includeDirs(rootProject.file("native/nexio-native/include"))
@@ -66,8 +66,8 @@ kotlin {
     }
 
     sourceSets {
-        // Use real secret file when present; otherwise fall back to empty stub.
-        // Uses fileContents instead of exists() so key changes invalidate config cache.
+        // 密钥文件存在时用真实值，否则用仓库内的空值兜底。
+        // 用 fileContents 而非 exists()，密钥增删才能让配置缓存失效。
         val secretKey = layout.projectDirectory.file(
             "src/accessKeySecret/kotlin/com/haooz/chedule/data/platform/AccessKey.kt",
         )
@@ -79,7 +79,7 @@ kotlin {
             )
         }
 
-        // Android and Desktop share java.io.File implementations.
+        // Android 与桌面共用 java.io.File 系实现。
         androidMain {
             kotlin.srcDir("src/jvmShared/kotlin")
         }
@@ -88,7 +88,7 @@ kotlin {
         }
 
         commonMain.dependencies {
-            // Exposed in public signatures; must be api.
+            // 以下三项出现在公开签名里，必须 api。
             api(libs.kotlinx.datetime)
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.serialization.json)
@@ -96,7 +96,7 @@ kotlin {
         }
 
         androidMain.dependencies {
-            // Networking via OkHttp; Ktor pulls conflicting coroutines/datetime versions.
+            // 网络走 OkHttp；Ktor 会带进自己的 coroutines / datetime 版本。
             implementation(libs.okhttp)
             implementation(libs.sqldelight.android.driver)
         }
@@ -116,7 +116,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
 
-        // JVM-only: Gson parity for ScheduleCodec and SQL verification for course rows.
+        // 仅 JVM：用真 Gson 对拍 ScheduleCodec，用真 SQL 验课程行表。
         jvmTest.dependencies {
             implementation(libs.gson)
             implementation(libs.sqldelight.sqlite.driver)
@@ -125,7 +125,13 @@ kotlin {
 }
 
 tasks.withType<Test>().configureEach {
-    // sqlite-jdbc uses System.load; required on JDK 24+ to avoid restricted method warnings.
+    if (name == "jvmTest") {
+        providers.environmentVariable("CAMPUS_PACKS_DIR").orNull?.let { root ->
+            inputs.files(fileTree(root) { include("index.json", "packs/**/*.json", "cases/**/*.json", "examples/**/*.json") })
+            environment("CAMPUS_PACKS_DIR", root)
+        }
+    }
+    // sqlite-jdbc 走 System.load；JDK 24+ 不给这个开关就会打 restricted method 警告。
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     testLogging {
         events("passed", "failed", "skipped")
@@ -133,7 +139,7 @@ tasks.withType<Test>().configureEach {
     }
 }
 
-// These 3 tests depend on device fields or Application lifecycle unavailable on Android host tests.
+// 这 3 个类依赖设备字段 / Application 生命周期，Android 宿主机测试跑不了。
 tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEach {
     filter {
         excludeTestsMatching("com.haooz.chedule.data.PlatformInfoTest")

@@ -349,9 +349,9 @@ object IslandNotificationHelper {
         val now = System.currentTimeMillis()
         // 槽位、息屏标题、展开态「地点」行都只有十几个半角宽，超了由系统从尾部截断
         // （丢掉的正好是房号），所以这里一律喂精简后的地点。
-        val shortClassroom = prefs.shortClassroomCompact(classroom ?: "")
+        val shortClassroom = prefs.shortClassroom(classroom ?: "")
         // 缩略态槽位放的是课程名，同样只有十几个半角宽
-        val shortCourse = prefs.shortCourseCompact(courseName ?: "")
+        val shortCourse = prefs.shortCourse(courseName ?: "")
         val remainMs = courseStartMillis?.let { it - now }
         val counting = remainMs != null && remainMs > 0
         val minutesUntil = if (counting) ((remainMs + 59_999L) / 60_000L).toInt() else 0
@@ -528,8 +528,7 @@ object IslandNotificationHelper {
         teacher: String,
         isCustomTime: Boolean
     ): String = buildString {
-        val displaySection = AndroidNotifStr.formatSection(section)
-        if (!isCustomTime && displaySection.isNotEmpty()) append(displaySection)
+        if (!isCustomTime && section.isNotEmpty()) append(section)
         if (classroom.isNotEmpty()) {
             if (isNotEmpty()) append(AndroidWidgetStr.infoSeparator())
             append(classroom)
@@ -559,15 +558,14 @@ object IslandNotificationHelper {
         val now = System.currentTimeMillis()
         val counting = courseEndMillis > now
         // 与课前岛同理：息屏标题/展开态「地点」是窄条，实测会把「新校区J02西414」截成「新校区J…」，统一喂精简地点
-        val shortClassroom = prefs.shortClassroomCompact(classroom)
-        val shortCourse = prefs.shortCourseCompact(courseName)
+        val shortClassroom = prefs.shortClassroom(classroom)
         val aodTitle = if (aodMode == 1) {
-            shortClassroom.ifEmpty { shortCourse }
+            shortClassroom.ifEmpty { courseName }
         } else {
-            shortCourse
+            courseName
         }
-        val displaySection = AndroidNotifStr.formatSection(section)
-        val showSection = displaySection.isNotEmpty() && !isCustomTime
+        // 自定义时间课的 section 是「开始 - 结束」，再拼一次会变成「时间｜时间」
+        val showSection = section.isNotEmpty() && !isCustomTime
         val baseContent = buildString {
             if (startTime.isNotEmpty()) append(startTime)
             if (endTime.isNotEmpty() && endTime != startTime) {
@@ -576,7 +574,7 @@ object IslandNotificationHelper {
             }
             if (showSection) {
                 if (isNotEmpty()) append(AndroidWidgetStr.infoSeparator())
-                append(displaySection)
+                append(section)
             }
         }
 

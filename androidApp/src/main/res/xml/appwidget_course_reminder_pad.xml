@@ -7,4 +7,4 @@
     android:targetCellHeight="1"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
-    android:previewImage="@drawable/widget_course_preview" />
+    android:previewLayout="@layout/widget_preview_course_reminder_pad" />

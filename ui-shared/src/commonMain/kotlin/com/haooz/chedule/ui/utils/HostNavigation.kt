@@ -16,9 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 
+import com.haooz.nexioui.overlaydialog.LocalNexioInlineDialogPresence
+import com.haooz.nexioui.overlaydialog.NexioInlineDialogPresence
 import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.softglass.melt.GlassMeltGroup
 
 /** Navigation chrome owned by a native host, scoped to one app instance. */
 class HostNavigationState {
@@ -150,17 +155,86 @@ internal class HostOverlayEntry {
 
 val LocalHostOverlays = staticCompositionLocalOf<HostOverlayState?> { null }
 
+// 预建两份：每次重组新建 layout / pointerInput lambda 会让节点判不等，重跑 measure 或重置手势协程。
+/**
+ * 页面层的统一可见性规则：inactive 时只测量、不放置。
+ * 不放置 = 不绘制、不参与命中测试，下层页面永远不会被隐藏层穿透点击。
+ */
+private val PresentInHostShown: Modifier = Modifier.layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+private val PresentInHostHidden: Modifier = Modifier.layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, placeable.height) {}
+}
+
+/**
+ * 占住命中测试但不消费事件：整层页面存在时，空白区域点击不会落穿到下层页面；子控件仍正常收到手势。
+ */
+private val OwnTouchPassThrough: Modifier = Modifier.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            awaitPointerEvent()
+        }
+    }
+}
+
+/**
+ * 浮层表面：内容正常绘制；挡触摸层与内容分层。
+ * 挡触摸层只负责阻止空白区域穿透到下层，可在退出动画期间（[touchBlocked] 返回 false）
+ * 通过图层位移移出命中测试，让触摸原生落到下层实时页面，且不触发组合期重组。
+ */
+@Composable
+private fun HostOverlaySurface(
+    present: Boolean,
+    touchBlocked: () -> Boolean,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    GlassMeltGroup(modifier = Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
+            if (present) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            if (!touchBlocked()) translationX = -1_000_000f
+                        }
+                        .then(OwnTouchPassThrough),
+                )
+            }
+            Box(Modifier.fillMaxSize(), content = content)
+        }
+    }
+}
+
 /** Registers once; content keeps its composition in the upper controller while idle. */
 @Composable
 fun BoxScope.HostedOverlay(
     active: Boolean,
     /** 见 [HostOverlayEntry.abovePopups]；宿主无分层概念时忽略（Android 就地渲染）。 */
     abovePopups: Boolean = false,
+    /** false 时把空白区域的挡触摸层移出命中测试（退出形变期间穿透到下层实时页面）。 */
+    touchBlocked: () -> Boolean = { true },
     content: @Composable BoxScope.() -> Unit,
 ) {
     val host = LocalHostOverlays.current
+    // 子树里就地绘制的弹层（DialogLayout 回退路径）退场期间，即使调用方 active 已置 false
+    // 也必须继续放置，否则弹窗自己的收起动画会在不绘制的子树里白播（表现成闪现消失）。
+    val dialogPresence = remember { NexioInlineDialogPresence() }
+    val presented = active || dialogPresence.hasVisibleDialogs
     if (host == null) {
-        content(this)
+        val present = if (presented) PresentInHostShown else PresentInHostHidden
+        CompositionLocalProvider(LocalNexioInlineDialogPresence provides dialogPresence) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(present),
+            ) {
+                HostOverlaySurface(present = presented, touchBlocked = touchBlocked, content = content)
+            }
+        }
         return
     }
     val colors = NexioTheme.colorScheme
@@ -170,7 +244,7 @@ fun BoxScope.HostedOverlay(
     val forcedDark = LocalForcedDarkTheme.current
     val entry = remember(host) { HostOverlayEntry() }
     SideEffect {
-        entry.active = active
+        entry.active = presented
         entry.abovePopups = abovePopups
         entry.content = {
             NexioTheme(
@@ -179,8 +253,11 @@ fun BoxScope.HostedOverlay(
                 textStyles = textStyles,
                 isDynamicColor = isDynamicColor,
             ) {
-                CompositionLocalProvider(LocalForcedDarkTheme provides forcedDark) {
-                    Box(Modifier.fillMaxSize(), content = content)
+                CompositionLocalProvider(
+                    LocalForcedDarkTheme provides forcedDark,
+                    LocalNexioInlineDialogPresence provides dialogPresence,
+                ) {
+                    HostOverlaySurface(present = presented, touchBlocked = touchBlocked, content = content)
                 }
             }
         }

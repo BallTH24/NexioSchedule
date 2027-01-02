@@ -59,5 +59,4 @@ object CommonStr {
     val traditionalChineseHk = L("繁體中文（香港）", "繁體中文（香港）")
     val japanese = L("日本語", "日本語")
     val english = L("English", "English")
-    val thai = L("ไทย", "ไทย")
 }

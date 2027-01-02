@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Course reminder widget 2x2 -->
+<!-- 课程提醒小组件 2×2 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_standard_root"
@@ -12,7 +12,7 @@
     android:clipChildren="true"
     android:clipToPadding="true">
 
-    <!-- Wallpaper layer: placed beneath all content, shown only when a wallpaper is active (see WidgetWallpaperRender) -->
+    <!-- 壁纸层：垫在所有内容之下，有壁纸时才显示（见 WidgetWallpaperRender） -->
     <ImageView
         android:id="@+id/widget_wallpaper"
         android:layout_width="match_parent"
@@ -32,7 +32,7 @@
         android:background="@drawable/widget_background"
         tools:ignore="UselessParent">
 
-        <!-- Header row: left = weekday, right = week number (shared with Today widget 2x2 header) -->
+        <!-- 头行：左=周几，右=第几周（与今日课程的 2×2 头行同一套） -->
         <LinearLayout
             android:id="@+id/widget_header"
             android:layout_width="match_parent"
@@ -68,7 +68,7 @@
                 android:ellipsize="end" />
         </LinearLayout>
 
-        <!-- Card container: cards distributed vertically; empty state centered over area -->
+        <!-- 卡片区：卡片纵向均分，空态文案覆盖整块居中 -->
         <FrameLayout
             android:id="@+id/widget_body"
             android:layout_width="match_parent"
@@ -224,7 +224,7 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- No classes: centered vertically/horizontally over card area -->
+            <!-- 无课：覆盖卡片区、上下居中 -->
             <TextView
                 android:id="@+id/widget_empty_today"
                 android:layout_width="match_parent"

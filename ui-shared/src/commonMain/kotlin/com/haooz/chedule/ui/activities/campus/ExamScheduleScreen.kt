@@ -1,6 +1,7 @@
 package com.haooz.chedule.ui.activities.campus
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,19 +10,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.haooz.chedule.data.campus.CampusSyncTime
+import com.haooz.chedule.data.platform.showToast
+import com.haooz.chedule.data.util.nowLocalDateTime
+import com.haooz.chedule.data.util.parseHmMinutes
 import com.haooz.chedule.data.model.AgendaItem
 import com.haooz.chedule.i18n.CampusStr
 import com.haooz.chedule.i18n.TodayStr
@@ -35,10 +47,12 @@ import com.haooz.nexioui.divider.HorizontalDivider
 import com.haooz.nexioui.icon.NexioIcons
 import com.haooz.nexioui.icon.extended.Add
 import com.haooz.nexioui.icon.extended.ChevronForward
+import com.haooz.nexioui.icon.extended.Refresh
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.smalltitle.SmallTitle
 import com.haooz.nexioui.theme.NexioTheme
 import com.haooz.softglass.shape.continuousBorder
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 @Composable
@@ -46,13 +60,41 @@ internal fun ExamScheduleScreen(
     viewModel: CourseViewModel,
     exams: List<ExamSlot>,
     today: LocalDate,
+    minute: Int,
     onBack: () -> Unit,
 ) {
     var editing by remember { mutableStateOf<AgendaItem?>(null) }
     var showEditor by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     fun edit(item: AgendaItem?) {
         editing = item
         showEditor = true
+    }
+    fun refresh() {
+        if (refreshing) return
+        refreshing = true
+        scope.launch {
+            try {
+                val count = syncExamsFromPacks(viewModel)
+                if (count > 0) {
+                    CampusSyncTime.markSynced(CampusSyncTime.EXAMS)
+                    showToast(CampusStr.examsUpdated())
+                } else {
+                    showToast(CampusStr.examsKept())
+                }
+            } catch (e: Exception) {
+                showToast(briefCampusError(CampusStr.refreshFailed, e))
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (CampusSyncTime.isStale(CampusSyncTime.EXAMS) && configuredRecordsPacks("exams").isNotEmpty()) {
+            refresh()
+        }
     }
 
     DocumentPageScaffold(
@@ -60,14 +102,27 @@ internal fun ExamScheduleScreen(
         onBack = onBack,
         recordKey = exams to today,
         endAction = { alpha, shadow, backdrop ->
-            IconButton(
-                onClick = { edit(null) },
-                backdrop = backdrop,
-                icon = NexioIcons.Add,
-                contentDescription = CampusStr.addExam(),
-                backdropAlpha = alpha,
-                shadowAlpha = shadow,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CampusRefreshAction(
+                    loading = refreshing,
+                    backdrop = backdrop,
+                    backdropAlpha = alpha,
+                    shadowAlpha = shadow,
+                    contentDescription = CampusStr.refreshExams(),
+                    onClick = ::refresh,
+                )
+                IconButton(
+                    onClick = { edit(null) },
+                    backdrop = backdrop,
+                    icon = NexioIcons.Add,
+                    contentDescription = CampusStr.addExam(),
+                    backdropAlpha = alpha,
+                    shadowAlpha = shadow,
+                )
+            }
         },
         overlay = { backdrop ->
             AddCourseDialog(
@@ -90,7 +145,7 @@ internal fun ExamScheduleScreen(
             if (exams.isEmpty()) {
                 campusEmptyState(CampusService.Exams)
             } else {
-                examSections(sections, today, onEdit = ::edit)
+                examSections(sections, today, minute, onEdit = ::edit)
             }
         }
     }
@@ -99,6 +154,7 @@ internal fun ExamScheduleScreen(
 internal fun LazyListScope.examSections(
     sections: List<CampusSection<ExamSlot>>,
     today: LocalDate,
+    minute: Int = nowLocalDateTime().let { it.hour * 60 + it.minute },
     onEdit: (AgendaItem) -> Unit,
 ) {
     sections.forEachIndexed { termIndex, section ->
@@ -117,14 +173,27 @@ internal fun LazyListScope.examSections(
                     }
                     if (title != null) SmallTitle(text = title)
                 }
-                ExamRow(slot, today) { onEdit(slot.item) }
+                ExamRow(slot, today, minute) { onEdit(slot.item) }
             }
         }
     }
 }
 
+internal fun examCountdownLabel(slot: ExamSlot, today: LocalDate, minute: Int): String? {
+    if (slot.status != ExamStatus.Upcoming) return null
+    val start = parseHmMinutes(slot.item.startTime) ?: return null
+    val dayDelta = slot.date.toEpochDays() - today.toEpochDays()
+    val remaining = dayDelta * 1440L + start - minute
+    if (remaining <= 0L) return null
+    return when {
+        remaining > 1440L -> CampusStr.examCountdownDays((remaining / 1440L).toInt())
+        remaining >= 60L -> CampusStr.examCountdownHours((remaining / 60L).toInt())
+        else -> CampusStr.examCountdownMinutes(remaining.toInt())
+    }
+}
+
 @Composable
-private fun ExamRow(slot: ExamSlot, today: LocalDate, onClick: () -> Unit) {
+private fun ExamRow(slot: ExamSlot, today: LocalDate, minute: Int, onClick: () -> Unit) {
     val colors = NexioTheme.colorScheme
     val styles = NexioTheme.textStyles
     val item = slot.item
@@ -154,15 +223,68 @@ private fun ExamRow(slot: ExamSlot, today: LocalDate, onClick: () -> Unit) {
                 val seat = item.exam?.seat.orEmpty()
                 val place = listOfNotNull(item.location.takeIf { it.isNotBlank() },
                     seat.takeIf { it.isNotBlank() }?.let { CampusStr.examCardSeat(it) })
-                if (place.isNotEmpty()) {
-                    Text(place.joinToString("  |  "), style = styles.body2, color = secondary)
+                val summary = item.exam?.summary.orEmpty().takeIf { it.isNotBlank() } ?: place.joinToString("  |  ")
+                if (summary.isNotBlank()) {
+                    Text(summary, style = styles.body2, color = secondary,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (item.note.isNotBlank()) {
-                    Text(item.note, style = styles.body2, color = secondary,
+                    Text(item.note, style = styles.body2, color = colors.primary,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Icon(NexioIcons.ChevronForward, CampusStr.editExam(), Modifier.size(18.dp), tint = secondary)
+            val statusText = when (slot.status) {
+                ExamStatus.Ongoing -> CampusStr.examInProgress()
+                ExamStatus.Ended -> TodayStr.ended()
+                ExamStatus.Upcoming -> examCountdownLabel(slot, today, minute).orEmpty()
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (statusText.isNotBlank()) {
+                    val countdown = Regex("""^(\d+)(.*)$""").find(statusText)
+                    val statusColor = if (slot.status == ExamStatus.Ended) {
+                        colors.onSurfaceVariantActions
+                    } else {
+                        colors.primary
+                    }
+                    val styled = buildAnnotatedString {
+                        if (countdown != null) {
+                            withStyle(SpanStyle(color = colors.primary, fontSize = 20.sp, fontWeight = FontWeight.Medium)) {
+                                append(countdown.groupValues[1])
+                            }
+                            withStyle(
+                                SpanStyle(
+                                    color = colors.onSurfaceVariantActions,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            ) {
+                                append(countdown.groupValues[2])
+                            }
+                        } else {
+                            withStyle(SpanStyle(fontSize = 17.sp)) {
+                                append(statusText)
+                            }
+                        }
+                    }
+                    Text(
+                        text = styled,
+                        style = styles.title3,
+                        fontWeight = FontWeight.Medium,
+                        color = statusColor,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
+                Icon(
+                    NexioIcons.ChevronForward,
+                    CampusStr.editExam(),
+                    Modifier.size(18.dp),
+                    tint = secondary,
+                )
+            }
         }
     }
 }

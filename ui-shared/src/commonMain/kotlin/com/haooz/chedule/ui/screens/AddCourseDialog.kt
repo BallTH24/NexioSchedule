@@ -46,7 +46,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -1778,27 +1777,24 @@ private fun WeekSettingCard(
                 derivedStateOf { selectableEvenWeeks.any { it in form.selectedWeeks } }
             }
 
-            Column(
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // 必须在 Column lambda 内算：放外层会把派生态读取抬到整卡作用域
+                // 必须在 Row lambda 内算：放外层会把派生态读取抬到整卡作用域
                 val hasMixedSelection = someSelectableOddSelected && someSelectableEvenSelected
                 Text(
                     text = CourseEditStr.classWeeks(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Medium,
-                    color = NexioTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    color = NexioTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(8.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
@@ -1818,15 +1814,12 @@ private fun WeekSettingCard(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = CourseEditStr.all(),
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 15.sp,
                             color = NexioTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
 
                     Row(
-                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
@@ -1852,15 +1845,12 @@ private fun WeekSettingCard(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = CourseEditStr.oddWeeks(),
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 15.sp,
                             color = NexioTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
 
                     Row(
-                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
@@ -1885,9 +1875,7 @@ private fun WeekSettingCard(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = CourseEditStr.evenWeeks(),
-                            fontSize = 14.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 15.sp,
                             color = NexioTheme.colorScheme.onSurfaceVariantSummary
                         )
                     }
@@ -2010,7 +1998,7 @@ private fun RowScope.ColorSwatch(
 ) {
     val isSelected = color == selectedColor()
     val primaryColor = NexioTheme.colorScheme.primary
-    val borderAlpha by animateFloatAsState(
+    val borderAlpha = animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = tween(durationMillis = 200),
         label = "borderAlpha"
@@ -2028,8 +2016,8 @@ private fun RowScope.ColorSwatch(
             modifier = Modifier
                 .fillMaxSize()
                 .continuousBorder(
-                    width = 2.dp,
-                    color = primaryColor.copy(alpha = borderAlpha),
+                    width = { if (borderAlpha.value > 0.001f) 2.dp else 0.dp },
+                    color = { primaryColor.copy(alpha = borderAlpha.value) },
                     cornerRadius = 12.dp
                 )
                 .padding(4.dp)
@@ -2051,7 +2039,7 @@ private fun RowScope.CustomColorSwatch(
     val isCustomColor = current !in allColors
     val hintColor = NexioTheme.colorScheme.onSurfaceVariantSummary
     val primaryColor = NexioTheme.colorScheme.primary
-    val customBorderAlpha by animateFloatAsState(
+    val customBorderAlpha = animateFloatAsState(
         targetValue = if (isCustomColor) 1f else 0f,
         animationSpec = tween(durationMillis = 200),
         label = "customBorderAlpha"
@@ -2069,8 +2057,8 @@ private fun RowScope.CustomColorSwatch(
             modifier = Modifier
                 .fillMaxSize()
                 .continuousBorder(
-                    width = 2.dp,
-                    color = primaryColor.copy(alpha = customBorderAlpha),
+                    width = { if (customBorderAlpha.value > 0.001f) 2.dp else 0.dp },
+                    color = { primaryColor.copy(alpha = customBorderAlpha.value) },
                     cornerRadius = 12.dp
                 )
                 .padding(4.dp)

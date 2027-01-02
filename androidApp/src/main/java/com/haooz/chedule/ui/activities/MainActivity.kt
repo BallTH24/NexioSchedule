@@ -4,12 +4,12 @@ import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
-import android.view.Display
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -49,6 +49,7 @@ import com.haooz.chedule.data.storage.AppStorage
 import com.haooz.chedule.data.util.ignoreFailure
 import com.haooz.chedule.i18n.AndroidMiscStr
 import com.haooz.chedule.i18n.ImportStr
+import com.haooz.chedule.i18n.BackupStr
 import com.haooz.chedule.reminder.ClassDndHelper
 import com.haooz.chedule.reminder.CourseReminderHelper
 import com.haooz.chedule.reminder.IslandNotificationHelper
@@ -56,6 +57,8 @@ import com.haooz.chedule.ui.activities.main.CourseScheduleApp
 import com.haooz.chedule.ui.activities.main.bitmapRecycler
 import com.haooz.chedule.ui.activities.today.TodayAssistantCard
 import com.haooz.chedule.ui.components.SharedFileIntent
+import com.haooz.chedule.ui.components.WearableExportDialog
+import com.haooz.chedule.wearable.WearableScheduleSync
 import com.haooz.chedule.ui.activities.setting.LocalTabletSettingsPaneRouteContent
 import com.haooz.chedule.ui.navigation.AppNavHost
 import com.haooz.chedule.ui.navigation.AppRoute
@@ -63,15 +66,16 @@ import com.haooz.chedule.ui.navigation.AppRouteContent
 import com.haooz.chedule.ui.navigation.LocalAppRouter
 import com.haooz.chedule.ui.navigation.MainLayerTransition
 import com.haooz.chedule.ui.navigation.rememberAppRouter
+import com.haooz.chedule.ui.web.rememberAndroidWebHost
 import com.haooz.chedule.ui.navigation.rememberNavTransitionState
 import com.haooz.chedule.ui.screens.AndroidSettingsPane
 import com.haooz.chedule.ui.screens.FireworksOverlay
 import com.haooz.chedule.ui.screens.WeatherBootstrap
 import com.haooz.chedule.ui.screens.rememberWeather
 import com.haooz.chedule.ui.theme.CourseScheduleTheme
-import com.haooz.chedule.BuildConfig
-import com.haooz.chedule.ui.utils.ApiCompat
+import com.haooz.chedule.ui.utils.AndroidScheduleFileController
 import com.haooz.chedule.ui.utils.createAppUpdateController
+import com.haooz.chedule.ui.utils.ApiCompat
 import com.haooz.chedule.ui.utils.applyThemeAwareSystemBars
 import com.haooz.chedule.ui.utils.performScheduleShare
 import com.haooz.chedule.ui.utils.saveScheduleImageToGallery
@@ -218,8 +222,13 @@ class MainActivity : ComponentActivity() {
             CourseScheduleTheme {
                 // 隐私同意由首启引导接管，这里只观察状态。
                 val privacyAgreed by PrivacyConsent.consented.collectAsState()
-                // Disabled China stats telemetry pings for Thai & Global build.
-                val _privacyAgreed = privacyAgreed
+                // 仅在同意隐私政策后上报设备信息，首次在引导里同意也会触发。
+                LaunchedEffect(privacyAgreed) {
+                    if (privacyAgreed) {
+                        StatsReporter.reportActive()
+                        StatsReporter.reportInstallOnce()
+                    }
+                }
                 val router = rememberAppRouter()
                 // 主界面常驻底座的首层转场进度；栈恢复成非空时从 1 起步，避免白播进入动画。
                 val mainTransition = rememberNavTransitionState(
@@ -234,6 +243,22 @@ class MainActivity : ComponentActivity() {
                 }
                 CompositionLocalProvider(
                     LocalAppRouter provides router,
+                    com.haooz.chedule.ui.activities.campus.LocalSchoolAppLauncher provides { target ->
+                        try {
+                            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                packageManager.getLaunchIntentSenderForPackage(target).sendIntent(
+                                    this@MainActivity, 0, null, null, null,
+                                )
+                            } else {
+                                val launch = packageManager.getLaunchIntentForPackage(target)
+                                    ?: throw android.content.ActivityNotFoundException()
+                                startActivity(launch)
+                            }
+                            true
+                        } catch (_: Exception) {
+                            false
+                        }
+                    },
                     // 平板设置右栏用自己的局部 router
                     LocalTabletSettingsPaneRouteContent provides { paneRouter, route ->
                         AppRouteContent(paneRouter, route)
@@ -241,12 +266,12 @@ class MainActivity : ComponentActivity() {
                 ) {
                     // 子页盖住主界面时状态栏改跟应用主题，退出后恢复主界面深浅
                     var systemBarsFirstPass by remember { mutableStateOf(true) }
-                    LaunchedEffect(router.hasOverlay) {
+                    LaunchedEffect(router.hasVisibleOverlay) {
                         if (systemBarsFirstPass) {
                             systemBarsFirstPass = false
                             return@LaunchedEffect
                         }
-                        if (router.hasOverlay) applyThemeAwareSystemBars()
+                        if (router.hasVisibleOverlay) applyThemeAwareSystemBars()
                         else syncSystemBars(lastStatusDark, lastNavDark)
                     }
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -262,6 +287,23 @@ class MainActivity : ComponentActivity() {
                         AppNavHost(router, mainTransition = mainTransition) { _, route ->
                             AppRouteContent(router, route)
                         }
+
+                        // ── 全局「导出手环」弹窗 ──
+                        // 挂在根部而不是导出页：手环常常是在用户逛别的界面时才连上，
+                        // 弹窗跟着页面走就永远弹不出来，用户只能回去再点一次导出。
+                        val exportProgress by WearableScheduleSync.exportProgress.collectAsState()
+                        val exportScheduleName by WearableScheduleSync.exportScheduleName.collectAsState()
+                        WearableExportDialog(
+                            progress = exportProgress,
+                            scheduleName = exportScheduleName,
+                            onCopyLog = { text ->
+                                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText(BackupStr.exportToWearable(), text))
+                            },
+                            onConfirmSend = { WearableScheduleSync.confirmPendingPush() },
+                            onCancelSend = { WearableScheduleSync.cancelPendingPush() },
+                            onDismiss = { WearableScheduleSync.dismissExportUi() },
+                        )
                     }
                 }
             }
@@ -276,11 +318,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumeCount++
-        val pm = getSystemService(PowerManager::class.java)
-        com.haooz.chedule.ui.utils.AppMaterialSettings.updatePowerSaveMode(pm?.isPowerSaveMode == true)
         // 回到前台对账一次：Android 17+ 在后台可能把铃声写入静默吞掉，
         // 那时会话还留着（快照没清），回到前台补一次比等下一节课更早发现
         val app = applicationContext
+        WearableScheduleSync.onAppResumed()
         lifecycleScope.launch(Dispatchers.IO) {
             if (ClassDndHelper.isDndAppliedByApp()) ClassDndHelper.applyCurrentState(app)
         }
@@ -288,7 +329,7 @@ class MainActivity : ComponentActivity() {
         syncBackCallback()
     }
 
-        // 仅"退出即隐藏后台"开启时启用自定义返回回调（moveTaskToBack）。
+    // 仅"退出即隐藏后台"开启时启用自定义返回回调（moveTaskToBack）。
     private fun syncBackCallback() {
         val hideBackground = AppStorage.store("app_preferences")
             .getBoolean("hide_background", false)
@@ -507,6 +548,8 @@ fun AndroidCourseScheduleApp(privacyConsented: Boolean) {
             activity?.syncSystemBars(statusDark, navDark)
         },
         onHolidayDataChanged = { CourseReminderHelper.onHolidayDataChanged(context) },
+        webHostFactory = { config, events -> rememberAndroidWebHost(config, events) },
+        scheduleFileController = remember { AndroidScheduleFileController(context) },
         onPickWallpaperImage = { onPicked ->
             pendingWallpaperPicked = onPicked
             wallpaperPickerLauncher.launch(
@@ -567,10 +610,7 @@ fun AndroidCourseScheduleApp(privacyConsented: Boolean) {
                 hasLocationPermission = hasLocationPermission,
                 onRequestLocation = requestLocation,
                 courses = d.courses,
-                tomorrowCourses = d.tomorrowCourses,
                 sectionTimes = d.sectionTimes,
-                morningSections = d.morningSections,
-                afternoonSections = d.afternoonSections,
                 showClassroom = d.showClassroom,
                 showTeacher = d.showTeacher,
                 surfaceOpacity = d.surfaceOpacity,
@@ -584,6 +624,6 @@ fun AndroidCourseScheduleApp(privacyConsented: Boolean) {
             )
         },
         updateController = remember { createAppUpdateController(context) },
-        enableUpdatePrompt = !BuildConfig.IS_STORE_BUILD,
+        enableUpdatePrompt = !com.haooz.chedule.BuildConfig.IS_STORE_BUILD,
     )
 }

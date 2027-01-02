@@ -318,6 +318,10 @@ object HolidayManager {
     fun loadEndCourseExclusion(): HolidayEndCourseExclusion =
         synchronizedOn(lock) { loadEndCourseExclusion(store()) }
 
+    /** 按课表读取排除范围；传给 DayScheduleResolver 的逐日解析不能随当前界面切表而变。 */
+    fun loadEndCourseExclusion(scheduleId: String): HolidayEndCourseExclusion =
+        synchronizedOn(lock) { loadEndCourseExclusion(partitionStore(scheduleId)) }
+
     internal fun loadEndCourseExclusion(store: KeyValueStore): HolidayEndCourseExclusion {
         val enabled = runCatching { store.getBoolean(KEY_EXCLUSION_ENABLED, false) }
             .getOrDefault(false)
@@ -351,6 +355,9 @@ object HolidayManager {
 
     fun loadBeforeCourseExclusion(): HolidayBeforeCourseExclusion =
         synchronizedOn(lock) { loadBeforeCourseExclusion(store()) }
+
+    fun loadBeforeCourseExclusion(scheduleId: String): HolidayBeforeCourseExclusion =
+        synchronizedOn(lock) { loadBeforeCourseExclusion(partitionStore(scheduleId)) }
 
     internal fun loadBeforeCourseExclusion(store: KeyValueStore): HolidayBeforeCourseExclusion {
         val enabled = runCatching { store.getBoolean(KEY_BEFORE_EXCLUSION_ENABLED, false) }
@@ -941,48 +948,45 @@ object HolidayManager {
     const val SOURCE_APIHUBS = "apihubs"
     const val SOURCE_HOLIDAY_CALENDAR = "holiday_calendar"
     const val SOURCE_THAI_CALENDAR = "th_calendar"
-    const val SOURCE_GLOBAL_CALENDAR = "global_calendar"
-    /** 默认数据源：วันหยุดไทย (Thai Public & Buddhist Holidays) */
+    /** Default data source for Thailand & Global fork: Nager.Date TH + offline Buddhist holidays. */
     const val DEFAULT_SOURCE = SOURCE_THAI_CALENDAR
     private const val KEY_HOLIDAY_SOURCE = "holiday_data_source"
     /** APIHubs 里 holiday_overtime 为 10 表示「非节假日调休」 */
     private const val NO_OVERTIME = 10
 
-    fun holidaySource(): String {
-        val stored = globalStore().getString(KEY_HOLIDAY_SOURCE, DEFAULT_SOURCE)
-        return when (stored) {
-            SOURCE_GLOBAL_CALENDAR -> SOURCE_GLOBAL_CALENDAR
-            // Legacy China holiday sources migrate cleanly to Thai ecosystem default
-            SOURCE_APIHUBS, SOURCE_HOLIDAY_CALENDAR, "" -> SOURCE_THAI_CALENDAR
-            else -> SOURCE_THAI_CALENDAR
-        }
-    }
+    fun holidaySource(): String =
+        globalStore().getString(KEY_HOLIDAY_SOURCE, DEFAULT_SOURCE)
 
     fun setHolidaySource(source: String) {
-        val normalized = if (source == SOURCE_GLOBAL_CALENDAR) SOURCE_GLOBAL_CALENDAR else SOURCE_THAI_CALENDAR
         globalStore().edit {
-            putString(KEY_HOLIDAY_SOURCE, normalized)
+            putString(KEY_HOLIDAY_SOURCE, source)
         }
     }
 
-    /** Holiday JSON feed URL for Thai or Global public holidays (Nager.Date). */
+    /** 当前数据源下取某一年数据的地址 */
     fun sourceUrlFor(year: Int): String = when (holidaySource()) {
-        SOURCE_GLOBAL_CALENDAR -> "https://date.nager.at/api/v3/PublicHolidays/$year/US"
-        else -> "https://date.nager.at/api/v3/PublicHolidays/$year/TH"
+        // 用 semver 范围 @1（最新 1.x）而非写死版本：作者补新年份数据 App 无需改代码；
+        // 不用 @latest —— 2.0 若改 JSON 结构会打挂所有用户的导入。
+        SOURCE_HOLIDAY_CALENDAR -> "https://unpkg.com/holiday-calendar@1/data/CN/$year.json"
+        SOURCE_THAI_CALENDAR -> "https://date.nager.at/api/v3/PublicHolidays/$year/TH"
+        else -> "https://api.apihubs.cn/holiday/get" +
+            "?field=date,holiday_recess,holiday_overtime,holiday_cn,holiday_overtime_cn" +
+            "&year=$year&size=366"
     }
 
-    /** Parses holiday response using the active Thai or Global source parser. */
+    /** 按当前数据源解析响应；与 [sourceUrlFor] 同源，避免 URL 与解析器错配 */
     fun parseSourceResponse(json: String): List<HolidayEntry> = when (holidaySource()) {
-        SOURCE_GLOBAL_CALENDAR -> runCatching { ThaiHolidayProvider.parseNagerDateGlobalResponseOrThrow(json) }
+        SOURCE_HOLIDAY_CALENDAR -> parseApiResponse(json)
+        SOURCE_THAI_CALENDAR -> runCatching { ThaiHolidayProvider.parseNagerDateResponseOrThrow(json) }
             .getOrDefault(emptyList())
-        else -> runCatching { ThaiHolidayProvider.parseNagerDateResponseOrThrow(json) }
-            .getOrDefault(emptyList())
+        else -> parseApiHubsResponse(json)
     }
 
-    /** Same as [parseSourceResponse], throwing on malformed responses. */
+    /** 同 [parseSourceResponse]，但解析失败抛异常，供拉取路径区分「没有节假日」与「响应是坏的」。 */
     fun parseSourceResponseOrThrow(json: String): List<HolidayEntry> = when (holidaySource()) {
-        SOURCE_GLOBAL_CALENDAR -> ThaiHolidayProvider.parseNagerDateGlobalResponseOrThrow(json)
-        else -> ThaiHolidayProvider.parseNagerDateResponseOrThrow(json)
+        SOURCE_HOLIDAY_CALENDAR -> parseApiResponseOrThrow(json)
+        SOURCE_THAI_CALENDAR -> ThaiHolidayProvider.parseNagerDateResponseOrThrow(json)
+        else -> parseApiHubsResponseOrThrow(json)
     }
 
     /** APIHubs 全年响应 → 条目；只用 holiday_recess/overtime 判定，按名字会导入假假期。 */

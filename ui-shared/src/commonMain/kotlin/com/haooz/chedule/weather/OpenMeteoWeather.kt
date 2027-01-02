@@ -80,6 +80,7 @@ internal object OpenMeteoWeather {
             hourly = hourly,
             daily = daily,
             air = air,
+            utcOffsetSec = offset,
         )
     }
 

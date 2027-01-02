@@ -73,6 +73,7 @@ fun CommunicationScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // QQ group/channel hidden in Thailand & Global fork.
                 item {
                     SmallTitle(
                         text = AboutStr.feedbackSuggestions(),
@@ -90,6 +91,13 @@ fun CommunicationScreen(
                                 onClick = {
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.VirtualKey)
                                     uriHandler.openUri(feedbackUrl)
+                                }
+                            )
+                            ArrowPreference(
+                                title = AboutStr.feedbackForm(),
+                                summary = AboutStr.feedbackFormSummary(),
+                                onClick = {
+                                    onOpenFeedback()
                                 }
                             )
                             ArrowPreference(

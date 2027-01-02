@@ -34,7 +34,6 @@ import com.haooz.chedule.data.storage.CourseStorage
 import com.haooz.chedule.data.storage.DesktopSqlStorage
 import com.haooz.chedule.data.WallpaperStore
 import com.haooz.chedule.i18n.DesktopStr
-import com.haooz.chedule.ui.activities.AppreciateAuthorScreen
 import com.haooz.chedule.ui.activities.ChangelogScreen
 import com.haooz.chedule.ui.activities.CommunicationScreen
 import com.haooz.chedule.ui.activities.CourseTimeSettingsScreen
@@ -126,7 +125,6 @@ private enum class DesktopPage {
     Communication,
     SchoolSelection,
     CourseTimeSettings,
-    AppreciateAuthor,
     AddCourse,
     WidgetIntro,
     WebDavSettings,
@@ -140,7 +138,6 @@ private enum class DesktopPage {
         Communication -> com.haooz.chedule.i18n.DesktopStr.communication()
         SchoolSelection -> com.haooz.chedule.i18n.DesktopStr.schoolSelection()
         CourseTimeSettings -> com.haooz.chedule.i18n.DesktopStr.courseTimeSettings()
-        AppreciateAuthor -> com.haooz.chedule.i18n.DesktopStr.appreciateAuthor()
         AddCourse -> com.haooz.chedule.i18n.DesktopStr.addCourse()
         WidgetIntro -> com.haooz.chedule.i18n.DesktopStr.widgetIntro()
         WebDavSettings -> com.haooz.chedule.i18n.DesktopStr.webDavSettings()
@@ -178,8 +175,7 @@ private fun DesktopShell() {
                             scrollBehavior = scrollBehavior,
                             onAdapterSelected = { _, _ -> },
                         )
-                        // 上课时间（onEditRoutine 指向宿主路由，桌面端给空实现）
-                        // 没有二级页 ⇒ morphActive 保持 null，点作息行不隐藏源行
+                        // 上课时间（onEditRoutine 指向宿主路由，桌面端给空实现，无二级编辑页）
                         DesktopPage.CourseTimeSettings -> CourseTimeSettingsScreen(
                             onEditRoutine = { _, _, _ -> },
                             scrollBehavior = scrollBehavior,
@@ -187,10 +183,6 @@ private fun DesktopShell() {
                         DesktopPage.Home -> Unit // 上面已分流，不可达
                         // WebDAV 云同步（节假日副作用回调桌面端给空实现）
                         DesktopPage.WebDavSettings -> WebDavSettingsScreen(
-                            scrollBehavior = scrollBehavior,
-                        )
-                        // 赞赏作者（捐赠明细，走 :core 的 AppreciationFetcher）
-                        DesktopPage.AppreciateAuthor -> AppreciateAuthorScreen(
                             scrollBehavior = scrollBehavior,
                         )
                         // 添加课程弹窗（自带 OverlayDialog 浮层，不套页面脚手架）

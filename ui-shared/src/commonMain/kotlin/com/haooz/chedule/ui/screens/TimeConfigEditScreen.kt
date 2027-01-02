@@ -37,20 +37,27 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.haooz.chedule.data.model.Course
@@ -70,7 +77,7 @@ import com.haooz.chedule.ui.activities.classschedule.describeSpecialDays
 import com.haooz.nexioui.iconbutton.IconButton
 import com.haooz.nexioui.cardexpand.CardExpand
 import com.haooz.chedule.ui.components.text.material.Text as Text
-import com.haooz.nexioui.motion.morphClip
+import com.haooz.nexioui.motion.MorphOverlayPage
 import com.haooz.nexioui.motion.rememberMorphTransition
 import com.haooz.chedule.ui.utils.LocalNativeDocumentChrome
 import com.haooz.chedule.ui.utils.NativeDocumentAction
@@ -81,9 +88,9 @@ import com.haooz.chedule.ui.utils.ScreenCornerRadiiPx
 import com.haooz.nexioui.motion.TransitionLayerSnapshot
 import com.haooz.chedule.ui.utils.hostVerticalBarEdge
 import com.haooz.chedule.ui.utils.isAppDarkTheme
-import com.haooz.nexioui.motion.morphSnapshotBackground
 import com.haooz.softglass.backdrop.backdrops.LayerBackdrop
 import com.haooz.softglass.backdrop.backdrops.layerBackdrop as liquidGlassLayerBackdrop
+import com.haooz.softglass.shape.Continuity
 import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import kotlin.time.Clock
 import com.haooz.nexioui.button.Button
@@ -220,6 +227,10 @@ fun TimeConfigEditScreen(
     liquidGlassBackdrop: LayerBackdrop? = null,
     /** false = 先停在起点卡态，等宿主持源卡藏掉、整页快照上屏后再放行展开 */
     morphStarted: Boolean = true,
+    /** 源行卡实时矩形（本页坐标）：底层列表滚动时，收起落点与点击命中区跟着更新。 */
+    sourceBounds: (() -> Rect?)? = null,
+    /** 并行形变中，其他会话更展开的背景缩放，用于本页源卡落点/起点对齐。 */
+    sourceScale: () -> Float = { 1f },
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
@@ -325,6 +336,9 @@ fun TimeConfigEditScreen(
         interceptBack = { showTimeDialog || showQuickItemDialog },
         autoStart = morphStarted,
         predictiveBackEnabled = { PredictiveBackSettings.enabled },
+        sourceScale = sourceScale,
+        sourceIds = setOf<Any>(routineId),
+        sourceBounds = sourceBounds,
     )
 
     fun triggerExitAndBack(onSavePending: (() -> Unit)? = null) {
@@ -506,17 +520,15 @@ fun TimeConfigEditScreen(
 
     // Chrome follows destination intent, not animation completion. Opening remains
     // interruptible; closing restores the parent controls on its very first frame.
-    NativeDocumentEditorEffect(
-        if (morph.animating.value) null else NativeDocumentEditorChrome(
-            title = screenTitle,
-            cancel = NativeDocumentAction("xmark", CommonStr.cancel()) {
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
-                triggerExitAndBack()
-            },
-            save = NativeDocumentAction("checkmark", TimeEditStr.saveAndClose()) {
-                requestSave()
-            },
-        )
+    // 形变状态收进小组件里读，退出起止翻转不把整页拖进重组。
+    TimeConfigNativeChrome(
+        animating = { morph.animating.value },
+        title = screenTitle,
+        onCancel = {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.Confirm)
+            triggerExitAndBack()
+        },
+        onSave = { requestSave() },
     )
 
     val isDark = isAppDarkTheme()
@@ -524,43 +536,13 @@ fun TimeConfigEditScreen(
     val isTablet = isTabletWidth()
     val tabletHorizontalPadding = if (isTablet) 20.dp else 16.dp
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .drawBehind {
-                val alpha = morph.state.value.bgAlpha
-                drawRect(
-                    if (isDark) ComposeColor(0xFF2C2C2C).copy(alpha = alpha)
-                    else ComposeColor.Black.copy(alpha = alpha)
-                )
-            }
-            .pointerInput(Unit) { }
+    MorphOverlayPage(
+        morph = morph,
+        modifier = Modifier.fillMaxSize(),
+        snapshot = cardSnapshot,
+        sourceShape = ContinuousRoundedRectangle(cardStartCornerRadius.dp),
+        backgroundColor = if (isFabCreation) NexioTheme.colorScheme.primary else NexioTheme.colorScheme.background,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val s = morph.state.value
-                    clip = false
-                    transformOrigin = TransformOrigin(s.anchorX, 0.5f)
-                    scaleX = s.scale
-                    scaleY = s.scale
-                    translationX = s.translationX
-                    translationY = s.translationY
-                }
-                .morphClip(morph)
-                .morphSnapshotBackground(
-                    morph, cardSnapshot,
-                    background = if (isFabCreation) NexioTheme.colorScheme.primary else NexioTheme.colorScheme.background,
-                    sourceShape = ContinuousRoundedRectangle(cardStartCornerRadius.dp),
-                    sourceBackground = if (isFabCreation) NexioTheme.colorScheme.primary else NexioTheme.colorScheme.surfaceContainer,
-                )
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = morph.state.value.contentAlpha }
-            ) {
                 Scaffold(
                     topBar = {
                         // 本页唯一材质状态：按钮玻璃走全站同一判据（本页遮罩常驻，不接 maskAlpha）
@@ -762,20 +744,20 @@ fun TimeConfigEditScreen(
                                 }
 
                                 item(key = "quick_settings") {
-                                    val bottomEndRadius by animateDpAsState(
+                                    val bottomEndRadius = animateDpAsState(
                                         if (quickExpanded) 32.dp else 20.dp,
                                         label = "bottomEnd"
                                     )
-                                    val bottomStartRadius by animateDpAsState(
+                                    val bottomStartRadius = animateDpAsState(
                                         if (quickExpanded) 32.dp else 20.dp,
                                         label = "bottomStart"
                                     )
-                                    val cardModifier = Modifier.fillMaxWidth().continuousSurface(
+                                    val cardModifier = Modifier.fillMaxWidth().animatedContinuousSurface(
                                         color = NexioTheme.colorScheme.secondaryVariant,
                                         topStart = 20.dp,
                                         topEnd = 20.dp,
-                                        bottomEnd = bottomEndRadius,
-                                        bottomStart = bottomStartRadius
+                                        bottomEnd = { bottomEndRadius.value },
+                                        bottomStart = { bottomStartRadius.value },
                                     )
                                     Card(
                                         cornerRadius = 0.dp,
@@ -2070,7 +2052,85 @@ fun TimeConfigEditScreen(
                         }
                     }
                 }
+    }
+}
+
+
+/** 原生文档编辑栏：形变状态只在这个小组件里读，退出起止翻转不把整页拖进重组。 */
+@Composable
+private fun TimeConfigNativeChrome(
+    animating: () -> Boolean,
+    title: String,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+) {
+    NativeDocumentEditorEffect(
+        if (animating()) {
+            null
+        } else {
+            NativeDocumentEditorChrome(
+                title = title,
+                cancel = NativeDocumentAction("xmark", CommonStr.cancel()) { onCancel() },
+                save = NativeDocumentAction("checkmark", TimeEditStr.saveAndClose()) { onSave() },
+            )
+        }
+    )
+}
+
+/** 与 continuousSurface 相同的 G2 连续圆角遮罩，但圆角在绘制期读，展开/收起不逐帧重组整张卡。 */
+@Composable
+private fun Modifier.animatedContinuousSurface(
+    color: Color,
+    topStart: Dp,
+    topEnd: Dp,
+    bottomEnd: () -> Dp,
+    bottomStart: () -> Dp,
+): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithCache {
+        val topStartPx = topStart.toPx()
+        val topEndPx = topEnd.toPx()
+        var lastBottomEnd = Float.NaN
+        var lastBottomStart = Float.NaN
+        var cachedPath: Path? = null
+        var cachedOutside: Path? = null
+        onDrawWithContent {
+            val be = bottomEnd().toPx()
+            val bs = bottomStart().toPx()
+            if (be != lastBottomEnd || bs != lastBottomStart) {
+                lastBottomEnd = be
+                lastBottomStart = bs
+                val maxRadius = minOf(size.width, size.height) * 0.5f
+                val outline = Continuity.Default.createRoundedRectangleOutline(
+                    size = size,
+                    topLeft = topStartPx.coerceIn(0f, maxRadius),
+                    topRight = topEndPx.coerceIn(0f, maxRadius),
+                    bottomRight = be.coerceIn(0f, maxRadius),
+                    bottomLeft = bs.coerceIn(0f, maxRadius),
+                )
+                val path = when (outline) {
+                    is Outline.Generic -> Path().apply { addOutline(outline) }
+                    is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+                    is Outline.Rectangle -> null
+                }
+                cachedPath = path
+                cachedOutside = path?.let { inside ->
+                    Path().apply {
+                        fillType = PathFillType.EvenOdd
+                        addRect(Rect(0f, 0f, size.width, size.height))
+                        addPath(inside)
+                    }
+                }
+            }
+            val path = cachedPath
+            val outside = cachedOutside
+            if (path == null || outside == null) {
+                drawRect(color)
+                drawContent()
+            } else {
+                drawPath(path, color)
+                drawContent()
+                drawPath(outside, Color.Black, blendMode = BlendMode.Clear)
             }
         }
     }
-}
+

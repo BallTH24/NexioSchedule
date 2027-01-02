@@ -48,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -74,6 +76,7 @@ import com.haooz.chedule.ui.components.text.material.Text
 import com.haooz.chedule.ui.theme.rememberCourseColors
 import com.haooz.chedule.ui.utils.CourseSorting
 import com.haooz.nexioui.motion.TransitionLayerSnapshot
+import com.haooz.nexioui.motion.morphSourceExclusions
 import com.haooz.chedule.ui.utils.isAppDarkTheme
 import com.haooz.chedule.viewmodel.CourseViewModel
 import com.haooz.chedule.viewmodel.courseViewModel
@@ -105,11 +108,13 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.graphics.Color as ComposeColor
 
+/** 课程卡的形变源 id：同名课程聚合卡里的每个课程 id 都要在快照里排除。 */
+fun courseMorphSourceId(id: String): String = "course-manage:$id"
+
 @Composable
 fun CourseManageScreen(
     scrollBehavior: SharedScrollBehavior? = null,
     viewModel: CourseViewModel = courseViewModel(),
-    hiddenCourseIds: Set<String> = emptySet(),
     shrinkingCourseIds: Set<String> = emptySet(),
     onCourseClick: (
         courses: List<Course>,
@@ -229,7 +234,7 @@ fun CourseManageScreen(
                 // 组内按时段排，保证「代表性课程」（取 first）与卡片上的时段摘要稳定
                 val groupedCourses = remember(courses, sectionTimes) {
                     courses.groupBy { it.name }
-                        .map { (name, list) ->
+                        .map { [name, list] ->
                             name to list.sortedWith(
                                 compareBy(
                                     { if (CourseSorting.hasScheduledTime(it)) 0 else 1 },
@@ -281,7 +286,7 @@ fun CourseManageScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalItemSpacing = 12.dp
                     ) {
-                        items(groupedCourses, key = { it.first }) { (courseName, courseList) ->
+                        items(groupedCourses, key = { it.first }) { [courseName, courseList] ->
                             val isNew = courseName in newlyAddedCourseNames
                             val isShrinking = courseList.any { it.id in shrinkingCourseIds }
                             val scale = remember { Animatable(0.8f) }
@@ -339,6 +344,7 @@ fun CourseManageScreen(
                                     }
                             ) {
                                 CourseManageCard(
+                                    sourceIds = courseList.map { courseMorphSourceId(it.id) }.toSet(),
                                     cardLayer = cardLayers.getOrPut(courseName) { graphicsContext.createGraphicsLayer() },
                                     courseName = courseName,
                                     teacher = teachers,
@@ -346,7 +352,6 @@ fun CourseManageScreen(
                                     color = courseColors.tint,
                                     daySections = daySections,
                                     sectionCount = courseList.size,
-                                    isHidden = courseList.any { it.id in hiddenCourseIds },
                                     isSelected = courseName == selectedCourseName,
                                     onClick = { left, top, width, height, snapshot ->
                                         onCourseClick(courseList, left, top, width, height, snapshot, courseColors.tint, 0.12f)
@@ -432,7 +437,7 @@ fun CourseManageScreen(
                                 val color = allColors[colorIndex]
                                 val isSelected = color == newCourseColor
                                 val primaryColor = NexioTheme.colorScheme.primary
-                                val borderAlpha by animateFloatAsState(
+                                val borderAlpha = animateFloatAsState(
                                     targetValue = if (isSelected) 1f else 0f,
                                     animationSpec = tween(durationMillis = 200),
                                     label = "borderAlpha"
@@ -451,8 +456,8 @@ fun CourseManageScreen(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .continuousBorder(
-                                                width = 2.dp,
-                                                color = primaryColor.copy(alpha = borderAlpha),
+                                                width = { if (borderAlpha.value > 0.001f) 2.dp else 0.dp },
+                                                color = { primaryColor.copy(alpha = borderAlpha.value) },
                                                 cornerRadius = 12.dp
                                             )
                                             .padding(4.dp)
@@ -465,7 +470,7 @@ fun CourseManageScreen(
                                 val isCustomColor = newCourseColor !in allColors
                                 val hintColor = NexioTheme.colorScheme.onSurfaceVariantSummary
                                 val primaryColor = NexioTheme.colorScheme.primary
-                                val customBorderAlpha by animateFloatAsState(
+                                val customBorderAlpha = animateFloatAsState(
                                     targetValue = if (isCustomColor) 1f else 0f,
                                     animationSpec = tween(durationMillis = 200),
                                     label = "customBorderAlpha"
@@ -487,8 +492,8 @@ fun CourseManageScreen(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .continuousBorder(
-                                                width = 2.dp,
-                                                color = primaryColor.copy(alpha = customBorderAlpha),
+                                                width = { if (customBorderAlpha.value > 0.001f) 2.dp else 0.dp },
+                                                color = { primaryColor.copy(alpha = customBorderAlpha.value) },
                                                 cornerRadius = 12.dp
                                             )
                                             .padding(4.dp)
@@ -754,6 +759,7 @@ private fun SectionChip(
 
 @Composable
 private fun CourseManageCard(
+    sourceIds: Set<Any> = emptySet(),
     cardLayer: GraphicsLayer,
     courseName: String,
     teacher: String,
@@ -763,10 +769,9 @@ private fun CourseManageCard(
     daySections: List<String>,
     /** 同名课程聚合出的记录条数，>1 时在标题行末尾给一枚「N 节」标记 */
     sectionCount: Int = 1,
-    isHidden: Boolean = false,
     isSelected: Boolean = false,
     onClick: (left: Float, top: Float, width: Float, height: Float, snapshot: TransitionLayerSnapshot?) -> Unit,
-    onLongPress: (left: Float, top: Float, width: Float, height: Float, snapshot: TransitionLayerSnapshot) -> Unit = { _, _, _, _, _ -> }
+    onLongPress: (left: Float, top: Float, width: Float, height: Float, snapshot: TransitionLayerSnapshot) -> Unit = { _, _, _, _, _ -> },
 ) {
     var cardLeft by remember { mutableFloatStateOf(0f) }
     var cardTop by remember { mutableFloatStateOf(0f) }
@@ -782,6 +787,7 @@ private fun CourseManageCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .morphSourceExclusions(sourceIds)
             .onGloballyPositioned { coordinates ->
                 val position = coordinates.localToRoot(androidx.compose.ui.geometry.Offset.Zero)
                 val size = coordinates.size
@@ -800,8 +806,6 @@ private fun CourseManageCard(
                     onLongPress(cardLeft, cardTop, cardWidth, cardHeight, TransitionLayerSnapshot(cardLayer))
                 }
             )
-            // 隐藏只乘透明度、且留在录制之外：编辑页要重放这张卡的图层，内容不能被抹掉
-            .graphicsLayer { alpha = if (isHidden) 0f else 1f }
             .drawWithContent {
                 if (recordDirty[0]) {
                     cardLayer.record {

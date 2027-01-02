@@ -1,6 +1,8 @@
 package com.haooz.chedule.ui.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,11 +44,13 @@ import com.haooz.chedule.data.storage.AppStorage
 import kotlin.time.Clock
 import com.haooz.chedule.i18n.AboutStr
 import com.haooz.chedule.ui.components.text.miuix.Text as Text
+import com.haooz.chedule.ui.utils.isAppDarkTheme
 import com.haooz.nexioui.button.Button
 import com.haooz.nexioui.button.ButtonDefaults
 import com.haooz.nexioui.button.FlatTextButton
 import com.haooz.nexioui.overlaydialog.OverlayDialog
 import com.haooz.nexioui.theme.NexioTheme
+import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -156,11 +160,27 @@ fun UpdateDialog(
         }
     }
 
+    val isDark = isAppDarkTheme()
+    val dialogBg = if (isDark) Color(0xFF1F2127) else NexioTheme.colorScheme.surfaceContainerHigh
+    val dialogSummaryColor = if (isDark) Color(0xFFD2D6DE) else NexioTheme.colorScheme.onSurfaceVariantSummary
+
     OverlayDialog(
         title = AboutStr.newVersionFound(),
         summary = AboutStr.latestVersionN(updateTagName),
+        titleColor = NexioTheme.colorScheme.onSurface,
+        summaryColor = dialogSummaryColor,
+        backgroundColor = dialogBg,
         show = showUpdateDialog,
         liquidGlassBackdrop = liquidGlassBackdrop,
+        modifier = if (isDark) {
+            Modifier.border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.14f),
+                shape = ContinuousRoundedRectangle(28.dp),
+            )
+        } else {
+            Modifier
+        },
         onDismissRequest = { showUpdateDialog = false }
     ) {
         UpdatePromptContent(
@@ -189,23 +209,36 @@ internal fun UpdatePromptContent(
     onGoToUpdate: () -> Unit,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
+    val isDark = isAppDarkTheme()
+    val bodyColor = if (isDark) {
+        Color(0xFFECEFF4)
+    } else {
+        NexioTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+    }
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 360.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (updateBody.isNotBlank()) {
-            Text(
-                text = updateBody,
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
-                color = NexioTheme.colorScheme.onSurfaceVariantActions,
+            Box(
                 modifier = Modifier
-                    .heightIn(max = 200.dp)
-                    .verticalScroll(rememberScrollState())
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .padding(bottom = 16.dp)
-            )
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = updateBody,
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                    color = bodyColor,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         } else {
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
         Row(
             modifier = Modifier.fillMaxWidth(),

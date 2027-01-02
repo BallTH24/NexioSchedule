@@ -31,7 +31,7 @@ import com.haooz.chedule.ui.components.pageTopExtra
 import com.haooz.chedule.ui.components.text.miuix.Text as Text
 import com.haooz.chedule.ui.utils.screenWidthDp
 import androidx.compose.foundation.shape.RoundedCornerShape
-import com.haooz.chedule.ui.components.HardwareCard as Card
+import com.haooz.nexioui.card.Card
 import com.haooz.nexioui.scaffold.Scaffold
 import com.haooz.nexioui.topappbar.CollapsibleTopAppBarDefaults
 import com.haooz.nexioui.topappbar.SharedScrollBehavior
@@ -103,6 +103,22 @@ private val POLICY_SECTIONS: List<PolicySection> = listOf(
             PolicyBlock.Sub(L("6. AI 导入与课表识别（可选，用户自配）", "6. AI Timetable Import & OCR (optional, user-configured)", "6. AI 匯入與課表辨識（可選，使用者自設）", "6. AI 導入與課表識別（可選，用戶自配）", "6. AI 時間割インポート・OCR（任意・ユーザー設定）", th = "6. การนำเข้าและสแกนตารางเรียนด้วย AI (ไม่บังคับ, ตั้งค่าเอง)")),
             PolicyBlock.Para(
                 L("当您主动使用 AI 识别课表（图片/PDF 或对话导入）时，所选文件或文本仅会发送至您自行配置或选用的模型 API 端点进行处理，不会保留或用于其他用途。", "When you actively use AI timetable import (image/PDF OCR or chat extraction), the selected image/PDF or text is sent only to the AI endpoint you configure or select for parsing and is not stored by us.", "當您主動使用 AI 辨識課表（圖片/PDF 或對話匯入）時，所選檔案或文字僅會傳送至您自行設定的模型 API 端點進行處理，本應用不會另行保存。", "當您主動使用 AI 識別課表（圖片/PDF 或對話導入）時，所選文件或文本僅會發送至您自行配置的模型 API 端點進行處理，本應用不會另行保存。", "AI 時間割インポート（画像/PDF またはチャット取り込み）を自ら使用した場合、選択したファイルやテキストはご自身が設定した AI API エンドポイントにのみ送信され、当方が保存することはありません。", th = "เมื่อคุณเลือกใช้งานการนำเข้าตารางเรียนด้วย AI (สแกนรูปภาพ/PDF หรือช่วยจัดรูปแบบ) ไฟล์หรือข้อความที่เลือกจะถูกส่งไปยังปลายทาง AI API ที่คุณตั้งค่าหรือเลือกใช้เพื่อประมวลผลเท่านั้น โดยแอปพลิเคชันไม่ได้เก็บสำเนาไว้ภายนอกเครื่อง")
+            ),
+            PolicyBlock.Sub(L("6.1 CalDAV 日历导入（可选）", "6.1 CalDAV calendar import (optional)", "6.1 CalDAV 日曆匯入（可選）", "6.1 CalDAV 日曆導入（可選）", "6.1 CalDAV カレンダーのインポート（任意）", th = "6.1 การนำเข้าปฏิทิน CalDAV (ไม่บังคับ)")),
+            PolicyBlock.Para(
+                L(
+                    "当您使用「CalDAV 导入」时，您填写的服务器地址、账号与密码仅保存在本机，仅用于直连您所填写的 CalDAV 服务器读取日程，不会上传至开发者服务器。",
+                    "When you use CalDAV Import, the server URL, username, and app password you enter stay on your device and are used solely to connect directly to your configured CalDAV server — never uploaded to a developer server.",
+                    th = "เมื่อคุณใช้ \"นำเข้าปฏิทิน CalDAV\" ที่อยู่เซิร์ฟเวอร์ ชื่อผู้ใช้ และรหัสผ่านแอปจะถูกเก็บไว้ในเครื่องของคุณเท่านั้น และใช้เชื่อมต่อไปยังเซิร์ฟเวอร์ CalDAV ที่คุณตั้งค่าโดยตรง ไม่มีการอัปโหลดไปยังเซิร์ฟเวอร์ผู้พัฒนา",
+                )
+            ),
+            PolicyBlock.Sub(L("6.2 课表分享口令（可选）", "6.2 Timetable share codes (optional)", "6.2 課表分享口令（可選）", "6.2 課表分享口令（可選）", "6.2 時間割の共有コード（任意）", th = "6.2 การแชร์ตารางเรียนด้วยรหัส (ไม่บังคับ)")),
+            PolicyBlock.Para(
+                L(
+                    "当您生成分享口令时，课表数据会经 nexioschedule.icu/api/share 临时中转 30 分钟并在到期后自动删除；若您主动导入 StarLink 口令，应用将直接请求 api.starlinkkb.cn。仅包含课程与时间设置，不含设备标识。",
+                    "When you generate a share code, timetable data is temporarily relayed via nexioschedule.icu/api/share for 30 minutes and automatically deleted upon expiry. Explicit StarLink share code imports contact api.starlinkkb.cn directly for that code only. Only courses and time settings are sent — no device identifiers or personal data.",
+                    th = "เมื่อคุณกดสร้างรหัสแชร์ ข้อมูลตารางเรียนจะถูกพักชั่วคราวบน nexioschedule.icu/api/share นาน 30 นาทีแล้วลบทิ้งอัตโนมัติ หากคุณเลือกนำเข้าด้วยรหัส StarLink แอปจะติดต่อ api.starlinkkb.cn โดยตรงเฉพาะรหัสนั้นเท่านั้น ส่งเฉพาะรายวิชาและการตั้งค่าเวลา ไม่มีข้อมูลระบุตัวตนหรือข้อมูลอุปกรณ์",
+                )
             ),
             PolicyBlock.Sub(L("7. 备份、导入与导出文件", "7. Backup, import, and export files", "7. 備份、匯入與匯出檔案", "7. 備份、導入與導出檔案", "7. バックアップ、ファイルの読み込みと書き出し", th = "7. การสำรองข้อมูล การนำเข้า และการส่งออกไฟล์")),
             PolicyBlock.Para(

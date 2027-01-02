@@ -7,7 +7,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -44,11 +43,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.haooz.chedule.data.SwitchCardSnapshotStore
 import com.haooz.chedule.data.WallpaperStore
 import com.haooz.chedule.data.appearance.AppearanceConfig
 import com.haooz.chedule.data.appearance.CardRefractionLevel
+import com.haooz.chedule.data.backup.NoopScheduleFileController
+import com.haooz.chedule.data.backup.ScheduleFileController
 import com.haooz.chedule.data.backup.SyncManager
 import com.haooz.chedule.data.backup.WebDavManager
 import com.haooz.chedule.data.holiday.HolidayManager
@@ -59,6 +61,9 @@ import com.haooz.chedule.data.repo.CourseRepository
 import com.haooz.chedule.data.util.nowLocalTime
 import com.haooz.chedule.i18n.AppLanguage
 import com.haooz.chedule.i18n.LanguageStore
+import com.haooz.chedule.ui.activities.CalDavAutoImportHost
+import com.haooz.chedule.ui.activities.campus.CampusAutoUpdateHost
+import com.haooz.chedule.ui.activities.campus.CampusHomePreloader
 import com.haooz.chedule.ui.activities.oobe.OnboardingFlow
 import com.haooz.chedule.ui.activities.today.TodayAssistantCardData
 import com.haooz.chedule.ui.components.SharedFileIntent
@@ -71,6 +76,7 @@ import com.haooz.chedule.ui.utils.AppMaterialSettings
 import com.haooz.chedule.ui.utils.FeatureLog
 import com.haooz.chedule.ui.utils.LocalHostNavigation
 import com.haooz.chedule.ui.utils.LocalNativeBottomBarHost
+import com.haooz.chedule.ui.utils.LocalNativeTopBarHost
 import com.haooz.chedule.ui.utils.ShiftModeRequest
 import com.haooz.chedule.ui.utils.isAppDarkTheme
 import com.haooz.chedule.ui.utils.rememberAppSettingDark
@@ -78,6 +84,8 @@ import com.haooz.chedule.ui.utils.rememberScheduleThemeMode
 import com.haooz.chedule.ui.utils.rememberScreenCornerRadiiPx
 import com.haooz.chedule.ui.utils.screenHeightDp
 import com.haooz.chedule.ui.utils.screenWidthDp
+import com.haooz.chedule.ui.web.LocalWebHostFactory
+import com.haooz.chedule.ui.web.WebHostFactory
 import com.haooz.chedule.viewmodel.CourseViewModel
 import com.haooz.chedule.viewmodel.ScheduleViewModel
 import com.haooz.chedule.viewmodel.SettingsViewModel
@@ -89,6 +97,7 @@ import com.haooz.chedule.viewmodel.shiftViewModel
 import com.haooz.nexioui.motion.CUSTOMIZE_COVER_FADE_MILLIS
 import com.haooz.nexioui.motion.CUSTOMIZE_COVER_SCALE_MILLIS
 import com.haooz.nexioui.motion.CustomizePageEasing
+import com.haooz.nexioui.motion.LocalMorphSourceExclusions
 import com.haooz.nexioui.motion.OOBE_HOME_ENTER_MILLIS
 import com.haooz.nexioui.motion.OOBE_HOME_FADE_DELAY_MILLIS
 import com.haooz.nexioui.motion.OOBE_HOME_FADE_MILLIS
@@ -99,13 +108,9 @@ import com.haooz.nexioui.topappbar.rememberSharedScrollBehavior
 import com.haooz.nexioui.window.isTabletWidth
 import com.haooz.nexioui.window.toShape
 import com.haooz.softglass.GlassEnvironment
-import com.haooz.softglass.backdrop.GlassBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberCombinedBackdrop
 import com.haooz.softglass.backdrop.backdrops.rememberLayerBackdrop
-import com.haooz.softglass.backdrop.drawBackdrop
-import com.haooz.softglass.backdrop.effects.blur
-import com.haooz.softglass.platform.isRenderEffectSupported
-import com.haooz.softglass.shape.ContinuousRoundedRectangle
+import com.haooz.softglass.melt.GlassMeltGroup
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -146,6 +151,9 @@ fun CourseScheduleApp(
     updateController: UpdateController? = null,
     showUpdateSettings: Boolean = true,
     enableUpdatePrompt: Boolean = true,
+    webHostFactory: WebHostFactory? = null,
+    /** 选择本地 JSON 文件的能力（校园「调试功能包」用）；默认空实现点了无反应。 */
+    scheduleFileController: ScheduleFileController = NoopScheduleFileController,
 ) {
     // 语言偏好只在根组合恢复一次，AppLanguage.set 自行落盘
     remember { AppLanguage.init(LanguageStore.load()) }
@@ -245,12 +253,11 @@ fun CourseScheduleApp(
         windowInfo = LocalWindowInfo.current
         val density = LocalDensity.current
         densityProvider = density
-        morphLayerLayoutDirection = LocalLayoutDirection.current
         switchLayerLayoutDirection = LocalLayoutDirection.current
+        morphLayerLayoutDirection = LocalLayoutDirection.current
         isTablet = isTabletWidth()
         screenWPx = with(density) { screenWidthDp().dp.toPx() }
         screenHPx = with(density) { screenHeightDp().dp.toPx() }
-        warmupBlurPx = with(density) { 24.dp.toPx() }
         latestScreenWPx = screenWPx
         latestScreenHPx = screenHPx
         screenCornerRadius = rememberScreenCornerRadiiPx()
@@ -260,12 +267,12 @@ fun CourseScheduleApp(
         // ── 3. 采样层：壁纸与页内容分层录制 ──
         // 壁纸独占一层（屏幕坐标、切页静止）；页层只录本页内容，避免采到 chrome 形成循环。
         wallpaperBackdrop = rememberLayerBackdrop()
-        todayContentBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
-        scheduleContentBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
-        shiftContentBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
-        settingsContentBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
-        courseManageContentBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
-        switchScheduleContentBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
+        todayContentBackdrop = rememberLayerBackdrop()
+        scheduleContentBackdrop = rememberLayerBackdrop()
+        shiftContentBackdrop = rememberLayerBackdrop()
+        settingsContentBackdrop = rememberLayerBackdrop()
+        courseManageContentBackdrop = rememberLayerBackdrop()
+        switchScheduleContentBackdrop = rememberLayerBackdrop()
         val pageLayers = rememberCombinedBackdrop(
             wallpaperBackdrop,
             todayContentBackdrop,
@@ -279,21 +286,21 @@ fun CourseScheduleApp(
             MainTabBackdrop(pageLayers) { mainTabPosition }
         }
         // 「回到今日」按钮单独一层再进组合层（一层只能有一个录制点）。
-        backToNowSampleBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
+        backToNowSampleBackdrop = rememberLayerBackdrop()
         // 宿主自绘底栏时 Compose 不画，摘掉底栏采样层以免空采样。
         if (LocalNativeBottomBarHost.current?.ownsBottomBar == true) {
             overlayGlassBackdrop = rememberCombinedBackdrop(
                 mainContentBackdrop, backToNowSampleBackdrop
             )
         } else {
-            bottomBarSampleBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
+            bottomBarSampleBackdrop = rememberLayerBackdrop()
             overlayGlassBackdrop = rememberCombinedBackdrop(
                 mainContentBackdrop, bottomBarSampleBackdrop, backToNowSampleBackdrop
             )
         }
         // 整屏采样层：挂在 Scaffold 外壳上，录下顶栏 + 页内容 + 底栏的合成画面。
         // 给需要采到顶栏的弹窗用；只在对应弹窗期间挂载录制，平时不产生全屏 blit。
-        fullScreenBackdrop = rememberLayerBackdrop(recordScale = 0.5f)
+        fullScreenBackdrop = rememberLayerBackdrop()
         // 展开浮层自录一层（压暗 + 大卡），供盖在浮层上的弹窗叠加采样。
         expandOverlayBackdrop = rememberLayerBackdrop()
 
@@ -376,7 +383,11 @@ fun CourseScheduleApp(
         }
 
         // ── 6. 副作用：主题、系统栏与尺寸 ──
-        val statusDark = effectiveIsDark
+        val campusActive = campusPull.phase != CampusPhase.Home
+        val statusDark = when {
+            !campusActive -> effectiveIsDark
+            else -> appSettingDark
+        }
         val navDark = appSettingDark
         LaunchedEffect(statusDark, navDark, showOnboarding) {
             // 引导层锁浅色主题，系统栏图标也锁深色，否则白底栏上会浮出白图标。
@@ -389,11 +400,11 @@ fun CourseScheduleApp(
 
         // 尺寸变化（含自由窗口）：把当前变换从旧屏重映射到新屏
         LaunchedEffect(screenWPx, screenHPx) {
-            val (prevW, prevH) = wallpaperScreenRef
+            val [prevW, prevH] = wallpaperScreenRef
             if (prevW == screenWPx && prevH == screenHPx) return@LaunchedEffect
             val bitmap = wallpaperBitmap
             if (bitmap != null && prevW > 0f && prevH > 0f) {
-                val (newOffset, newScale) = remapWallpaperForScreen(
+                val [newOffset, newScale] = remapWallpaperForScreen(
                     wallpaperOffset, wallpaperScale, bitmap, prevW, prevH, screenWPx, screenHPx
                 )
                 wallpaperOffset = newOffset
@@ -436,13 +447,6 @@ fun CourseScheduleApp(
                 customizeCoverActive = false
             }
         }
-
-        // 首帧后预热 RenderEffect，避免首次开 BlurBottomSheet 掉帧
-        BlurWarmup(
-            enabled = AppMaterialSettings.glassEffectsEnabled(),
-            backdrop = mainContentBackdrop,
-            blurPx = warmupBlurPx,
-        )
 
         // ── 7. 副作用：排班模式 ──
         // 设置页只投递请求，重排在常驻底座执行；用 snapshotFlow 而非 key，避免 pending 变化重组外壳。
@@ -691,7 +695,7 @@ fun CourseScheduleApp(
                 host.tabCount = if (isShiftMode) 2 else 3
                 host.shiftMode = isShiftMode
                 // UIKit 的栏在 Compose 之上，不能跟着主页图层下移。
-                host.showsNativeTabBar = nativeBottomBar && !showOnboarding && expandedCardRequest == null
+                host.showsNativeTabBar = nativeBottomBar && !showOnboarding && !campusActive && expandedCardRequest == null
                 host.isTabletLayout = isTablet
                 host.isDark = statusDark
                 // Swift 侧读这些值自行施加同一套开洞变换
@@ -705,7 +709,7 @@ fun CourseScheduleApp(
                         switchPendingReverse || (showSwitchSchedule && switchExiting)
                 host.showsNativeHeader = nativeBottomBar && !isTablet && !isWindowCutoutActive &&
                         !showCustomizePage && (!showSwitchSchedule || switchExiting) &&
-                        !showOnboarding
+                        !showOnboarding && !campusActive
                 // 外观页不清空原生顶栏：宿主按 cutoutScale 施加同一变换，右上角菜单同步移动缩小
                 host.keepsNativeHeaderDuringCutout = nativeBottomBar && !isTablet &&
                         (showCustomizePage || isWindowCutoutActive)
@@ -720,9 +724,17 @@ fun CourseScheduleApp(
 
         // 宿主底栏绘制在 Compose 之外，无法覆盖，只能整条收起
         val nativeBottomBarHost = LocalNativeBottomBarHost.current
-        val bottomBarSuppressed = showCustomizePage || showSwitchSchedule ||
+        val bottomBarSuppressed = campusActive || showCustomizePage || showSwitchSchedule ||
                 isWindowCutoutActive || expandedCardRequest != null
         SideEffect { nativeBottomBarHost?.suppressed = bottomBarSuppressed }
+        val nativeTopBarHost = LocalNativeTopBarHost.current
+        if (campusActive && nativeTopBarHost != null) {
+            DisposableEffect(nativeTopBarHost) {
+                val previous = nativeTopBarHost.suppressed
+                nativeTopBarHost.suppressed = true
+                onDispose { nativeTopBarHost.suppressed = previous }
+            }
+        }
 
         // 原生 chrome 纵向位移回调引用固定，避免每帧新建让宿主比对失败
         pushCutoutChromeOffset = remember(hostNavigation) {
@@ -807,7 +819,6 @@ fun CourseScheduleApp(
                 effectiveIsDark,
                 wallpaperBitmap,
                 TabletNavSideState.expanded,
-                weekPageState.settledPage,
                 themeBackdropKey,
                 // 编辑期这些值进 key，让各层独立补录一帧，无需 mustRecord 恒 true
                 displayAppearance,
@@ -820,7 +831,7 @@ fun CourseScheduleApp(
                     floatingCardVisible, dataVersion, agendaItems, currentWeek, totalWeeks,
                     currentCombinationIndex, effectiveIsDark, wallpaperBitmap,
                     TabletNavSideState.expanded,
-                    weekPageState.settledPage, themeBackdropKey,
+                    themeBackdropKey,
                     displayAppearance, wallpaperOffset, wallpaperScale,
                 )
             }
@@ -842,6 +853,7 @@ fun CourseScheduleApp(
                 // 今日页只在落定后补录：用 settledPage 而非 currentPage；
                 // 初值 -1 不能在 remember 里读，否则订阅并导致每翻一页外壳重组。
                 var lastTodayPage = -1
+                var lastWeekPage = -1
                 {
                     val epoch = railBlurResampleEpoch.intValue
                     val epochBumped = epoch != lastBlurEpoch
@@ -851,10 +863,14 @@ fun CourseScheduleApp(
                     val todayPage = todayPageState.settledPage
                     val todayPageChanged = todayPage != lastTodayPage
                     if (todayPageChanged) lastTodayPage = todayPage
+                    val weekPage = weekPageState.settledPage
+                    val weekPageChanged = weekPage != lastWeekPage
+                    if (weekPageChanged) lastWeekPage = weekPage
 
                     scheduleScrollState.isScrollInProgress ||
                             todayListScrollInProgress.value ||
                             todayPageChanged ||
+                            weekPageChanged ||
                             navSampling.moved() ||
                             forceRail ||
                             epochBumped ||
@@ -901,11 +917,13 @@ fun CourseScheduleApp(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(preload)
+                        .then(if (campusPull.showingCampus) Modifier.clearAndSetSemantics {} else Modifier)
                         // 放大阶段还需在固定的屏幕边界裁一次。
                         .then(if (activeEnterShape != null) Modifier.clip(activeEnterShape) else Modifier)
+                        .campusHomeMotion(campusPull, screenCornerRadius)
                         .graphicsLayer {
                             // 仅在不透明完成页下面预绘一帧，随后藏到用户点击「开始使用」。
-                            alpha = if (mainContentLoaded) mainEnterAlpha else 1f
+                            alpha = if (mainContentLoaded) mainEnterAlpha * campusPull.homeAlpha else 1f
                             scaleX = mainEnterScale
                             scaleY = mainEnterScale
                             // 弹簧缩到 1 以下时圆角随内容走，直接复用缩放层裁切。
@@ -913,25 +931,40 @@ fun CourseScheduleApp(
                                 shape = activeEnterShape
                                 clip = true
                             }
-                        },
+                        }
+                        // 外壳底色随首页一起淡出，底下的实色返回区才不会被盖住。
+                        .then(if (campusPull.phase != CampusPhase.Home) Modifier.background(shellBackground) else Modifier),
                 ) {
-                    CourseScheduleAppMainContent(
-                        state = state,
-                        displayAppearance = displayAppearance,
-                        chromeBackdrop = mainContentBackdrop,
-                        liquidGlassRecordKey = liquidGlassRecordKey,
-                        pageMustRecord = pageMustRecord,
-                        wallpaperImage = wallpaperBitmap,
-                        originalWallpaperImage = originalWallpaperBitmap,
-                        softGlassSurface = scheduleGlassSurface,
-                    )
-                    CourseScheduleAppOverlayLayers(
-                        state = state,
-                        displayAppearance = displayAppearance,
-                        isEntryAnimating = showSwitchSchedule && switchAnimForward && switchAnimRunning,
-                        scheduleGlassStyle = scheduleGlassStyle,
-                        softGlassSurface = scheduleGlassSurface,
-                    )
+                    CompositionLocalProvider(
+                        LocalMorphSourceExclusions provides morphSourceExclusions,
+                    ) {
+                        GlassMeltGroup(modifier = Modifier.fillMaxSize()) {
+                            CourseScheduleAppMainContent(
+                                state = state,
+                                displayAppearance = displayAppearance,
+                                chromeBackdrop = mainContentBackdrop,
+                                liquidGlassRecordKey = liquidGlassRecordKey,
+                                pageMustRecord = pageMustRecord,
+                                wallpaperImage = wallpaperBitmap,
+                                originalWallpaperImage = originalWallpaperBitmap,
+                                softGlassSurface = scheduleGlassSurface,
+                            )
+                        }
+                        // 浮层组与主界面、校园二级层各自独立注册表，互相不会把不可见的节点当成融球邻居。
+                        GlassMeltGroup(modifier = Modifier.fillMaxSize()) {
+                            CourseScheduleAppOverlayLayers(
+                                state = state,
+                                displayAppearance = displayAppearance,
+                                isEntryAnimating = showSwitchSchedule && switchAnimForward && switchAnimRunning,
+                                scheduleGlassStyle = scheduleGlassStyle,
+                                softGlassSurface = scheduleGlassSurface,
+                            )
+                        }
+                    }
+                }
+                CompositionLocalProvider(LocalWebHostFactory provides webHostFactory) {
+                    // Campus Life pull-down disabled in Thailand/Global fork (Exam UI remains active).
+                    CalDavAutoImportHost(viewModel, resumeCount)
                 }
             }
 
@@ -953,29 +986,7 @@ fun CourseScheduleApp(
             }
         }
 
-        // 壁纸可见性要在组合期算好再交给 SideEffect：只在 SideEffect 里读不订阅，切页不会更新
-        val hasWallpaper = pageBehindHasWallpaper
+        val hasWallpaper = campusPull.phase != CampusPhase.Campus && pageBehindHasWallpaper
         SideEffect { GlassEnvironment.update(hasWallpaper = hasWallpaper) }
     }
-}
-
-/**
- * 首帧后开 1dp 全透明采样节点，逼渲染管线先编译模糊 shader，否则首次打开 BlurBottomSheet 会卡在编译；
- * 无材质档或平台不支持时不挂。
- */
-@Composable
-private fun BlurWarmup(enabled: Boolean, backdrop: GlassBackdrop, blurPx: Float) {
-    var ready by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { ready = 1 }
-    if (ready == 0 || !enabled || !isRenderEffectSupported()) return
-    Box(
-        modifier = Modifier
-            .size(1.dp)
-            .graphicsLayer { alpha = 0f }
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { ContinuousRoundedRectangle(36.dp) },
-                effects = { blur(blurPx) },
-            )
-    )
 }

@@ -598,56 +598,41 @@ internal fun OnboardingSetupScreen(
                     )
                 }
 
-                val buttonEnabled = settled && buttonVisible &&
-                    (current.kind != OobeKind.Terms || state.agreed)
-                val primaryFillColor = when {
-                    current.kind == OobeKind.Finish -> Color.White
-                    current.kind == OobeKind.Terms && !state.agreed -> Color(0xFFD0DCF0)
-                    else -> Color(0xFF1B6EF3)
-                }
-                val primaryTextColor = when {
-                    current.kind == OobeKind.Finish -> Color(0xFF000000)
-                    current.kind == OobeKind.Terms && !state.agreed -> Color(0xFF0F172A)
-                    else -> Color.White
-                }
-                CompositionLocalProvider(LocalForcedDarkTheme provides false) {
-                    AppNexioTheme(colors = rememberAppThemeColors(isDark = false, monetEnabled = false)) {
-                        OobePrimaryButton(
-                            text = if (current.kind == OobeKind.Finish) {
-                                OnboardingStr.start()
-                            } else {
-                                OnboardingStr.next()
-                            },
-                            backdrop = dropdownBackdrop,
-                            // 按钮在形变途中就露出来了，但那时页面还没铺满、下层语言页也点得到，
-                            // 所以要等落定才可点
-                            enabled = buttonEnabled,
-                            // 「开始使用」：白色填充 + 黑色文字；引导页浅色底确保高对比度
-                            primary = true,
-                            fillColor = primaryFillColor,
-                            textColor = primaryTextColor,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                // 完成页等主界面加载完再轻微上浮淡入；其它页 alpha 早已是 1，
-                                // 跟着外层 contentAlpha 一起露脸
-                                .graphicsLayer {
-                                    alpha = buttonAlpha
-                                    translationY = (1f - buttonAlpha) * 10.dp.toPx()
-                                },
-                            onClick = {
-                                if (current.kind == OobeKind.Finish) {
-                                    onFinishRequest()
-                                } else {
-                                    // 协议页点继续即视为同意隐私政策：同意入口只在这里
-                                    if (current.kind == OobeKind.Terms) {
-                                        PrivacyConsent.setConsented()
-                                    }
-                                    state.step = (stepIndex + 1).coerceAtMost(lastStep)
-                                }
-                            },
-                        )
-                    }
-                }
+                OobePrimaryButton(
+                    text = if (current.kind == OobeKind.Finish) {
+                        OnboardingStr.start()
+                    } else {
+                        OnboardingStr.next()
+                    },
+                    backdrop = dropdownBackdrop,
+                    // 按钮在形变途中就露出来了，但那时页面还没铺满、下层语言页也点得到，
+                    // 所以要等落定才可点
+                    enabled = settled && buttonVisible &&
+                        (current.kind != OobeKind.Terms || state.agreed),
+                    // 「开始使用」：白色填充 + 黑色文字
+                    primary = true,
+                    fillColor = if (current.kind == OobeKind.Finish) Color.White else null,
+                    textColor = if (current.kind == OobeKind.Finish) Color(0xFF000000) else null,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        // 完成页等主界面加载完再轻微上浮淡入；其它页 alpha 早已是 1，
+                        // 跟着外层 contentAlpha 一起露脸
+                        .graphicsLayer {
+                            alpha = buttonAlpha
+                            translationY = (1f - buttonAlpha) * 10.dp.toPx()
+                        },
+                    onClick = {
+                        if (current.kind == OobeKind.Finish) {
+                            onFinishRequest()
+                        } else {
+                            // 协议页点继续即视为同意隐私政策：同意入口只在这里
+                            if (current.kind == OobeKind.Terms) {
+                                PrivacyConsent.setConsented()
+                            }
+                            state.step = (stepIndex + 1).coerceAtMost(lastStep)
+                        }
+                    },
+                )
             }
 
             if (policyPresent) {
@@ -1200,8 +1185,11 @@ private fun LanguageCard(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        LanguageCardItem(LanguagePref.ZH, OnboardingStr.chinese, hidden, onSelect, onBounds)
+        LanguageCardItem(LanguagePref.ZH_TW, OnboardingStr.chineseTraditionalTw, hidden, onSelect, onBounds)
+        LanguageCardItem(LanguagePref.ZH_HK, OnboardingStr.chineseTraditionalHk, hidden, onSelect, onBounds)
+        LanguageCardItem(LanguagePref.JA, OnboardingStr.japanese, hidden, onSelect, onBounds)
         LanguageCardItem(LanguagePref.EN, OnboardingStr.english, hidden, onSelect, onBounds)
-        LanguageCardItem(LanguagePref.TH, OnboardingStr.thai, hidden, onSelect, onBounds)
     }
 }
 
@@ -1266,8 +1254,8 @@ private fun TermsAgreeRow(
             state = if (agreed) ToggleableState.On else ToggleableState.Off,
             onClick = { onAgreedChange(!agreed) },
             colors = CheckboxDefaults.colors(
-                uncheckedBackgroundColor = Color(0xFFE5ECF6),
-                uncheckedForegroundColor = Color(0xFF475569),
+                uncheckedBackgroundColor = Color(0xFFF2F2F2),
+                uncheckedForegroundColor = SummaryColor,
             ),
         )
         Spacer(Modifier.width(8.dp))
@@ -1308,6 +1296,16 @@ internal fun HyperLottie(
     }
     val text = json ?: return
 
+    HyperLottieContent(text = text, modifier = modifier, active = active)
+}
+
+/** [HyperLottie] 拿到 json 后的正文：每次重组无条件走同一组 compottie 调用，槽位顺序固定。 */
+@Composable
+private fun HyperLottieContent(
+    text: String,
+    modifier: Modifier,
+    active: Boolean,
+) {
     val composition by rememberLottieComposition(LottieCompositionSpec.JsonString(text))
     val painter = rememberLottiePainter(
         composition = composition,
@@ -1315,7 +1313,8 @@ internal fun HyperLottie(
         // 返回再进来要重播，不能接着上次停下的末帧
         restartOnPlay = true,
         iterations = 1,
-        useCompositionFrameRate = true,
+        // 素材是 60fps：按合成帧率走会在 90/120Hz 屏上卡成 60 帧，关掉后按屏幕刷新率逐帧插值
+        useCompositionFrameRate = false,
         // 动画里的图层会画到合成边界之外，默认会被裁掉
         clipToCompositionBounds = false,
     )

@@ -6,6 +6,7 @@ package com.haooz.chedule.ui.activities.eduimport
 
 
 import com.haooz.chedule.ui.components.PageHeaderContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -261,6 +262,13 @@ fun EducationalImportScreen(
                 }
             }
 
+            // Solid backing behind top bar + search + filter pills so school names never bleed/clip through.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(contentTopInset + topBarHeightDp + 108.dp)
+                    .background(backgroundColor)
+            )
             // 本页唯一材质状态：按钮玻璃走全站同一判据（本页遮罩常驻，不接 maskAlpha）
             val material = rememberTopBarMaterialState(scrollBehavior)
             ProgressiveBlurTopBar(
@@ -330,9 +338,11 @@ fun EducationalImportScreen(
             PageHeaderContent(
                 paddingValues = paddingValues,
                 scrollBehavior = scrollBehavior,
-                modifier = Modifier.windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                ),
+                modifier = Modifier
+                    .background(backgroundColor)
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                    ),
             ) {
                 SearchBar(
                     modifier = Modifier.padding(

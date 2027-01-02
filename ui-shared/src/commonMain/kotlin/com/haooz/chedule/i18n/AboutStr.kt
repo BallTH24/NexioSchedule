@@ -9,13 +9,16 @@ object AboutStr {
     val aboutApp = L("关于应用", "About", "關於應用", "關於應用", "アプリについて")
 
     /** 应用名（桌面/iOS 未注入时的默认值）。 */
-    val appName = L("Nexio课程表", "Nexio Schedule", "Nexio課程表", "Nexio課程表", "Nexio 時間割")
+    val appName = L("Nexio Schedule", "Nexio Schedule", "Nexio Schedule", "Nexio Schedule", "Nexio Schedule", th = "Nexio Schedule")
 
     /** 版本号取不到时的默认值。 */
     val unknownVersion = L("未知版本", "Unknown version", "未知版本", "未知版本", "不明なバージョン")
 
     /** 页脚版权行前缀。 */
-    val copyright = L("© 2026 Nexio课程表 · ", "© 2026 Nexio Schedule · ", "© 2026 Nexio課程表 · ", "© 2026 Nexio課程表 · ", "© 2026 Nexio時間割 · ")
+    val copyright = L("© 2026 Nexio Schedule · ", "© 2026 Nexio Schedule · ", "© 2026 Nexio Schedule · ", "© 2026 Nexio Schedule · ", "© 2026 Nexio Schedule · ", th = "© 2026 Nexio Schedule · ")
+
+    /** 工信部备案号（官方标识，中英文一致展示）。 */
+    val icpNumber = L("闽ICP备2026037367号-2A", "闽ICP备2026037367号-2A", "閩ICP備2026037367號-2A", "閩ICP備2026037367號-2A", "闽ICP备2026037367号-2A")
 
     /** 日志分享按钮。 */
     val share = L("分享", "Share", "分享", "分享", "共有")
@@ -106,7 +109,7 @@ object AboutStr {
     // ---- 应用商店更新（与 Release 下载并存） ----
 
     /** 设置页入口：跳转应用商店更新。 */
-    val updateViaStore = L("前往应用商店更新", "Update in app store", "前往應用商店更新", "前往應用商店更新", "アプリストアで更新する")
+    val updateViaStore = L("前往应用商店更新", "Update in app store", "前往應用商店更新", "前往應用商店更新", "アプリストアで更新する", th = "อัปเดตในร้านค้าแอป")
 
     /** 商店调起失败提示。 */
     val openAppStoreFailed = L("无法打开应用商店，请检查是否安装应用商店", "Could not open the app store. Check whether an app store is installed", "無法開啟應用商店，請檢查是否安裝應用商店", "無法打開應用商店，請檢查是否安裝應用商店", "アプリストアを開けません。アプリストアがインストールされているか確認してください")

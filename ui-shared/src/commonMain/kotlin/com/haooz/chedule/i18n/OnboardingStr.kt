@@ -21,7 +21,6 @@ object OnboardingStr {
     val chineseTraditionalHk = L("繁體中文（香港）", "繁體中文（香港）")
     val japanese = L("日本語", "日本語")
     val english = L("English", "English")
-    val thai = L("ไทย", "ไทย")
 
     // ---- 协议与声明 ----
     val termsTitle = L("协议与声明", "Terms & Statements", "協議與聲明", "協議與聲明", "規約と声明")

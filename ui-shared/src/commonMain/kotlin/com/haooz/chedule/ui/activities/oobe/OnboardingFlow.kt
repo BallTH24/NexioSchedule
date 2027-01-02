@@ -4,7 +4,6 @@
  */
 package com.haooz.chedule.ui.activities.oobe
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -13,28 +12,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -42,28 +42,20 @@ import androidx.compose.ui.unit.dp
 import com.haooz.chedule.ui.theme.AppNexioTheme
 import com.haooz.chedule.ui.theme.rememberAppThemeColors
 import com.haooz.chedule.ui.utils.LocalForcedDarkTheme
-import com.haooz.nexioui.motion.MirroredSnapshotBackdrop
+import com.haooz.nexioui.motion.morphDimAlpha
+import com.haooz.nexioui.motion.MorphOverlayPage
+import com.haooz.chedule.ui.utils.isAppDarkTheme
 import com.haooz.chedule.ui.utils.PredictiveBackSettings
 import com.haooz.chedule.ui.utils.ScreenCornerRadiiPx
-import com.haooz.nexioui.motion.TransitionLayerSnapshot
-import com.haooz.nexioui.motion.freezeSource
-import com.haooz.nexioui.motion.morphSnapshotBackground
 import com.haooz.chedule.ui.utils.rememberScreenCornerRadiiPx
-import com.haooz.nexioui.motion.MORPH_BACKGROUND_SCALE_EXIT_MILLIS
-import com.haooz.nexioui.motion.MORPH_BACKGROUND_SCALE_OPEN_MILLIS
-import com.haooz.nexioui.motion.MORPH_BACKGROUND_SHRINK
-import com.haooz.nexioui.motion.MORPH_EXIT_BLUR_MILLIS
-import com.haooz.nexioui.motion.MORPH_OPEN_MILLIS
-import com.haooz.nexioui.motion.OobeCubicOutEasing
 import com.haooz.nexioui.motion.OobeHomeSpringEasing
-import com.haooz.nexioui.motion.OobeQuartOutEasing
 import com.haooz.nexioui.motion.OobeSinOutEasing
-import com.haooz.nexioui.motion.morphClip
 import com.haooz.nexioui.motion.rememberMorphTransition
 import com.haooz.softglass.shape.ContinuousRoundedRectangle
 import com.haooz.nexioui.window.toShape
 import com.haooz.softglass.platform.isRenderEffectSupported
 import kotlinx.coroutines.launch
+import com.haooz.nexioui.motion.LiveMirroredMorphBackdrop
 
 
 /** 引导的两层：欢迎 + 语言（同一层，由 HyperOSActivationScreen 承担）、设置页（形变浮层）。 */
@@ -81,7 +73,7 @@ private const val OOBE_FINISH_SHRINK = 0.2f
 /** 形变期间背景的模糊半径（dp）：与全站其它的「纵深」转场同一档。 */
 private const val OOBE_BG_BLUR_DP = 12f
 
-/** 背景快照四周的兜底色：引导页渐变（#E3EEFF → #EFF6FF → #F8FBFF）的中档。 */
+/** 背景四周的兜底色：引导页渐变（#E3EEFF → #EFF6FF → #F8FBFF）的中档。 */
 private val OOBE_BG_BASE = Color(0xFFEFF6FF)
 
 /**
@@ -119,36 +111,23 @@ private fun OnboardingFlowContent(
     var page by remember { mutableStateOf(OobePage.Activation) }
     var setupSession by remember { mutableIntStateOf(0) }
     var setupSource by remember { mutableStateOf<LanguageCardSource?>(null) }
-    var activationCovered by remember { mutableStateOf(false) }
 
     val density = LocalDensity.current
     val screenCornerRadius = rememberScreenCornerRadiiPx()
     val finishBlurPx = remember(density) { with(density) { OOBE_FINISH_BLUR_DP.dp.toPx() } }
     val blurSupported = remember { isRenderEffectSupported() }
 
-    val bgScale = remember { Animatable(1f) }
-    val bgBlur = remember { Animatable(0f) }
+    // morph 是形变背景的唯一驱动；直接写普通状态，避免每帧 Animatable.snapTo 的协程切换与互斥开销。
+    val bgScale = remember { mutableFloatStateOf(1f) }
+    val bgBlur = remember { mutableFloatStateOf(0f) }
+    val bgDim = remember { mutableFloatStateOf(0f) }
     val bgBlurTarget = remember(density) { with(density) { OOBE_BG_BLUR_DP.dp.toPx() } }
     val scope = rememberCoroutineScope()
 
-    // 背景快照：整页按需录一层，缩放的是它而不是实时页
-    val pageLayer = rememberGraphicsLayer()
-    var pageRecordRequest by remember { mutableIntStateOf(0) }
-    val pageLastRecorded = remember { intArrayOf(-1) }
-    var bgSnapshot by remember { mutableStateOf<TransitionLayerSnapshot?>(null) }
-    // 形变放行开关：先把起点卡态上屏、藏掉实时页、快照就位，再放开动画，首帧不会有空洞
+    // 背景不再是快照：欢迎页保持实时绘制，直接吃缩放与模糊（进度只在绘制期读）。
+    // 形变放行开关：先把起点卡态上屏，再放开动画，首帧不会有空洞
     var morphStarted by remember { mutableStateOf(false) }
     var enteringSetup by remember { mutableStateOf(false) }
-
-    suspend fun capturePageSnapshot(): TransitionLayerSnapshot? {
-        pageRecordRequest++
-        while (pageLastRecorded[0] != pageRecordRequest) withFrameNanos { }
-        return if (pageLayer.size.width > 0 && pageLayer.size.height > 0) {
-            TransitionLayerSnapshot(pageLayer)
-        } else {
-            null
-        }
-    }
 
     // 设置页自己的状态（协议 / 基础设置 / 位置 / 完成）
     val setupState = remember { OobeSetupState() }
@@ -209,22 +188,15 @@ private fun OnboardingFlowContent(
             val screenWidth = constraints.maxWidth.toFloat()
             val screenHeight = constraints.maxHeight.toFloat()
 
-            // 欢迎页 + 语言页：常驻。设置页形变时会盖在它上面，它不必卸载
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    // 只在被请求时录一帧整页（形变背景用）；快照上屏期间实时页整块不画
-                    .drawWithContent {
-                        if (activationCovered) return@drawWithContent
-                        if (pageLastRecorded[0] != pageRecordRequest) {
-                            pageLayer.record { this@drawWithContent.drawContent() }
-                            pageLastRecorded[0] = pageRecordRequest
-                            drawLayer(pageLayer)
-                        } else if (bgSnapshot == null) {
-                            drawContent()
-                        }
-                    },
+            // 欢迎页 + 语言页：常驻、始终保持实时绘制；形变时缩放 + 四周镜像 + 整屏模糊
+            LiveMirroredMorphBackdrop(
+                shrink = { bgScale.value },
+                blurRadiusPx = { bgBlur.value },
+                backgroundColor = OOBE_BG_BASE,
+                dimAlpha = { bgDim.value },
+                dimColor = Color.Black,
             ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 HyperOSActivationScreen(
                     onContinue = { pref, source ->
                         if (setupSource == null && !enteringSetup) {
@@ -234,50 +206,20 @@ private fun OnboardingFlowContent(
                                 setupSource = source
                                 setupSession++
                                 morphStarted = false
-                                // 先切页：形变层以「起点卡态」上屏，画面不变，
-                                // 接着拍的整页快照里就是干净的语言页
+                                // 先切页：形变层以起点卡态上屏，底下的欢迎页保持实时绘制
                                 page = OobePage.Setup
-                                val snapshot = capturePageSnapshot()
-                                snapshot?.freezeSource()
-                                bgScale.snapTo(1f)
-                                bgBlur.snapTo(0f)
-                                bgSnapshot = snapshot
-                                // 快照层上屏（替换实时页）后再放行动画
-                                withFrameNanos { }
+                                bgScale.floatValue = 1f
+                                bgBlur.floatValue = 0f
+                                bgDim.floatValue = 0f
+                                // 形变层挂载后再放行动画
                                 withFrameNanos { }
                                 morphStarted = true
-                                launch {
-                                    bgScale.animateTo(
-                                        targetValue = MORPH_BACKGROUND_SHRINK,
-                                        animationSpec = tween(
-                                            MORPH_BACKGROUND_SCALE_OPEN_MILLIS,
-                                            easing = OobeQuartOutEasing,
-                                        ),
-                                    )
-                                }
-                                launch {
-                                    bgBlur.animateTo(
-                                        targetValue = bgBlurTarget,
-                                        animationSpec = tween(MORPH_OPEN_MILLIS, easing = OobeQuartOutEasing),
-                                    )
-                                }
                             }
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-
-            // 形变背景：整页快照缩放 + 模糊，露出部分用同一张图的镜像补齐，不缩放实时页
-            val backgroundSnapshot = bgSnapshot
-            if (backgroundSnapshot != null && !activationCovered) {
-                MirroredSnapshotBackdrop(
-                    snapshot = backgroundSnapshot,
-                    shrink = { bgScale.value },
-                    modifier = Modifier.fillMaxSize(),
-                    backgroundColor = OOBE_BG_BASE,
-                    blurRadiusPx = { bgBlur.value },
-                )
             }
 
             // 设置页：从选中那张语言卡片形变展开，翻完就地留下；返回时缩回卡片
@@ -290,36 +232,21 @@ private fun OnboardingFlowContent(
                         screenWidth = screenWidth,
                         screenHeight = screenHeight,
                         screenCornerRadius = screenCornerRadius,
-                        onSettled = { activationCovered = it },
-                        onExitStart = {
-                            scope.launch {
-                                launch {
-                                    bgScale.animateTo(
-                                        targetValue = 1f,
-                                        animationSpec = tween(
-                                            MORPH_BACKGROUND_SCALE_EXIT_MILLIS,
-                                            easing = OobeCubicOutEasing,
-                                        ),
-                                    )
-                                }
-                                launch {
-                                    bgBlur.animateTo(
-                                        targetValue = 0f,
-                                        animationSpec = tween(MORPH_EXIT_BLUR_MILLIS, easing = OobeCubicOutEasing),
-                                    )
-                                }
-                            }
-                        },
+                        onSettled = {},
+                        onExitStart = {},
+                        backgroundScale = bgScale,
+                        backgroundBlur = bgBlur,
+                        backgroundDim = bgDim,
+                        backgroundBlurTarget = bgBlurTarget,
                         onClosed = {
-                            // 实时页恢复绘制与快照撤下在同一帧完成，不会露出空底
-                            bgSnapshot = null
                             page = OobePage.Activation
                             setupSource = null
                             enteringSetup = false
                             scope.launch {
                                 // 收尾动画可能还差一两帧，直接归位，避免下次进入从 0.9 起手
-                                bgScale.snapTo(1f)
-                                bgBlur.snapTo(0f)
+                                bgScale.floatValue = 1f
+                                bgBlur.floatValue = 0f
+                                bgDim.floatValue = 0f
                             }
                         },
                     ) { close, settled, lottieReady ->
@@ -351,7 +278,7 @@ private fun OnboardingFlowContent(
  * 设置页的卡片 → 全屏形变浮层
  *
  * @param source 起点卡片：根坐标矩形 + 实际圆角 + 内容快照
- * @param started 是否放行展开：宿主先上屏起点卡态、切到背景快照后置 true
+ * @param started 是否放行展开：宿主先上屏起点卡态、底层实时背景接管后置 true
  * @param onExitStart 开始收起时立即回调（宿主据此撤回背景缩放/模糊）
  * @param content 页面内容，收到「收起」回调、「形变是否落定」和「插图是否可开播」
  */
@@ -365,6 +292,11 @@ private fun OobeSetupMorphLayer(
     onSettled: (Boolean) -> Unit,
     onExitStart: () -> Unit,
     onClosed: () -> Unit,
+    /** 背景缩放/模糊由 morph 统一驱动，这里只做转接。 */
+    backgroundScale: MutableFloatState,
+    backgroundBlur: MutableFloatState,
+    backgroundDim: MutableFloatState,
+    backgroundBlurTarget: Float,
     content: @Composable (close: () -> Unit, settled: Boolean, lottieReady: Boolean) -> Unit,
 ) {
     val morph = rememberMorphTransition(
@@ -380,7 +312,21 @@ private fun OobeSetupMorphLayer(
         onBack = onClosed,
         autoStart = started,
         predictiveBackEnabled = { PredictiveBackSettings.enabled },
+        sourceIds = setOf(OOBE_LANGUAGE_CARD_SOURCE_ID),
     )
+    val dimDark = isAppDarkTheme()
+    // 背景缩放/模糊由 morph 统一驱动（含续开、打断），这里只做转接。
+    LaunchedEffect(morph) {
+        snapshotFlow {
+            Triple(morph.backgroundScale.value, morph.backgroundBlur.value, morph.state.value.progress to morph.state.value.bgAlpha)
+        }.collect { (scale, blur, state) ->
+            backgroundScale.floatValue = scale
+            backgroundBlur.floatValue = blur * backgroundBlurTarget
+            // 铺满那一帧压暗归零（页面已不透明盖住全屏）
+            backgroundDim.floatValue = if (state.first < 1f) state.second.morphDimAlpha(dimDark) else 0f
+        }
+    }
+
     // 落定后才录玻璃层、出底部按钮；derivedStateOf 只在布尔翻转时重组，不随每帧 progress 走。
     val settled by remember { derivedStateOf { morph.state.value.progress >= 1f } }
     // 插图在 1/3 行程（源卡快照已淡完、内容淡入一半）即开播，跟着页面露脸。
@@ -390,47 +336,17 @@ private fun OobeSetupMorphLayer(
     // 卸载时一定要复位，否则返回语言页后下层还是停绘状态
     DisposableEffect(Unit) { onDispose { onSettled(false) } }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            // 独占触摸：形变没铺满时，下面语言页的「继续」也点不到
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                }
-            }
-            .drawBehind {
-                // 压暗随进度单调加深；铺满那一帧直接不画（页面已不透明盖住全屏）
-                val s = morph.state.value
-                if (s.progress < 1f && s.bgAlpha > 0.001f) {
-                    drawRect(Color.Black.copy(alpha = s.bgAlpha))
-                }
-            },
+    MorphOverlayPage(
+        morph = morph,
+        modifier = Modifier.fillMaxSize(),
+        snapshot = source.snapshot,
+        // 底色须不透明，否则透出下层语言页；用白色（起手帧压在白卡片上不闪浅蓝），
+        // 设置页内部再铺渐变 / 完成页流光。
+        sourceShape = ContinuousRoundedRectangle(source.cornerRadius),
+        backgroundColor = Color.White,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    val s = morph.state.value
-                    clip = false
-                    transformOrigin = TransformOrigin(s.anchorX, 0.5f)
-                    scaleX = s.scale
-                    scaleY = s.scale
-                    translationX = s.translationX
-                    translationY = s.translationY
-                }
-                .morphClip(morph)
-                // 底色须不透明，否则透出下层语言页；用白色（起手帧压在白卡片上不闪浅蓝），
-                // 设置页内部再铺渐变 / 完成页流光。
-                .morphSnapshotBackground(morph, source.snapshot, Color.White, ContinuousRoundedRectangle(source.cornerRadius)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = morph.state.value.contentAlpha },
-            ) {
-                content({ morph.close() }, settled, lottieReady)
-            }
+        Box(Modifier.fillMaxSize()) {
+            content({ morph.close() }, settled, lottieReady)
         }
     }
 }

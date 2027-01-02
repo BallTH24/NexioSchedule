@@ -2,10 +2,7 @@ package com.haooz.chedule.data
 
 import com.haooz.chedule.data.model.ClassroomLabel
 import com.haooz.chedule.data.model.ClassroomLabelRule
-import com.haooz.chedule.data.platform.DisplayLang
 import com.haooz.chedule.data.storage.InMemoryKeyValueStore
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,23 +14,6 @@ import kotlin.test.assertTrue
  * 以及红线：精简只做格式清理与缩写，房号与楼栋不由程序删，缩写表未覆盖的楼名原样保留。
  */
 class ClassroomLabelTest {
-
-    private var savedIsZh = false
-    private var savedTag = "en"
-
-    @BeforeTest
-    fun setUpLang() {
-        savedIsZh = DisplayLang.isZh
-        savedTag = DisplayLang.tag
-        DisplayLang.isZh = true
-        DisplayLang.tag = "zh-CN"
-    }
-
-    @AfterTest
-    fun tearDownLang() {
-        DisplayLang.isZh = savedIsZh
-        DisplayLang.tag = savedTag
-    }
 
     private val regexRule = ClassroomLabelRule(enabled = true, method = ClassroomLabel.METHOD_REGEX)
 
@@ -530,32 +510,6 @@ class ClassroomLabelTest {
             ),
         )
         assertEquals("五教509", ClassroomLabel.apply("第五教学楼C509", ClassroomLabel.read(store)))
-    }
-
-    @Test
-    fun `thai course and classroom abbreviate without breaking clusters`() {
-        val course = "การเขียนโปรแกรมคอมพิวเตอร์เชิงวัตถุ (กลุ่ม 1)"
-        val shortCourse = ClassroomLabel.abbreviateForCompact(course, maxUnits = 18, forCourse = true)
-        assertFalse(shortCourse.contains("กลุ่ม"))
-        assertTrue(shortCourse.contains("เขียนโปรแกรม") || shortCourse.contains("OOP"))
-        assertTrue(shortCourse.length <= 24)
-
-        val room = "อาคารเรียนรวม 1 ห้อง 302 (ตึกใหม่)"
-        val shortRoom = ClassroomLabel.abbreviateForCompact(room, maxUnits = 14, forCourse = false)
-        assertFalse(shortRoom.contains("ตึกใหม่"))
-        assertTrue(shortRoom.contains("302"))
-
-        // Cluster-safe truncation must never leave a leading combining tone mark/vowel after ellipsis or at start
-        val veryLongThai = "การวิเคราะห์และออกแบบระบบสารสนเทศทางธุรกิจระดับองค์กรสมัยใหม่"
-        val trimmed = ClassroomLabel.abbreviateForCompact(veryLongThai, maxUnits = 16, forCourse = true)
-        assertTrue(trimmed.endsWith("…"))
-        val beforeEllipsis = trimmed.dropLast(1).last()
-        assertFalse(beforeEllipsis == ' ')
-
-        // Manual override still takes precedence for compact display (keys <= MAX_ABBREV_ORIGIN = 40)
-        val overrideKey = "การเขียนโปรแกรมเชิงวัตถุ (กลุ่ม 1)"
-        val ruleWithOverride = regexRule.copy(overrides = "$overrideKey=OOP101")
-        assertEquals("OOP101", ClassroomLabel.abbreviateForCompact(overrideKey, maxUnits = 18, forCourse = true, rule = ruleWithOverride))
     }
 
     private fun shortenCourse(raw: String): String = ClassroomLabel.applyCourse(raw, regexRule)

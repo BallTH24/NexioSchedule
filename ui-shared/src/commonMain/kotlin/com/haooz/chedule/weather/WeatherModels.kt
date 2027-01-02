@@ -398,7 +398,7 @@ fun windDirDisplay(text: String): String {
         "西南风", "西南" -> L("西南风", "SW Wind", "西南風", "西南風", "南西の風", th = "ลมตะวันตกเฉียงใต้")()
         "西风", "西" -> L("西风", "W Wind", "西風", "西風", "西風", th = "ลมตะวันตก")()
         "西北风", "西北" -> L("西北风", "NW Wind", "西北風", "西北風", "北西の風", th = "ลมตะวันตกเฉียงเหนือ")()
-        "静风" -> L("静风", "Calm", "靜風", "靜風", "無風", th = "ลมสงบ")()
+        "静风", "无风" -> L("静风", "Calm", "靜風", "靜風", "無風", th = "ลมสงบ")()
         "无持续风向" -> L("无持续风向", "Variable Wind", "無持續風向", "無持續風向", "風向不定", th = "ทิศลมไม่แน่นอน")()
         "旋转风" -> L("旋转风", "Swirling Wind", "旋轉風", "旋轉風", "旋回風", th = "ลมหมุน")()
         else -> when {
@@ -419,7 +419,7 @@ fun windDirDisplay(text: String): String {
 fun windPowerDisplay(text: String): String {
     val t = text.trim()
     if (t.isEmpty()) return ""
-    if (t == "静风") return L("静风", "Calm", "靜風", "靜風", "無風", th = "ลมสงบ")()
+    if (t == "静风" || t == "无风") return L("静风", "Calm", "靜風", "靜風", "無風", th = "ลมสงบ")()
     if (t == "微风") return L("微风", "Light Breeze", "微風", "微風", "そよ風", th = "ลมอ่อน")()
     val m = Regex("""^([<>≤≥]?\d+(?:-\d+)?)级$""").matchEntire(t)
     if (m != null) {

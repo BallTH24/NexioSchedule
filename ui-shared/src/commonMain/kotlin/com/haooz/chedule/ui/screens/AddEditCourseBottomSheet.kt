@@ -35,7 +35,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,12 +100,14 @@ fun AddEditCourseBottomSheet(
     /** 学期总周数：周次网格按它生成，不能用固定 20 格 */
     totalWeeks: Int = 20,
 ) {
+    // 从未打开过就直接返回：表单状态、周次集合、冲突查询与底部弹层都等第一次打开再建，
+    val everOpened = remember { booleanArrayOf(show) }
+    if (show) everOpened[0] = true
+    if (!everOpened[0]) return
+
     val hapticFeedback = LocalHapticFeedback.current
-    // 弹窗要关的时候先收键盘：键盘托在关闭动画上会残留到下一个界面。
-    // 输入框是 AndroidView 里的原生 EditText，Compose 侧清不掉它的焦点，交给平台实现。
     val dismissKeyboard = rememberImeDismiss()
     val totalSections = 12
-    // 二级弹窗在弹窗作用域外读不到 LocalSheetContentBackdrop，用非快照 holder 接收
     val sheetContentBackdropHolder = remember { BackdropHolder() }
     val isEditMode = editCourse != null
     // 表单状态只随「打开」重建，不能随 show 重置：关闭时还有退出动画
@@ -118,8 +119,6 @@ fun AddEditCourseBottomSheet(
     val defaultClassroom = latestCourse?.classroom ?: ""
     val defaultTeacher = latestCourse?.teacher ?: ""
 
-    // 地点 / 教师用 MutableState 直接交给输入行自己读：本组合作用域**不读**它们，
-    // 于是每敲一个字只重组那一行，不会把 4 张卡 + 整片周次格子重来（见 SheetTextFieldRow）
     val classroomState = remember(openKey) {
         mutableStateOf(editCourse?.classroom ?: defaultClassroom)
     }
@@ -286,7 +285,7 @@ fun AddEditCourseBottomSheet(
                 endWeek = maxWeek,
                 weekType = weekType,
                 colorRes = editCourse?.colorRes ?: courses.firstOrNull()?.colorRes
-                ?: Course.courseColors.first(),
+                ?: Course.colorForName(editCourse?.name ?: courses.firstOrNull()?.name.orEmpty()),
                 selectedWeeks = weeksToSave,
                 isCustomTime = isCustomTime,
                 customStartTime = if (isCustomTime) customStartTime else null,
@@ -534,25 +533,22 @@ fun AddEditCourseBottomSheet(
                 ) {
                     val hasMixedSelection = someSelectableOddSelected && someSelectableEvenSelected
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = CourseEditStr.classWeeks(),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Medium,
-                            color = NexioTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            color = NexioTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(8.dp))
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
@@ -572,15 +568,12 @@ fun AddEditCourseBottomSheet(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = CourseEditStr.all(),
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 15.sp,
                                     color = NexioTheme.colorScheme.onSurfaceVariantSummary
                                 )
                             }
 
                             Row(
-                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
@@ -608,15 +601,12 @@ fun AddEditCourseBottomSheet(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = CourseEditStr.oddWeeks(),
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 15.sp,
                                     color = NexioTheme.colorScheme.onSurfaceVariantSummary
                                 )
                             }
 
                             Row(
-                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Checkbox(
@@ -644,9 +634,7 @@ fun AddEditCourseBottomSheet(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = CourseEditStr.evenWeeks(),
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 15.sp,
                                     color = NexioTheme.colorScheme.onSurfaceVariantSummary
                                 )
                             }
